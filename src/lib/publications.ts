@@ -12,6 +12,10 @@ export const httpsLinkSchema = z.string().trim().max(2048).refine((value) => {
 });
 
 export const calendarDate = z.iso.date().refine((value) => !value.startsWith("0000-"));
+
+export function isPastPublicationDate(date: string | null, today: string) {
+  return date !== null && date < today;
+}
 const publicationFields = z.object({
   id: z.uuid(),
   itemId: z.uuid(),

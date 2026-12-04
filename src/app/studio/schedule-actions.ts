@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { calendarDate, type Publication, type PublicationEntry } from "@/lib/publications";
+import { calendarDate, isPastPublicationDate, type Publication, type PublicationEntry } from "@/lib/publications";
 import { fitsSlot, slotId, templateSchema } from "@/lib/schedule-template";
 import { joinedFields, publicationFields, publicationWorkspace, readScheduleTemplate } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
@@ -43,8 +43,9 @@ export async function moveScheduleEntry(userId: string, input: unknown): Promise
   if (!supabase) return { error: "Войдите снова." };
   const { id, revision, templateRevision, target } = request.data;
   try {
-    const { id: workspace } = await publicationWorkspace(supabase, userId);
+    const { id: workspace, today } = await publicationWorkspace(supabase, userId);
     if (!workspace) return { error: "Рабочая область недоступна." };
+    if (target && isPastPublicationDate(target.date, today)) return { error: "Прошедшие дни закрыты для планирования." };
     const current = await supabase.from("publications").select(joinedFields).eq("workspace_id", workspace)
       .eq("id", id).eq("revision", revision).in("status", ["reserve", "scheduled"]).maybeSingle<PublicationEntry>();
     if (current.error || !current.data) return { error: conflict };

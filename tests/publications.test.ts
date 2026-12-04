@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dateInZone, httpsLinkSchema, publicationRequest, shiftDate, weekStart } from "../src/lib/publications.ts";
+import { dateInZone, httpsLinkSchema, isPastPublicationDate, publicationRequest, shiftDate, weekStart } from "../src/lib/publications.ts";
 import { createItemSchema, saveItemSchema } from "../src/lib/studio.ts";
 
 const id = "abf842e5-b835-44a7-b3d1-c146e2b37b30";
@@ -35,6 +35,9 @@ test("график считает дни в часовом поясе рабоч
   const now = new Date("2026-12-06T21:30:00Z");
   assert.equal(dateInZone("Europe/Moscow", now), "2026-12-07");
   assert.equal(dateInZone("UTC", now), "2026-12-06");
+  assert.equal(isPastPublicationDate("2026-12-06", dateInZone("Europe/Moscow", now)), true);
+  assert.equal(isPastPublicationDate("2026-12-06", dateInZone("UTC", now)), false);
+  assert.equal(isPastPublicationDate(null, dateInZone("Europe/Moscow", now)), false);
   assert.equal(weekStart("2026-12-06"), "2026-11-30");
   assert.equal(weekStart("2026-12-07"), "2026-12-07");
   assert.equal(shiftDate("2026-12-31", 1), "2027-01-01");

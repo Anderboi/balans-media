@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { savePublication } from "@/app/studio/publication-actions";
 import { Button } from "@/components/ui/button";
-import { displayDate, httpsLinkSchema, type Publication } from "@/lib/publications";
+import { displayDate, httpsLinkSchema, isPastPublicationDate, type Publication } from "@/lib/publications";
 
 type Mode = "plan" | "publish";
 
@@ -23,7 +23,8 @@ export function PublicationControl({ userId, itemId, platform, today, entry, onC
 
   function open(next: Mode) {
     setError("");
-    setDate(next === "publish" ? today : (entry?.status === "scheduled" ? entry.scheduled_on ?? "" : ""));
+    const planned = entry?.status === "scheduled" ? entry.scheduled_on : null;
+    setDate(next === "publish" ? today : planned && !isPastPublicationDate(planned, today) ? planned : "");
     setUrl("");
     setMode(next);
   }
@@ -88,7 +89,8 @@ export function PublicationControl({ userId, itemId, platform, today, entry, onC
         <form className="idea-form publication-form" onSubmit={handleSubmit}>
           <label htmlFor={`${prefix}-date`}>{mode === "plan" ? "Дата в графике" : "Фактическая дата"}</label>
           <input id={`${prefix}-date`} type="date" required value={date} disabled={pending}
-            max={mode === "publish" ? today : undefined} onChange={(event) => setDate(event.target.value)} />
+            min={mode === "plan" ? today : undefined} max={mode === "publish" ? today : undefined}
+            onChange={(event) => setDate(event.target.value)} />
           {mode === "publish" && (
             <>
               <label htmlFor={`${prefix}-url`}>Ссылка на опубликованный пост</label>

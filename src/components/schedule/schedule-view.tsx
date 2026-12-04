@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRef, useState, type DragEvent } from "react";
 import { moveScheduleEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
-import { displayDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
+import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { canPlace, fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { TemplateEditor } from "./template-editor";
@@ -34,7 +34,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const days = [...new Set(Array.from({ length: 7 }, (_, index) => shiftDate(start, index)))];
   const targets = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
-  const available = active ? targets.filter(({ slot, date }) => canPlace(active, slot, date, latest)) : [];
+  const available = active ? targets.filter(({ slot, date }) => canPlace(active, slot, date, today, latest)) : [];
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
 
   async function perform(action: () => Promise<void>) {
@@ -48,7 +48,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   }
 
   function move(entry: PublicationEntry, target: Target | null) {
-    if (target && !canPlace(entry, target.slot, target.date, latest)) return;
+    if (target && !canPlace(entry, target.slot, target.date, today, latest)) return;
     void perform(async () => {
       const result = await moveScheduleEntry(userId, {
         id: entry.id, revision: entry.revision, templateRevision: currentTemplate.revision,
@@ -131,21 +131,26 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             setMessage({ text: "Шаблон недели сохранён." });
           })} /> : <ol className="schedule-days">
           {days.map((day, index) => {
+            const past = isPastPublicationDate(day, today);
             const slots = targets.filter((target) => target.date === day);
             const scheduled = latest.filter((entry) => entry.scheduled_on === day && entry.status === "scheduled");
             const outside = scheduled.filter((entry) => !slots.some(({ slot }) => slot.id === entry.schedule_slot
               && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
             return <li key={day} className="schedule-day">
-              <h3 className={day === today ? "schedule-current" : undefined}><time dateTime={day}>{weekdays[index]}{" "}<span>{displayDate(day, shortDate)}</span></time></h3>
+              <h3 className={day === today ? "schedule-current" : undefined}>
+                <time dateTime={day}>{weekdays[index]}{" "}<span>{displayDate(day, shortDate)}</span></time>
+                {past && <span>Прошедший день</span>}
+              </h3>
               <div>
                 {slots.map((target) => {
                   const { slot } = target;
                   const placed = scheduled.filter((entry) => entry.schedule_slot === slot.id && !outside.includes(entry));
                   const compatible = available.includes(target);
-                  return <section key={slot.id} className="schedule-slot" data-format={slot.format} data-drop={active ? compatible ? "yes" : "no" : undefined}
+                  return <section key={slot.id} className="schedule-slot" data-format={slot.format}
+                    data-drop={past ? "no" : active ? compatible ? "yes" : "no" : undefined}
                     onDragOver={(event) => {
                       const entry = latest.find(({ id }) => id === dragId.current);
-                      if (entry && !busy && canPlace(entry, slot, day, latest)) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }
+                      if (entry && !busy && canPlace(entry, slot, day, today, latest)) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }
                     }}
                     onDrop={(event) => { if (dragId.current) drop(event, target); }}>
                     <div className="schedule-slot-heading"><h4>{slot.title}</h4><span>{slot.time} МСК</span></div>

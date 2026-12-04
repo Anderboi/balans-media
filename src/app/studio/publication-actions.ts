@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { publicationRequest, type Publication } from "@/lib/publications";
+import { isPastPublicationDate, publicationRequest, type Publication } from "@/lib/publications";
 import { publicationFields, publicationWorkspace } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
 
@@ -18,6 +18,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
   try {
     const { id: workspace, today } = await publicationWorkspace(supabase, userId);
     if (!workspace) return { error: unavailable };
+    if (request.kind === "plan" && isPastPublicationDate(request.date, today)) return { error: "Прошедшие дни закрыты для планирования." };
     if (request.kind === "publish" && request.date > today) return { error: "Фактическая дата ещё не наступила." };
     const match = () => supabase.from("publications").select(publicationFields)
       .eq("workspace_id", workspace).eq("id", request.id)
