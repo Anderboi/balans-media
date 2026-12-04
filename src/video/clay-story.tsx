@@ -1,10 +1,11 @@
-import { Audio, Video } from "@remotion/media";
+import { Video } from "@remotion/media";
 import { AbsoluteFill, Img, interpolate, Sequence, useCurrentFrame } from "remotion";
 import "@fontsource-variable/golos-text";
 import "@fontsource/pt-serif/cyrillic-400.css";
 import "@fontsource/pt-serif/latin-400.css";
-import { audioVolume, type EditPlan, type EditScene } from "../lib/video/edit-plan";
+import type { EditPlan, EditScene } from "../lib/video/edit-plan";
 import { brandingProfiles } from "../lib/video/model";
+import { VideoAudio } from "./video-audio";
 
 export type VideoProps = { plan: EditPlan; urls: Record<string, string> };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -53,7 +54,6 @@ export function ClayStory({ plan, urls }: VideoProps) {
   const brand = brandingProfiles[plan.brandingProfileId];
   const width = Math.min(plan.width, plan.height);
   const caption = plan.captions.find(({ from, to }) => from <= frame && frame < to);
-  const narration = plan.audio.find((track) => track.role === "narration");
 
   return (
     <AbsoluteFill style={{ backgroundColor: brand.background }}>
@@ -62,12 +62,7 @@ export function ClayStory({ plan, urls }: VideoProps) {
           <SceneFrame scene={scene} source={scene.assetId ? urls[scene.assetId] : undefined} plan={plan} />
         </Sequence>
       ))}
-      {plan.audio.map((track) => urls[track.assetId] && (
-        <Sequence key={track.role} name={track.role === "music" ? "Музыка" : "Озвучка"}
-          from={track.from} durationInFrames={track.duration} layout="none">
-          <Audio src={urls[track.assetId]} volume={audioVolume(track, frame, narration)} />
-        </Sequence>
-      ))}
+      <VideoAudio plan={plan} urls={urls} />
       {caption && <div style={{
         position: "absolute", left: width * brand.inset, right: width * brand.inset, bottom: plan.height * 0.075,
         textAlign: "center", backgroundColor: brand.background, color: brand.accent,

@@ -1,28 +1,31 @@
 import { exportPresets, type ProjectScene, type VideoProject } from "./model.ts";
+import { buildMaterialsSequence } from "./materials-edit.ts";
 
-type PlanIssue = { level: "warning" | "error"; message: string };
+export type PlanIssue = { level: "warning" | "error"; message: string };
 export type EditScene = {
   id: string; assetId: string | null; kind: "video" | "image" | "outro"; title: string;
   from: number; duration: number; trim: number; mediaFrames: number; overlap: number;
   fit: ProjectScene["fit"]; focusX: number; focusY: number; zoom: boolean; loop: boolean;
+  label?: string; scale?: readonly [number, number];
 };
-type EditAudio = { role: "narration" | "music"; assetId: string; from: number; duration: number; fade: number; gain: number };
+type EditAudio = {
+  role: "narration" | "music"; assetId: string; from: number; duration: number; fade: number; gain: number;
+  trim?: number; fadeIn?: number; dips?: number[]; dipFrames?: number;
+};
 export type EditPlan = {
   schemaVersion: 1;
-  template: { id: "clay-story"; version: 1 };
+  template: { id: VideoProject["motionTemplateId"]; version: 1 };
   width: number; height: number; fps: number; duration: number;
   title: string; brandingProfileId: "balans";
   scenes: EditScene[]; audio: EditAudio[]; captions: { text: string; from: number; to: number }[];
   issues: PlanIssue[];
+  hookUntil?: number; titleTone?: "light" | "dark";
 };
 
 export const maxEditSeconds = 180;
 
-export function buildEditPlan(project: VideoProject): EditPlan {
-  const { width, height, fps } = exportPresets[project.preset];
+function buildClaySequence(project: VideoProject, fps: number, assets: Map<string, VideoProject["assets"][number]>, issues: PlanIssue[]) {
   const frames = (ms: number) => Math.round(ms * fps / 1000);
-  const issues: PlanIssue[] = [];
-  const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
   const scenes: EditScene[] = [];
   let end = 0;
 
@@ -61,6 +64,19 @@ export function buildEditPlan(project: VideoProject): EditPlan {
     end += fps * 2;
   }
   if (end > fps * maxEditSeconds) issues.push({ level: "error", message: "Сократите ролик до трёх минут." });
+  return { scenes, end };
+}
+
+export function buildEditPlan(project: VideoProject): EditPlan {
+  const { width, height, fps } = exportPresets[project.preset];
+  const frames = (ms: number) => Math.round(ms * fps / 1000);
+  const issues: PlanIssue[] = [];
+  const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
+  const materials = project.motionTemplateId === "materials-composition" ? project.materials : undefined;
+  const sequence = project.motionTemplateId === "materials-composition" ? buildMaterialsSequence(project, fps, issues) : undefined;
+  const { scenes, end } = sequence
+    ? { scenes: sequence.scenes, end: Math.max(0, ...sequence.scenes.map((scene) => scene.from + scene.duration)) }
+    : buildClaySequence(project, fps, assets, issues);
 
   const audio: EditAudio[] = [];
   for (const role of ["narration", "music"] as const) {
@@ -74,8 +90,17 @@ export function buildEditPlan(project: VideoProject): EditPlan {
     if (role === "narration" && frames(asset.durationMs) > end) {
       issues.push({ level: "warning", message: "Озвучка длиннее монтажа и будет обрезана. Увеличьте длительность сцен." });
     }
-    const duration = Math.min(end, frames(asset.durationMs));
-    if (duration) audio.push({ role, assetId: asset.id, from: 0, duration, gain: settings.gain, fade: Math.min(Math.floor(duration / 2), Math.round(fps / 4)) });
+    const rhythmic = materials && role === "music";
+    const trim = rhythmic ? frames(materials.firstBeatMs) : 0;
+    const available = frames(asset.durationMs) - trim;
+    if (rhythmic && available <= 0) issues.push({ level: "error", message: "Первая доля выходит за пределы музыкального файла." });
+    else if (rhythmic && available < end) issues.push({ level: "warning", message: "Музыка закончится раньше ролика. Выберите более длинный трек или сдвиньте первую долю." });
+    const duration = Math.min(end, available);
+    if (duration > 0) audio.push({
+      role, assetId: asset.id, from: 0, duration, gain: settings.gain,
+      fade: Math.min(Math.floor(duration / 2), Math.round(fps * (rhythmic && materials.finale !== "none" ? 0.75 : 0.25))),
+      ...(rhythmic ? { trim, fadeIn: 0, dips: scenes.filter(({ id }) => id.startsWith("sample-")).map(({ from }) => from), dipFrames: Math.round(fps * 0.08) } : {}),
+    });
   }
 
   const captions = project.captions.flatMap((caption) => {
@@ -89,6 +114,7 @@ export function buildEditPlan(project: VideoProject): EditPlan {
     schemaVersion: 1, template: { id: project.motionTemplateId, version: project.motionTemplateVersion },
     width, height, fps, duration: Math.max(1, end), title: project.title,
     brandingProfileId: project.brandingProfileId, scenes, audio, captions, issues,
+    ...(sequence ? { hookUntil: sequence.hookUntil, titleTone: materials?.tone ?? "light" } : {}),
   };
 }
 
@@ -103,7 +129,12 @@ export function missingAssets(plan: EditPlan, available: Readonly<Record<string,
 export function audioVolume(track: EditAudio, frame: number, narration: EditAudio | undefined) {
   const relative = frame - track.from;
   if (relative < 0 || relative >= track.duration) return 0;
-  const level = track.fade ? Math.min(1, relative / track.fade, (track.duration - 1 - relative) / track.fade) : 1;
+  const fadeIn = track.fadeIn ?? track.fade;
+  const attack = fadeIn ? relative / fadeIn : 1;
+  const release = track.fade ? (track.duration - 1 - relative) / track.fade : 1;
+  const level = Math.min(1, attack, release);
   const duck = track.role === "music" && narration?.gain && frame >= narration.from && frame < narration.from + narration.duration;
-  return level * track.gain * (duck ? 0.35 : 1);
+  const distance = Math.min(Infinity, ...(track.dips ?? []).map((cut) => Math.abs(frame - cut)));
+  const rhythmicDip = track.dipFrames ? 0.8 + 0.2 * Math.min(1, distance / track.dipFrames) : 1;
+  return level * track.gain * rhythmicDip * (duck ? 0.35 : 1);
 }

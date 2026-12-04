@@ -2,14 +2,17 @@ import type { EditPlan } from "@/lib/video/edit-plan";
 
 export function VideoTimeline({ plan }: { plan: EditPlan }) {
   const scenes = plan.scenes.map((scene, index) => ({
-    id: scene.id, from: scene.from, to: scene.from + scene.duration, title: scene.title || `Сцена ${index + 1}`,
+    id: scene.id, from: scene.from, to: scene.from + scene.duration, title: scene.label || scene.title || `Сцена ${index + 1}`,
   }));
   const lanes = [
     { label: "Сцены", segments: scenes },
     { label: "Переходы", segments: plan.scenes.filter((scene) => scene.overlap).map((scene) => ({
       id: scene.id, from: scene.from, to: scene.from + scene.overlap, title: "Растворение",
     })) },
-    { label: "Титры", segments: scenes.filter((_, index) => plan.scenes[index].title || index === 0 && plan.title) },
+    { label: "Титры", segments: [
+      ...(plan.hookUntil && plan.title ? [{ id: "hook", from: 0, to: plan.hookUntil, title: plan.title }] : []),
+      ...scenes.filter((_, index) => plan.scenes[index].title || !plan.hookUntil && index === 0 && plan.title),
+    ] },
     { label: "Субтитры", segments: plan.captions.map((caption, index) => ({ ...caption, id: index, title: caption.text })) },
     ...(["narration", "music"] as const).map((role) => ({
       label: role === "narration" ? "Озвучка" : "Музыка", segments: plan.audio.filter((track) => track.role === role)

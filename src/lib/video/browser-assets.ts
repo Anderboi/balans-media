@@ -2,13 +2,18 @@ import { readSlideFile, storeSlideSources, type SlideSource } from "../carousel-
 import { openRootFile, relativeFilePath, resolveMediaRoot } from "../media-root";
 import type { VideoAsset } from "./model";
 
-export type AssetRole = "scenes" | "narration" | "music";
+export type AssetRole = "scenes" | "images" | "narration" | "music";
 const images = { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"] };
 const videos = { "video/mp4": [".mp4", ".m4v"], "video/webm": [".webm"] };
 const audios = { "audio/wav": [".wav"], "audio/mpeg": [".mp3"], "audio/mp4": [".m4a"], "audio/aac": [".aac"] };
 
 export function videoAccept(role: AssetRole) {
-  return Object.values(role === "scenes" ? { ...images, ...videos } : audios).flat().join(",");
+  return Object.values(fileTypes(role)).flat().join(",");
+}
+
+function fileTypes(role: AssetRole) {
+  if (role === "scenes") return { ...images, ...videos };
+  return role === "images" ? images : audios;
 }
 
 type PickerWindow = Window & { showOpenFilePicker?: (args: {
@@ -22,7 +27,7 @@ export function hasVideoPicker() {
 export async function pickVideoSources(role: AssetRole, multiple: boolean) {
   const handles = await (window as PickerWindow).showOpenFilePicker?.({
     multiple, excludeAcceptAllOption: true, types: [{ description: "Исходники",
-      accept: role === "scenes" ? { ...images, ...videos } : audios }],
+      accept: fileTypes(role) }],
   });
   return Promise.all((handles ?? []).map(async (handle) => ({ handle, file: await handle.getFile() })));
 }
@@ -62,7 +67,8 @@ export async function importVideoAssets(userId: string, itemId: string, role: As
     if (!source.file.size || !extension || !videoAccept(role).split(",").includes(extension)) {
       throw new Error("Неподдерживаемый файл " + source.file.name);
     }
-    const kind = role !== "scenes" ? "audio" : Object.values(images).flat().includes(extension) ? "image" : "video";
+    const kind = role === "music" || role === "narration" ? "audio"
+      : Object.values(images).flat().includes(extension) ? "image" : "video";
     const asset: VideoAsset = {
       id: crypto.randomUUID(), name: source.file.name, kind,
       durationMs: kind === "image" ? null : await fileDuration(source.file, kind),

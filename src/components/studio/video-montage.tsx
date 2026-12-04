@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
+import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
 import { contentPath, folderName } from "@/lib/file-layout";
@@ -13,12 +14,12 @@ import { ensurePackageFolders, openRootFile, resolveMediaRoot, saveRootFile } fr
 import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
-import { exportPresets, sceneFromAsset, videoProjectSchema, type ProjectScene, type VideoProject } from "@/lib/video/model";
+import { exportPresets, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates } from "@/video/registry";
 
 type FileMap = Record<string, File>;
-type PickMode = { role: AssetRole; replace?: string };
+type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot };
 type Assembly = { project: VideoProject; plan: EditPlan };
 
 function useFileUrls(files: FileMap) {
@@ -37,6 +38,9 @@ function useFileUrls(files: FileMap) {
 
 function withoutUnusedAssets(project: VideoProject): VideoProject {
   const used = new Set([...project.scenes.map((scene) => scene.assetId), project.narration?.assetId, project.music?.assetId]);
+  used.add(project.materials?.interior);
+  used.add(project.materials?.moodboard);
+  project.materials?.samples.forEach(({ assetId }) => used.add(assetId));
   return { ...project, assets: project.assets.filter((asset) => used.has(asset.id)) };
 }
 
@@ -62,6 +66,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const abort = useRef<AbortController>(null);
   const urls = useFileUrls(files);
   const template = motionTemplates[draft.motionTemplateId];
+  const materials = draft.motionTemplateId === "materials-composition" ? draft.materials : undefined;
   const active = draft.scenes.find((scene) => scene.id === selected);
   const activeAsset = draft.assets.find((asset) => asset.id === active?.assetId);
   const missing = assembly && urls ? missingAssets(assembly.plan, urls) : [];
@@ -103,7 +108,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
 
   async function addSources(mode: PickMode, sources: SlideSource[]) {
     if (!sources.length) return;
-    if (mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
+    if (mode.slot === "samples" && !mode.replace && (materials?.samples.length ?? 0) + sources.length > 7) {
+      throw new Error("Выберите до семи фотографий образцов.");
+    }
+    if (!mode.slot && mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
       throw new Error("В одном монтаже может быть до 100 сцен.");
     }
     const entries = await importVideoAssets(userId, itemId, mode.role, sources);
@@ -112,7 +120,15 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     }));
     setDraft((current) => {
       const assets = [...current.assets, ...entries.map(({ asset }) => asset)];
-      if (mode.role !== "scenes") {
+      if (mode.slot) {
+        const settings = current.materials ?? newMaterialsSettings();
+        const assetId = entries[0].asset.id;
+        if (mode.slot !== "samples") return withoutUnusedAssets({ ...current, assets, materials: { ...settings, [mode.slot]: assetId } });
+        const samples = mode.replace ? settings.samples.map((sample) => sample.assetId === mode.replace ? { ...sample, assetId } : sample)
+          : [...settings.samples, ...entries.map(({ asset }) => ({ assetId: asset.id, title: asset.name.replace(/\.[^.]+$/, "").slice(0, 80) }))];
+        return withoutUnusedAssets({ ...current, assets, materials: { ...settings, samples } });
+      }
+      if (mode.role === "narration" || mode.role === "music") {
         return withoutUnusedAssets({ ...current, assets,
           [mode.role]: { assetId: entries[0].asset.id, gain: current[mode.role]?.gain ?? (mode.role === "music" ? 0.25 : 1) } });
       }
@@ -121,16 +137,17 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         : [...current.scenes, ...entries.map(({ asset }) => sceneFromAsset(asset, asset.id))];
       return withoutUnusedAssets({ ...current, assets, scenes });
     });
-    if (mode.role === "scenes") setSelected(mode.replace ?? entries[0].asset.id);
+    if (mode.role === "scenes" && !mode.slot) setSelected(mode.replace ?? entries[0].asset.id);
   }
 
   function pick(mode: PickMode) {
     pickMode.current = mode;
+    const multiple = !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
     if (plainPicker || !hasVideoPicker()) {
       const input = inputRef.current;
       if (input) {
         input.accept = videoAccept(mode.role);
-        input.multiple = mode.role === "scenes" && !mode.replace;
+        input.multiple = multiple;
         input.click();
       }
       return;
@@ -138,7 +155,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     void perform(async () => {
       let sources;
       try {
-        sources = await pickVideoSources(mode.role, mode.role === "scenes" && !mode.replace);
+        sources = await pickVideoSources(mode.role, multiple);
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") return;
         setPlainPicker(true);
@@ -152,10 +169,17 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     setDraft((current) => ({ ...current, scenes: current.scenes.map((scene) => scene.id === selected ? { ...scene, ...changes } : scene) }));
   }
 
+  function changeMaterials(value: MaterialsSettings) {
+    setDraft((current) => withoutUnusedAssets({ ...current, materials: value }));
+  }
+
   function assemble() {
     setNotice(undefined);
     const validation = videoProjectSchema.safeParse(draft);
-    if (!validation.success) { report("Проверьте настройки сцен и размер проекта.", true); return; }
+    if (!validation.success) {
+      report(materials ? "Проверьте названия, BPM (50–180) и время первой доли." : "Проверьте настройки сцен и размер проекта.", true);
+      return;
+    }
     setAssembly({ project: draft, plan: template.build(validation.data) });
   }
 
@@ -224,7 +248,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     }} />
     <div className="montage-grid">
       <section className="work-section">
-        <div className="section-heading"><h2>Сцены</h2></div>
+        <div className="section-heading"><h2>{materials ? "Исходники" : "Сцены"}</h2></div>
+        {materials ? <MaterialsInputs value={materials} assets={draft.assets} files={files} disabled={working}
+          pick={(slot, replace) => pick({ role: slot === "interior" ? "scenes" : "images", slot, replace })}
+          update={changeMaterials} /> : <>
         <Button variant="outline" disabled={working} onClick={() => pick({ role: "scenes" })}>Добавить исходники</Button>
         {draft.scenes.length === 0 && <p className="studio-empty">Выберите клипы или фотографии.</p>}
         <ol className="montage-scenes">
@@ -250,10 +277,11 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             </li>
           ))}
         </ol>
+        </>}
       </section>
       <section className="work-section">
         <div className="section-heading"><h2>Предпросмотр</h2></div>
-        {preview && urls && <Player component={template.component} inputProps={{ plan: preview, urls }}
+        {preview && urls && <Player component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls }}
           durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
           compositionHeight={preview.height} controls className="montage-player" />}
         {!assembly && <p className="studio-empty">Соберите монтаж, чтобы увидеть ролик.</p>}
@@ -289,17 +317,45 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
           <label htmlFor="motion-template">Шаблон монтажа</label>
           <select id="motion-template" value={draft.motionTemplateId} onChange={(event) => {
             const motionTemplateId = event.target.value as VideoProject["motionTemplateId"];
-            setDraft((value) => ({ ...value, motionTemplateId, motionTemplateVersion: motionTemplates[motionTemplateId].version }));
+            const next = motionTemplates[motionTemplateId];
+            const formats: readonly VideoProject["preset"][] = next.formats;
+            setDraft((value) => ({ ...value, motionTemplateId, motionTemplateVersion: next.version,
+              videoTemplateId: next.defaults.videoTemplateId, preset: formats.includes(value.preset) ? value.preset : "vertical",
+              materials: motionTemplateId === "materials-composition" ? value.materials ?? newMaterialsSettings() : value.materials,
+            }));
+            setAssembly(undefined);
           }}>{Object.entries(motionTemplates).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}</select>
           <label htmlFor="motion-preset">Формат MP4</label>
           <select id="motion-preset" value={draft.preset} onChange={(event) => setDraft({ ...draft, preset: event.target.value as VideoProject["preset"] })}>
-            {Object.entries(exportPresets).map(([key, preset]) => <option key={key} value={key}>{preset.label}</option>)}
+            {template.formats.map((key) => <option key={key} value={key}>{exportPresets[key].label}{key === "vertical" && materials ? " · 30 FPS" : ""}</option>)}
           </select>
-          <label htmlFor="motion-title">Заголовок</label>
+          <label htmlFor="motion-title">{materials ? "Заголовок тизера" : "Заголовок"}</label>
           <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
-          <label htmlFor="motion-outro">Финальная заставка</label>
-          <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />
-          {active && <fieldset className="idea-form montage-scene-settings">
+          {materials && <>
+            <label htmlFor="material-bpm">Темп музыки, BPM</label>
+            <input id="material-bpm" type="number" min="50" max="180" step="1" value={materials.bpm || ""}
+              onChange={(event) => changeMaterials({ ...materials, bpm: event.target.valueAsNumber || 0 })} />
+            {draft.music && <>
+              <label htmlFor="material-first-beat">Первая доля в файле, с</label>
+              <input id="material-first-beat" type="number" min="0" max="86400" step="0.01" value={materials.firstBeatMs / 1000}
+                onChange={(event) => changeMaterials({ ...materials, firstBeatMs: Math.round(event.target.valueAsNumber * 1000) || 0 })} />
+            </>}
+            <label htmlFor="material-tone">Цвет подписей</label>
+            <select id="material-tone" value={materials.tone}
+              onChange={(event) => changeMaterials({ ...materials, tone: event.target.value === "dark" ? "dark" : "light" })}>
+              <option value="light">Светлый</option><option value="dark">Графитовый</option>
+            </select>
+            <label htmlFor="material-finale">Финальный кадр</label>
+            <select id="material-finale" value={materials.finale}
+              onChange={(event) => changeMaterials({ ...materials, finale: event.target.value as MaterialsSettings["finale"] })}>
+              <option value="none">Без финального кадра</option><option value="interior">Интерьер</option><option value="moodboard">Мудборд</option>
+            </select>
+          </>}
+          {(!materials || materials.finale !== "none") && <>
+            <label htmlFor="motion-outro">{materials ? "Название проекта в финале" : "Финальная заставка"}</label>
+            <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />
+          </>}
+          {!materials && active && <fieldset className="idea-form montage-scene-settings">
             <legend>Выбранная сцена</legend>
             <label htmlFor="scene-title">Титр сцены</label>
             <input id="scene-title" value={active.title} maxLength={180} onChange={(event) => changeScene({ title: event.target.value })} />
