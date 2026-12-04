@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import "@fontsource-variable/golos-text";
+import "@fontsource/pt-serif/cyrillic-400.css";
+import "@fontsource/pt-serif/latin-400.css";
+import "@fontsource/ibm-plex-mono/cyrillic-400.css";
+import "@fontsource/ibm-plex-mono/latin-400.css";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "Balans Media", template: "%s · Balans Media" },
+  description: "Редакционная рабочая область Balans.",
+};
+
+export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="ru"><body>{children}</body></html>;
+}

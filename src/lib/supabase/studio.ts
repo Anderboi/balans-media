@@ -1,0 +1,70 @@
+import "server-only";
+
+import { carouselDocumentSchema, type Platform, type StudioItem, type StudioItemSummary, type StudioPackage, type StudioVariant } from "@/lib/studio";
+import type { createSupabase } from "./server";
+
+type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
+const fields = "id,title,format,status,package_id";
+
+async function listById<Row extends { id: string }>(
+  supabase: Client, table: "content_items" | "content_packages", columns: string, workspaceId: string,
+) {
+  const rows: Row[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const query = supabase.from(table).select(columns).eq("workspace_id", workspaceId).order("id").limit(250);
+    if (after) query.gt("id", after);
+    const { data, error } = await query.returns<Row[]>();
+    if (error) throw error;
+    const last = data.at(-1);
+    if (!last) return rows;
+    rows.push(...data);
+    after = last.id;
+  }
+}
+
+export function listPackages(supabase: Client, workspaceId: string) {
+  return listById<StudioPackage>(supabase, "content_packages", "id,title,folder_name", workspaceId);
+}
+
+export function listMaterials(supabase: Client, workspaceId: string) {
+  return listById<StudioItemSummary>(supabase, "content_items", fields, workspaceId);
+}
+
+export async function listRecentDrafts(supabase: Client, workspaceId: string) {
+  const { data, error } = await supabase.from("content_items").select(fields)
+    .eq("workspace_id", workspaceId).eq("status", "draft")
+    .order("updated_at", { ascending: false }).order("id", { ascending: false })
+    .limit(3).returns<StudioItemSummary[]>();
+  if (error) throw error;
+  return data;
+}
+
+export async function readMaterial(supabase: Client, workspaceId: string, id: string) {
+  const { data, error } = await supabase.from("content_items")
+    .select(`${fields},idea_id,revision,document,text_body`).eq("workspace_id", workspaceId).eq("id", id)
+    .maybeSingle<StudioItem>();
+  if (error) throw error;
+  if (data?.format === "carousel") return { ...data, document: carouselDocumentSchema.parse(data.document) };
+  return data;
+}
+
+export async function readSourceIdea(supabase: Client, workspaceId: string, id: string) {
+  const { data, error } = await supabase.from("ideas").select("id,title,note")
+    .eq("workspace_id", workspaceId).eq("id", id).maybeSingle<{ id: string; title: string; note: string }>();
+  if (error) throw error;
+  return data;
+}
+
+export async function readPlatforms(supabase: Client) {
+  const { data, error } = await supabase.from("platforms").select("key,label").order("position").returns<Platform[]>();
+  if (error) throw error;
+  return data;
+}
+
+export async function readVariants(supabase: Client, workspaceId: string, itemId: string) {
+  const { data, error } = await supabase.from("content_variants").select("platform_key,revision,text_body,hashtags")
+    .eq("workspace_id", workspaceId).eq("item_id", itemId).returns<StudioVariant[]>();
+  if (error) throw error;
+  return data;
+}

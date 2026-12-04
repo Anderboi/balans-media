@@ -1,0 +1,216 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { importStudioMaterial } from "@/app/studio/actions";
+import { SlideFilePicker, SlideList, SlideThumbnail } from "@/components/studio/carousel-files";
+import { Button } from "@/components/ui/button";
+import { storeSlideSources, type SlideSource } from "@/lib/carousel-files";
+import { contentPath, folderName, slideFileName } from "@/lib/file-layout";
+import { ensurePackageFolders, relativeFilePath, resolveMediaRoot, saveRootFile, type MediaDirectory } from "@/lib/media-root";
+import { changeSlideOrder, isSlideFile, readImportText } from "@/lib/studio-import";
+import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type Format, type Readiness, type StudioPackage } from "@/lib/studio";
+
+type PreparedSlide = CarouselSlide & { source: SlideSource };
+type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
+
+export function ImportMaterial({ userId, packages, idea, onClose }: {
+  userId: string; packages: StudioPackage[]; idea: { id: string; title: string } | null; onClose: () => void;
+}) {
+  const router = useRouter();
+  const [format, setFormat] = useState<Format>("article");
+  const [title, setTitle] = useState(idea?.title ?? "");
+  const [text, setText] = useState("");
+  const [markdown, setMarkdown] = useState(false);
+  const [status, setStatus] = useState<Readiness>("ready");
+  const [packageId, setPackageId] = useState("");
+  const [slides, setSlides] = useState<PreparedSlide[]>([]);
+  const [rootAvailable, setRootAvailable] = useState<boolean>();
+  const [copyToRoot, setCopyToRoot] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const active = useRef(false);
+  const attempted = useRef<ImportAttempt | null>(null);
+  const byId = new Map(slides.map((slide) => [slide.id, slide.source.file]));
+
+  useEffect(() => {
+    let active = true;
+    if (format === "carousel") {
+      void resolveMediaRoot(userId).then((root) => {
+        if (active) setRootAvailable(Boolean(root));
+      }).catch(() => { if (active) setRootAvailable(false); });
+    }
+    return () => { active = false; };
+  }, [format, userId]);
+
+  async function readFile(file: File | undefined) {
+    if (!file) return;
+    const suffix = file.name.match(/\.(md|markdown|txt)$/i);
+    if (!suffix || file.size === 0 || file.size > 256_000) {
+      setError("Выберите непустой .md или .txt размером до 256 КБ.");
+      return;
+    }
+    setReading(true);
+    setError("");
+    try {
+      const next = readImportText(await file.arrayBuffer());
+      if (!next.trim() || next.length > maxImportTextLength) {
+        setError("Текст должен содержать от 1 до 50 000 символов.");
+        return;
+      }
+      setText(next);
+      setMarkdown(suffix[1].toLowerCase() !== "txt");
+      setTitle((current) => current || file.name.slice(0, -suffix[0].length).slice(0, 160));
+    } catch {
+      setError("Не удалось прочитать файл. Сохраните текст в UTF‑8 или вставьте его в поле.");
+    } finally {
+      setReading(false);
+    }
+  }
+
+  function addSlides(sources: SlideSource[]) {
+    setError("");
+    if (sources.some(({ file }) => !isSlideFile(file) || file.name.length > 255)) {
+      setError("Выберите непустые изображения JPG, PNG или WebP с именами до 255 символов.");
+      return;
+    }
+    if (slides.length + sources.length > maxCarouselSlides) {
+      setError(`Можно добавить до ${maxCarouselSlides} слайдов.`);
+      return;
+    }
+    setSlides([...slides, ...sources.map((source) => ({
+      id: crypto.randomUUID(), fileName: source.file.name, source,
+    }))]);
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (active.current || reading || !title.trim() || (format === "carousel" ? !slides.length : !text.trim())) return;
+    const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null };
+    const input = format === "carousel"
+      ? { ...meta, slides: slides.map(({ id, fileName }) => ({ id, fileName })) }
+      : { ...meta, text, markdown };
+    const key = JSON.stringify([input, format === "carousel" && copyToRoot]);
+    const previous = attempted.current;
+    const attempt: ImportAttempt = previous?.key === key
+      ? previous : { key, id: crypto.randomUUID(), copies: new Map<string, string>() };
+    attempted.current = attempt;
+    active.current = true;
+    setPending(true);
+    setError("");
+    try {
+      const payload = { ...input, id: attempt.id };
+      if ("slides" in payload) {
+        try {
+          const root = await resolveMediaRoot(userId, copyToRoot ? "readwrite" : "read")
+            .catch((error: unknown) => { if (copyToRoot) throw error; return null; });
+          if (copyToRoot && !root) {
+            setError("Подключите рабочую папку или восстановите доступ в Настройках.");
+            return;
+          }
+          const pack = packages.find((entry) => entry.id === packageId);
+          const packageFolder = pack ? studioPackageFolder(pack) : null;
+          const destination = [...contentPath(packageFolder, "carousels"), folderName(title, attempt.id, "karusel")];
+          if (root && copyToRoot && packageFolder) await ensurePackageFolders(root, packageFolder);
+          if (root && attempt.root && !await attempt.root.isSameEntry(root)) attempt.copies.clear();
+          attempt.root = root ?? undefined;
+          const local = [];
+          const linked: CarouselSlide[] = [];
+          for (const slide of slides) {
+            const { source, id, fileName } = slide;
+            let path = root && source.handle ? await relativeFilePath(root, source.handle) : undefined;
+            if (!path && root && copyToRoot) {
+              path = attempt.copies.get(id) ?? await saveRootFile(root, destination, slideFileName(fileName, id), source.file);
+              attempt.copies.set(id, path);
+            }
+            if (!path) local.push({ id, source });
+            linked.push({ id, fileName, relativePath: path });
+          }
+          if (local.length) await storeSlideSources(userId, attempt.id, local);
+          payload.slides = linked;
+        } catch {
+          setError("Не удалось сохранить слайды. Проверьте доступ к файлам и рабочей папке.");
+          return;
+        }
+      }
+      const result = await importStudioMaterial(userId, payload);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      router.push(`/studio/${attempt.id}`);
+    } catch {
+      setError("Не удалось завершить импорт. Повторите попытку.");
+    } finally {
+      active.current = false;
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="idea-form studio-create import-material" onSubmit={submit}>
+      <h3>Импорт готового материала</h3>
+      <fieldset disabled={pending || reading}>
+        <label htmlFor="import-format">Формат</label>
+        <select id="import-format" value={format} onChange={(event) => setFormat(event.target.value as Format)}>
+          {Object.entries(formats).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+        <label htmlFor="import-title">Название</label>
+        <input id="import-title" required maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
+        <label htmlFor="import-package">Контент-пакет</label>
+        <select id="import-package" value={packageId} onChange={(event) => setPackageId(event.target.value)}>
+          <option value="">Самостоятельный материал</option>
+          {packages.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
+        </select>
+        <label htmlFor="import-status">Готовность материала</label>
+        <select id="import-status" value={status} onChange={(event) => setStatus(event.target.value as Readiness)}>
+          <option value="ready">Готов</option>
+          <option value="draft">Черновик</option>
+        </select>
+        {format === "carousel" ? (
+          <div className="import-slides">
+            <p className="muted">Добавьте до {maxCarouselSlides} файлов JPG, PNG или WebP. Слайды из рабочей папки привязываются по их пути.</p>
+            <SlideFilePicker label="Добавить слайды" multiple disabled={pending} onFiles={addSlides} onError={setError} />
+            {rootAvailable && (
+              <label className="import-markdown">
+                <input type="checkbox" checked={copyToRoot} onChange={(event) => setCopyToRoot(event.target.checked)} />
+                Скопировать остальные слайды в рабочую папку
+              </label>
+            )}
+            {rootAvailable === false && <Link className="section-link folder-setup-link" href="/settings">Подключить рабочую папку</Link>}
+            <SlideList slides={slides} renderPreview={(slide) => <SlideThumbnail file={byId.get(slide.id)} />}
+              onMove={(index, direction) => setSlides((current) => changeSlideOrder(current, index, direction))}
+              onRemove={(id) => setSlides((current) => current.filter((slide) => slide.id !== id))} disabled={pending} />
+          </div>
+        ) : (
+          <>
+            <label htmlFor="import-file">Файл .md или .txt</label>
+            <input id="import-file" type="file" accept=".md,.markdown,.txt" onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              void readFile(file);
+            }} />
+            <label htmlFor="import-text">Текст материала</label>
+            <textarea id="import-text" rows={7} required maxLength={maxImportTextLength} value={text}
+              onChange={(event) => setText(event.target.value)} />
+            {format === "article" && (
+              <label className="import-markdown">
+                <input type="checkbox" checked={markdown} onChange={(event) => setMarkdown(event.target.checked)} />
+                Применить форматирование Markdown
+              </label>
+            )}
+          </>
+        )}
+      </fieldset>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="form-actions">
+        <Button variant="ghost" disabled={pending || reading} onClick={onClose}>Отмена</Button>
+        <Button type="submit" disabled={pending || reading || !title.trim() || (format === "carousel" ? !slides.length : !text.trim())}>
+          {pending ? "Импортируем…" : reading ? "Читаем файл…" : "Импортировать"}
+        </Button>
+      </div>
+    </form>
+  );
+}

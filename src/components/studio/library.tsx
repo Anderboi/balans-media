@@ -1,0 +1,163 @@
+"use client";
+
+import { ArrowUpRight, FileText, FolderPlus, Plus, Upload } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { createStudioMaterial, createStudioPackage } from "@/app/studio/actions";
+import { ImportMaterial } from "@/components/studio/import-material";
+import { PackageFolderAction } from "@/components/studio/package-folder-action";
+import { Button } from "@/components/ui/button";
+import { folderName } from "@/lib/file-layout";
+import { ensurePackageFolders, resolveMediaRoot } from "@/lib/media-root";
+import { formats, readiness, studioPackageFolder, type WrittenFormat, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
+
+export function StudioLibrary({
+  userId, items, packages, idea,
+}: {
+  userId: string;
+  items: StudioItemSummary[];
+  packages: StudioPackage[];
+  idea: { id: string; title: string } | null;
+}) {
+  const router = useRouter();
+  const [mode, setMode] = useState<"material" | "package" | "import" | null>(idea ? "material" : null);
+  const [title, setTitle] = useState(idea?.title ?? "");
+  const [format, setFormat] = useState<WrittenFormat>("article");
+  const [packageId, setPackageId] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [folderError, setFolderError] = useState("");
+  const attempt = useRef<{ key: string; id: string } | null>(null);
+  const packageNames = new Map(packages.map((entry) => [entry.id, entry.title]));
+
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (mode === "import" || !mode || pending) return;
+    const ideaId = idea?.id ?? null;
+    const key = JSON.stringify([mode, title, format, packageId, ideaId]);
+    const previous = attempt.current;
+    const id = previous?.key === key ? previous.id : crypto.randomUUID();
+    attempt.current = { key, id };
+    setPending(true);
+    setError("");
+    try {
+      const result = mode === "package"
+        ? await createStudioPackage(userId, { id, title, ideaId })
+        : await createStudioMaterial(userId, { id, title, format, ideaId, packageId: packageId || null });
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      attempt.current = null;
+      if (mode === "material") {
+        router.push(`/studio/${id}`);
+      } else {
+        setFolderError("");
+        try {
+          const root = await resolveMediaRoot(userId);
+          if (root) await ensurePackageFolders(root, folderName(title, id));
+        } catch {
+          setFolderError("Пакет сохранён. Проверьте доступ к рабочей папке и нажмите «Создать папки».");
+        }
+        setMode(null);
+        setTitle(idea?.title ?? "");
+        setPackageId(id);
+        router.refresh();
+      }
+    } catch {
+      setError("Не удалось сохранить. Повторите попытку.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function open(next: "material" | "package" | "import", selectedPackage?: string) {
+    setError("");
+    setMode(next);
+    if (selectedPackage !== undefined) setPackageId(selectedPackage);
+  }
+
+  return (
+    <div className="studio-grid">
+      <section className="work-section" aria-labelledby="studio-materials">
+        <div className="section-heading studio-heading">
+          <h2 id="studio-materials">Материалы</h2>
+          <div className="studio-actions">
+            <Button variant="outline" disabled={pending || mode === "import"} onClick={() => open("import")}><Upload size={17} />Импорт</Button>
+            <Button disabled={pending || mode === "import"} onClick={() => open("material", "")}><Plus size={17} />Материал</Button>
+          </div>
+        </div>
+        {mode === "import" && <ImportMaterial userId={userId} packages={packages} idea={idea} onClose={() => setMode(null)} />}
+        {mode === "material" && (
+          <form className="idea-form studio-create" onSubmit={create}>
+            {idea && <p className="muted">Из идеи «{idea.title}»</p>}
+            <label htmlFor="material-title">Название</label>
+            <input id="material-title" value={title} required maxLength={160} onChange={(event) => setTitle(event.target.value)} />
+            <label htmlFor="material-format">Формат</label>
+            <select id="material-format" value={format} onChange={(event) => setFormat(event.target.value as WrittenFormat)}>
+              {(["article", "post"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
+            </select>
+            <label htmlFor="material-package">Контент-пакет</label>
+            <select id="material-package" value={packageId} onChange={(event) => setPackageId(event.target.value)}>
+              <option value="">Самостоятельный материал</option>
+              {packages.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}
+            </select>
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="form-actions">
+              <Button variant="ghost" disabled={pending} onClick={() => setMode(null)}>Отмена</Button>
+              <Button type="submit" disabled={pending}>{pending ? "Создаём…" : "Открыть редактор"}</Button>
+            </div>
+          </form>
+        )}
+        {items.length ? (
+          <ul className="studio-list">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Link href={`/studio/${item.id}`}>
+                  <FileText size={18} />
+                  <span>
+                    <strong>{item.title}</strong>
+                    <small>{[formats[item.format], packageNames.get(item.package_id ?? "")].filter(Boolean).join(" · ")}</small>
+                  </span>
+                  <span className={`material-status ${item.status}`}>{readiness[item.status]}</span>
+                  <ArrowUpRight size={16} />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="studio-empty">Материалов пока нет.</p>}
+      </section>
+      <section className="work-section" aria-labelledby="studio-packages">
+        <div className="section-heading studio-heading">
+          <h2 id="studio-packages">Контент-пакеты</h2>
+          <Button variant="outline" disabled={pending || mode === "import"} onClick={() => open("package")}><FolderPlus size={17} />Пакет</Button>
+        </div>
+        {folderError && <p className="form-error" role="status">{folderError}</p>}
+        {mode === "package" && (
+          <form className="idea-form studio-create" onSubmit={create}>
+            {idea && <p className="muted">Из идеи «{idea.title}»</p>}
+            <label htmlFor="package-title">Название пакета</label>
+            <input id="package-title" value={title} required maxLength={160} onChange={(event) => setTitle(event.target.value)} />
+            {error && <p className="form-error" role="alert">{error}</p>}
+            <div className="form-actions">
+              <Button variant="ghost" disabled={pending} onClick={() => setMode(null)}>Отмена</Button>
+              <Button type="submit" disabled={pending}>{pending ? "Создаём…" : "Создать пакет"}</Button>
+            </div>
+          </form>
+        )}
+        {packages.length ? (
+          <ul className="package-list">
+            {packages.map((entry) => (
+              <li key={entry.id}>
+                <strong>{entry.title}</strong>
+                <Button variant="ghost" disabled={pending || mode === "import"} onClick={() => open("material", entry.id)}>Добавить материал</Button>
+                <PackageFolderAction account={userId} folder={studioPackageFolder(entry)} />
+              </li>
+            ))}
+          </ul>
+        ) : <p className="studio-empty">Пакеты объединяют материалы одной темы.</p>}
+      </section>
+    </div>
+  );
+}

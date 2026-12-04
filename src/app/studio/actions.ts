@@ -1,0 +1,144 @@
+"use server";
+
+import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
+import { folderName } from "@/lib/file-layout";
+import { createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
+import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
+import { clientFor } from "@/lib/supabase/server";
+import { readSourceIdea } from "@/lib/supabase/studio";
+
+const sessionError = "Сеанс изменился. Войдите снова.";
+const saveError = "Не удалось сохранить изменения. Попробуйте ещё раз.";
+const conflict = "Данные изменились в другом окне. Скопируйте свой текст и обновите страницу.";
+const badInput = "Проверьте длину и формат полей.";
+
+export async function createStudioPackage(userId: string, input: unknown) {
+  const parsed = createPackageSchema.safeParse(input);
+  if (!parsed.success) return { error: badInput };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const { id, title, ideaId } = parsed.data;
+  try {
+    const workspaceId = await ensureWorkspace(supabase, userId);
+    const { error } = await supabase.from("content_packages").upsert({
+      id, title, workspace_id: workspaceId, idea_id: ideaId, folder_name: folderName(title, id),
+    }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
+    return { error: error ? saveError : null };
+  } catch {
+    return { error: saveError };
+  }
+}
+
+export async function createStudioMaterial(userId: string, input: unknown) {
+  const parsed = createItemSchema.safeParse(input);
+  if (!parsed.success) return { error: badInput };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const { id, title, format, ideaId, packageId } = parsed.data;
+  try {
+    const workspaceId = await ensureWorkspace(supabase, userId);
+    const idea = ideaId ? await readSourceIdea(supabase, workspaceId, ideaId) : null;
+    if (ideaId && !idea) return { error: "Исходная идея недоступна." };
+    const { error } = await supabase.from("content_items").upsert({
+      id, title, format, workspace_id: workspaceId, package_id: packageId, idea_id: ideaId,
+      document: format === "article" ? documentFromNote(idea?.note ?? "") : null,
+      text_body: format === "post" ? (idea?.note ?? "") : "",
+    }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
+    return { error: error ? saveError : null };
+  } catch {
+    return { error: saveError };
+  }
+}
+
+export async function importStudioMaterial(userId: string, input: unknown) {
+  const parsed = importMaterialSchema.safeParse(input);
+  if (!parsed.success) return { error: "Проверьте название, длину текста и количество слайдов." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+
+  const material = parsed.data;
+  let document: ReturnType<typeof importArticleDocument> | { type: "carousel"; slides: CarouselSlide[] } | null = null;
+  if (material.format === "article") {
+    try {
+      document = importArticleDocument(material.text, material.markdown);
+    } catch {
+      return { error: "Не удалось импортировать статью. Проверьте структуру текста и HTTPS-ссылки на изображения." };
+    }
+  } else if (material.format === "carousel") {
+    document = { type: "carousel", slides: material.slides };
+  }
+
+  try {
+    const workspaceId = await ensureWorkspace(supabase, userId);
+    const { error } = await supabase.from("content_items").upsert({
+      id: material.id, title: material.title, status: material.status, format: material.format,
+      workspace_id: workspaceId, package_id: material.packageId, idea_id: material.ideaId,
+      document, text_body: material.format === "post" ? material.text : "",
+    }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
+    return { error: error ? saveError : null };
+  } catch {
+    return { error: saveError };
+  }
+}
+
+export async function saveStudioMaterial(userId: string, input: unknown) {
+  const parsed = saveItemSchema.safeParse(input);
+  if (!parsed.success) return { error: badInput };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const material = parsed.data;
+
+  if (material.format === "article") {
+    try {
+      validateArticleDocument(material.document);
+    } catch {
+      return { error: "Не удалось прочитать структуру статьи." };
+    }
+  }
+
+  try {
+    const workspaceId = await findWorkspace(supabase, userId);
+    if (!workspaceId) return { error: sessionError };
+    const { data, error } = await supabase.from("content_items").update({
+      title: material.title,
+      status: material.status,
+      document: material.format === "article" ? material.document
+        : material.format === "carousel" ? { type: "carousel", slides: material.slides } : null,
+      text_body: material.format === "post" ? material.text : "",
+      revision: material.revision + 1,
+      updated_at: new Date().toISOString(),
+    }).eq("workspace_id", workspaceId).eq("id", material.id)
+      .eq("format", material.format).eq("revision", material.revision).select("revision").maybeSingle();
+    if (error) return { error: saveError };
+    return data ? { error: null } : { error: conflict };
+  } catch {
+    return { error: saveError };
+  }
+}
+
+export async function saveStudioVariant(userId: string, input: unknown) {
+  const parsed = saveVariantSchema.safeParse(input);
+  if (!parsed.success) return { error: badInput };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const variant = parsed.data;
+  try {
+    const workspaceId = await findWorkspace(supabase, userId);
+    if (!workspaceId) return { error: sessionError };
+    const fields = { text_body: variant.text, hashtags: variant.hashtags };
+    if (variant.revision === null) {
+      const { error } = await supabase.from("content_variants").insert({
+        workspace_id: workspaceId, item_id: variant.itemId, platform_key: variant.platform, ...fields,
+      });
+      return { error: error?.code === "23505" ? conflict : error ? saveError : null };
+    }
+    const { data, error } = await supabase.from("content_variants").update({
+      ...fields, revision: variant.revision + 1, updated_at: new Date().toISOString(),
+    }).eq("workspace_id", workspaceId).eq("item_id", variant.itemId).eq("platform_key", variant.platform)
+      .eq("revision", variant.revision).select("revision").maybeSingle();
+    if (error) return { error: saveError };
+    return data ? { error: null } : { error: conflict };
+  } catch {
+    return { error: saveError };
+  }
+}
