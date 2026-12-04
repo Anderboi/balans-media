@@ -45,7 +45,7 @@ export function StudioLibrary({
     try {
       const result = mode === "package"
         ? await createStudioPackage(userId, { id, title, ideaId })
-        : await createStudioMaterial(userId, { id, title, format, ideaId, packageId: packageId || null, sourceUrl });
+        : await createStudioMaterial(userId, { id, title, format, ideaId, packageId: packageId || null, sourceUrl: sourceUrl.trim() || null });
       if (result.error) {
         setError(result.error);
         return;
@@ -102,8 +102,9 @@ export function StudioLibrary({
             {(format === "carousel" || format === "video") && (
               <>
                 <label htmlFor="material-source">Ссылка на готовый материал</label>
-                <input id="material-source" type="url" placeholder="https://" required maxLength={2048}
+                <input id="material-source" type="url" placeholder="https://" required={format === "carousel"} maxLength={2048}
                   value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} />
+                {format === "video" && <p className="muted">Оставьте поле пустым, чтобы собрать ролик в режиме «Монтаж».</p>}
               </>
             )}
             <label htmlFor="material-package">Контент-пакет</label>

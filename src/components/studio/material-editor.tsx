@@ -146,6 +146,10 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
           if (dirty && !window.confirm("Выйти из редактора с несохранёнными изменениями?")) event.preventDefault();
         }}>← К материалам</Link>
         <p>{[formats[material.format], packageTitle, ideaTitle ? `Идея «${ideaTitle}»` : null].filter(Boolean).join(" · ")}</p>
+        {material.format === "video" && <Link className="section-link" href={`/studio/${material.id}/montage`}
+          onNavigate={(event) => {
+            if (dirty && !window.confirm("Выйти из редактора с несохранёнными изменениями?")) event.preventDefault();
+          }}>Монтаж →</Link>}
       </div>
       <div className="studio-grid material-grid">
         <section className="work-section" aria-labelledby="edit-material">

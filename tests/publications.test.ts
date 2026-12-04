@@ -10,7 +10,7 @@ test("готовая карусель и видео используют HTTPS-�
   const fields = { id, title: "Свет", packageId: null, ideaId: null };
   for (const format of ["carousel", "video"]) {
     assert.equal(createItemSchema.safeParse({ ...fields, format, sourceUrl: "https://example.org/media" }).success, true);
-    assert.equal(createItemSchema.safeParse({ ...fields, format }).success, false);
+    assert.equal(createItemSchema.safeParse({ ...fields, format }).success, format === "video");
   }
   for (const unsafe of ["javascript:alert(1)", "https:example.org", "https://a:b@example.org", "https://test. org", "/relative"]) {
     assert.equal(httpsLinkSchema.safeParse(unsafe).success, false);

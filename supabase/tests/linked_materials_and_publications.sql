@@ -21,9 +21,9 @@ begin
   insert into public.content_items (workspace_id, id, title, format, source_url)
     values (workspace_a, carousel, 'Карусель', 'carousel', 'https://example.org/slides');
   begin
-    insert into public.content_items (workspace_id, title, format)
-      values (workspace_a, 'Без файла', 'video');
-    raise exception 'A video without a source was accepted';
+    insert into public.content_items (workspace_id, title, format, status)
+      values (workspace_a, 'Без файла', 'video', 'ready');
+    raise exception 'A ready video without a source was accepted';
   exception when check_violation then null;
   end;
   insert into public.content_variants (workspace_id, item_id, platform_key, text_body)

@@ -1,0 +1,367 @@
+"use client";
+
+import { parseSrt } from "@remotion/captions";
+import { Player } from "@remotion/player";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { saveMontage } from "@/app/studio/montage-actions";
+import { Button } from "@/components/ui/button";
+import { VideoTimeline } from "@/components/studio/video-timeline";
+import type { SlideSource } from "@/lib/carousel-files";
+import { contentPath, folderName } from "@/lib/file-layout";
+import { ensurePackageFolders, openRootFile, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
+import { changeSlideOrder } from "@/lib/studio-import";
+import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
+import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
+import { exportPresets, sceneFromAsset, videoProjectSchema, type ProjectScene, type VideoProject } from "@/lib/video/model";
+import { browserRenderProvider } from "@/video/browser-renderer";
+import { motionTemplates } from "@/video/registry";
+
+type FileMap = Record<string, File>;
+type PickMode = { role: AssetRole; replace?: string };
+type Assembly = { project: VideoProject; plan: EditPlan };
+
+function useFileUrls(files: FileMap) {
+  const [resolved, setResolved] = useState<{ input: FileMap; urls: Record<string, string> }>();
+  useEffect(() => {
+    const urls = Object.fromEntries(Object.entries(files).map(([id, file]) => [id, URL.createObjectURL(file)]));
+    let mounted = true;
+    queueMicrotask(() => { if (mounted) setResolved({ input: files, urls }); });
+    return () => {
+      mounted = false;
+      Object.values(urls).forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, [files]);
+  return resolved?.input === files ? resolved.urls : null;
+}
+
+function withoutUnusedAssets(project: VideoProject): VideoProject {
+  const used = new Set([...project.scenes.map((scene) => scene.assetId), project.narration?.assetId, project.music?.assetId]);
+  return { ...project, assets: project.assets.filter((asset) => used.has(asset.id)) };
+}
+
+export function VideoMontage({ userId, itemId, title, revision, project, outputPath, packageFolder }: {
+  userId: string; itemId: string; title: string; revision: number; project: VideoProject; outputPath?: string; packageFolder?: string;
+}) {
+  const [draft, setDraft] = useState(project);
+  const [storedRevision, setRevision] = useState(revision);
+  const [saved, setSaved] = useState(project);
+  const [output, setOutput] = useState(outputPath);
+  const [selected, setSelected] = useState<string | undefined>(project.scenes[0]?.id);
+  const [files, setFiles] = useState<FileMap>({});
+  const [assembly, setAssembly] = useState<Assembly>();
+  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  const [working, setWorking] = useState(false);
+  const [progress, setProgress] = useState<number>();
+  const [finished, setFinished] = useState<{ blob: Blob; project: VideoProject }>();
+  const [resultPreview, setResultPreview] = useState<string>();
+  const [plainPicker, setPlainPicker] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pickMode = useRef<PickMode>({ role: "scenes" });
+  const pending = useRef(false);
+  const abort = useRef<AbortController>(null);
+  const urls = useFileUrls(files);
+  const template = motionTemplates[draft.motionTemplateId];
+  const active = draft.scenes.find((scene) => scene.id === selected);
+  const activeAsset = draft.assets.find((asset) => asset.id === active?.assetId);
+  const missing = assembly && urls ? missingAssets(assembly.plan, urls) : [];
+  const preview = assembly && urls && !missing.length && !assembly.plan.issues.some(({ level }) => level === "error") ? assembly.plan : null;
+
+  useEffect(() => {
+    let live = true;
+    void restoreVideoAssets(userId, itemId, project.assets).then((found) => {
+      if (live) setFiles((current) => ({ ...found, ...current }));
+    });
+    return () => { live = false; };
+  }, [itemId, project.assets, userId]);
+
+  useEffect(() => () => abort.current?.abort(), []);
+  useEffect(() => () => { if (resultPreview) URL.revokeObjectURL(resultPreview); }, [resultPreview]);
+  useEffect(() => {
+    if (saved === draft && progress === undefined) return;
+    function warn(event: BeforeUnloadEvent) { event.preventDefault(); }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draft, saved, progress]);
+
+  function report(text: string, error = false) { setNotice({ text, error }); }
+
+  async function perform(task: () => Promise<void>) {
+    if (pending.current) return;
+    pending.current = true;
+    setWorking(true);
+    setNotice(undefined);
+    try {
+      await task();
+    } catch (error) {
+      report(error instanceof Error ? error.message : "Операция не завершилась.", true);
+    } finally {
+      pending.current = false;
+      setWorking(false);
+    }
+  }
+
+  async function addSources(mode: PickMode, sources: SlideSource[]) {
+    if (!sources.length) return;
+    if (mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
+      throw new Error("В одном монтаже может быть до 100 сцен.");
+    }
+    const entries = await importVideoAssets(userId, itemId, mode.role, sources);
+    setFiles((current) => ({
+      ...current, ...Object.fromEntries(entries.map(({ asset, source }) => [asset.id, source.file])),
+    }));
+    setDraft((current) => {
+      const assets = [...current.assets, ...entries.map(({ asset }) => asset)];
+      if (mode.role !== "scenes") {
+        return withoutUnusedAssets({ ...current, assets,
+          [mode.role]: { assetId: entries[0].asset.id, gain: current[mode.role]?.gain ?? (mode.role === "music" ? 0.25 : 1) } });
+      }
+      const scenes = mode.replace
+        ? current.scenes.map((scene) => scene.id === mode.replace ? { ...scene, assetId: entries[0].asset.id } : scene)
+        : [...current.scenes, ...entries.map(({ asset }) => sceneFromAsset(asset, asset.id))];
+      return withoutUnusedAssets({ ...current, assets, scenes });
+    });
+    if (mode.role === "scenes") setSelected(mode.replace ?? entries[0].asset.id);
+  }
+
+  function pick(mode: PickMode) {
+    pickMode.current = mode;
+    if (plainPicker || !hasVideoPicker()) {
+      const input = inputRef.current;
+      if (input) {
+        input.accept = videoAccept(mode.role);
+        input.multiple = mode.role === "scenes" && !mode.replace;
+        input.click();
+      }
+      return;
+    }
+    void perform(async () => {
+      let sources;
+      try {
+        sources = await pickVideoSources(mode.role, mode.role === "scenes" && !mode.replace);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        setPlainPicker(true);
+        throw new Error("Выберите исходники ещё раз через обычное окно браузера.");
+      }
+      await addSources(mode, sources);
+    });
+  }
+
+  function changeScene(changes: Partial<ProjectScene>) {
+    setDraft((current) => ({ ...current, scenes: current.scenes.map((scene) => scene.id === selected ? { ...scene, ...changes } : scene) }));
+  }
+
+  function assemble() {
+    setNotice(undefined);
+    const validation = videoProjectSchema.safeParse(draft);
+    if (!validation.success) { report("Проверьте настройки сцен и размер проекта.", true); return; }
+    setAssembly({ project: draft, plan: template.build(validation.data) });
+  }
+
+  async function persist(next: VideoProject, path?: string) {
+    const result = await saveMontage(userId, { id: itemId, revision: storedRevision, project: next, outputPath: path });
+    if ("error" in result) throw new Error(result.error);
+    setRevision(result.revision);
+    setSaved(next);
+  }
+
+  async function saveOutput(blob: Blob, snapshot: VideoProject) {
+    const root = await resolveMediaRoot(userId);
+    if (!root) throw new Error("Подключите рабочую папку для сохранения MP4 или скачайте файл.");
+    if (packageFolder) await ensurePackageFolders(root, packageFolder);
+    const base = folderName(title, itemId, "video");
+    const path = await saveRootFile(root, [...contentPath(packageFolder, "videos"), base], "final.mp4",
+      new File([blob], "final.mp4", { type: "video/mp4" }));
+    setOutput(path);
+    try {
+      await persist(snapshot, path);
+    } catch (error) {
+      throw new Error(`Файл сохранён в ${path}. ${error instanceof Error ? error.message : "Связь с материалом не записана."}`);
+    }
+    report("Готовый MP4 сохранён и привязан к материалу.");
+  }
+
+  async function render() {
+    if (!preview || !urls || assembly?.project !== draft) return;
+    const controller = new AbortController();
+    abort.current = controller;
+    setProgress(0);
+    try {
+      const blob = await browserRenderProvider.render({ plan: preview, urls }, controller.signal, setProgress);
+      if (controller.signal.aborted) { report("Рендер отменён."); return; }
+      setFinished({ blob, project: draft });
+      await saveOutput(blob, draft);
+    } catch (error) {
+      if (controller.signal.aborted) report("Рендер отменён.");
+      else throw error;
+    } finally {
+      setProgress(undefined);
+      abort.current = null;
+    }
+  }
+
+  function download(blob: Blob) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = folderName(title, itemId, "video") + ".mp4";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  return <>
+    <div className="material-context">
+      <Link href={`/studio/${itemId}`} className="section-link" onNavigate={(event) => {
+        if ((saved !== draft || working) && !window.confirm("Вернуться к материалу? Несохранённые изменения могут быть потеряны.")) event.preventDefault();
+      }}>← К видеоматериалу</Link>
+      <p>{title}</p>
+    </div>
+    <input ref={inputRef} type="file" hidden onChange={(event) => {
+      const sources = Array.from(event.currentTarget.files ?? [], (file) => ({ file }));
+      event.currentTarget.value = "";
+      void perform(() => addSources(pickMode.current, sources));
+    }} />
+    <div className="montage-grid">
+      <section className="work-section">
+        <div className="section-heading"><h2>Сцены</h2></div>
+        <Button variant="outline" disabled={working} onClick={() => pick({ role: "scenes" })}>Добавить исходники</Button>
+        {draft.scenes.length === 0 && <p className="studio-empty">Выберите клипы или фотографии.</p>}
+        <ol className="montage-scenes">
+          {draft.scenes.map((scene, index) => (
+            <li key={scene.id}>
+              <Button variant="ghost" className="montage-scene" aria-pressed={scene.id === selected} disabled={working}
+                onClick={() => setSelected(scene.id)}>
+                <span>{index + 1}. {scene.title || draft.assets.find((asset) => asset.id === scene.assetId)?.name}</span>
+                {!files[scene.assetId] && <small>Файл недоступен</small>}
+              </Button>
+              {scene.id === selected && <div className="studio-actions">
+                <Button variant="ghost" aria-label="Выше" disabled={!index || working} onClick={() => setDraft((current) => ({
+                  ...current, scenes: changeSlideOrder(current.scenes, index, -1),
+                }))}>↑</Button>
+                <Button variant="ghost" aria-label="Ниже" disabled={index === draft.scenes.length - 1 || working}
+                  onClick={() => setDraft((current) => ({ ...current, scenes: changeSlideOrder(current.scenes, index, 1) }))}>↓</Button>
+                <Button variant="ghost" disabled={working} onClick={() => pick({ role: "scenes", replace: scene.id })}>Заменить</Button>
+                <Button variant="ghost" disabled={working} onClick={() => {
+                  setDraft((current) => withoutUnusedAssets({ ...current, scenes: current.scenes.filter((entry) => entry.id !== scene.id) }));
+                  setSelected(draft.scenes.find((entry) => entry.id !== scene.id)?.id);
+                }}>Убрать из монтажа</Button>
+              </div>}
+            </li>
+          ))}
+        </ol>
+      </section>
+      <section className="work-section">
+        <div className="section-heading"><h2>Предпросмотр</h2></div>
+        {preview && urls && <Player component={template.component} inputProps={{ plan: preview, urls }}
+          durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
+          compositionHeight={preview.height} controls className="montage-player" />}
+        {!assembly && <p className="studio-empty">Соберите монтаж, чтобы увидеть ролик.</p>}
+        {assembly && assembly.project !== draft && <p className="muted">Обновите монтаж для предпросмотра новых настроек.</p>}
+        {missing.length > 0 && <p className="form-error" role="status">Подключите недостающие исходники через «Заменить» или восстановите доступ к рабочей папке.</p>}
+        {assembly?.plan.issues.map((issue, index) => <p key={index} className={issue.level === "error" ? "form-error" : "muted"}>{issue.message}</p>)}
+        <div className="studio-actions montage-controls">
+          <Button disabled={working} onClick={assemble}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>
+          <Button variant="outline" disabled={working || draft === saved} onClick={() => perform(async () => { await persist(draft); report("Монтаж сохранён."); })}>Сохранить проект</Button>
+          <Button variant="outline" disabled={working || !preview || assembly?.project !== draft} onClick={() => perform(render)}>Экспортировать MP4</Button>
+          {progress !== undefined && <Button variant="ghost" onClick={() => abort.current?.abort()}>Отменить рендер</Button>}
+        </div>
+        {progress !== undefined && <progress aria-label="Ход рендеринга" value={progress} max={1} />}
+        {notice && <p className={notice.error ? "form-error" : "muted"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        {finished && <div className="studio-actions montage-controls">
+          <Button variant="ghost" onClick={() => download(finished.blob)}>Скачать MP4</Button>
+          <Button variant="ghost" disabled={working || finished.project !== draft}
+            onClick={() => perform(() => saveOutput(finished.blob, finished.project))}>Записать MP4 в папку</Button>
+        </div>}
+        {output && <div className="montage-result">
+          <p className="muted">{output}</p>
+          <Button variant="ghost" disabled={working} onClick={() => perform(async () => {
+            const root = await resolveMediaRoot(userId, "read");
+            if (!root) throw new Error("Восстановите доступ к рабочей папке в настройках.");
+            setResultPreview(URL.createObjectURL(await openRootFile(root, output)));
+          })}>Открыть сохранённый MP4</Button>
+          {resultPreview && <video controls src={resultPreview} className="montage-player" />}
+        </div>}
+      </section>
+      <section className="work-section">
+        <div className="section-heading"><h2>Параметры</h2></div>
+        <fieldset disabled={working} className="idea-form montage-settings">
+          <label htmlFor="motion-template">Шаблон монтажа</label>
+          <select id="motion-template" value={draft.motionTemplateId} onChange={(event) => {
+            const motionTemplateId = event.target.value as VideoProject["motionTemplateId"];
+            setDraft((value) => ({ ...value, motionTemplateId, motionTemplateVersion: motionTemplates[motionTemplateId].version }));
+          }}>{Object.entries(motionTemplates).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}</select>
+          <label htmlFor="motion-preset">Формат MP4</label>
+          <select id="motion-preset" value={draft.preset} onChange={(event) => setDraft({ ...draft, preset: event.target.value as VideoProject["preset"] })}>
+            {Object.entries(exportPresets).map(([key, preset]) => <option key={key} value={key}>{preset.label}</option>)}
+          </select>
+          <label htmlFor="motion-title">Заголовок</label>
+          <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+          <label htmlFor="motion-outro">Финальная заставка</label>
+          <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />
+          {active && <fieldset className="idea-form montage-scene-settings">
+            <legend>Выбранная сцена</legend>
+            <label htmlFor="scene-title">Титр сцены</label>
+            <input id="scene-title" value={active.title} maxLength={180} onChange={(event) => changeScene({ title: event.target.value })} />
+            <label htmlFor="scene-length">Длительность, с</label>
+            <input id="scene-length" type="number" min="0.1" max="180" step="0.1" value={active.durationMs / 1000}
+              onChange={(event) => changeScene({ durationMs: Math.round(event.target.valueAsNumber * 1000) || 0 })} />
+            {activeAsset?.kind === "video" && <>
+              <label htmlFor="scene-trim">Начало клипа, с</label>
+              <input id="scene-trim" type="number" min="0" step="0.1" value={active.trimMs / 1000}
+                onChange={(event) => changeScene({ trimMs: Math.round(event.target.valueAsNumber * 1000) || 0 })} />
+              <label htmlFor="scene-length-mode">Если клип короче сцены</label>
+              <select id="scene-length-mode" value={active.lengthMode} onChange={(event) => changeScene({ lengthMode: event.target.value as ProjectScene["lengthMode"] })}>
+                <option value="trim">Сократить сцену</option><option value="loop">Повторить клип</option>
+              </select>
+            </>}
+            <label htmlFor="scene-fit">Кадрирование</label>
+            <select id="scene-fit" value={active.fit} onChange={(event) => changeScene({ fit: event.target.value as ProjectScene["fit"] })}>
+              <option value="cover">Заполнить кадр</option><option value="contain">Показать целиком</option>
+            </select>
+            <label htmlFor="scene-x">Точка фокуса по горизонтали</label>
+            <input id="scene-x" type="range" min="0" max="100" value={active.focusX} onChange={(event) => changeScene({ focusX: event.target.valueAsNumber })} />
+            <label htmlFor="scene-y">Точка фокуса по вертикали</label>
+            <input id="scene-y" type="range" min="0" max="100" value={active.focusY} onChange={(event) => changeScene({ focusY: event.target.valueAsNumber })} />
+            <label htmlFor="scene-transition">Переход к сцене</label>
+            <select id="scene-transition" value={active.transition} onChange={(event) => changeScene({ transition: event.target.value as ProjectScene["transition"] })}>
+              <option value="cut">Склейка</option><option value="fade">Растворение</option>
+            </select>
+            {activeAsset?.kind === "image" && <label className="montage-check">
+              <input type="checkbox" checked={active.zoom} onChange={(event) => changeScene({ zoom: event.target.checked })} /> Плавное приближение
+            </label>}
+            {activeAsset && <Button variant="ghost" onClick={() => changeScene(sceneFromAsset(activeAsset, active.id))}>Сбросить настройки сцены</Button>}
+          </fieldset>}
+          {(["narration", "music"] as const).map((role) => {
+            const track = draft[role];
+            const name = role === "narration" ? "Озвучка" : "Музыка";
+            return <div className="montage-audio" key={role}>
+              <Button variant="outline" onClick={() => pick({ role })}>{name} · {track ? "заменить" : "добавить"}</Button>
+              {track && <>
+                <p className="muted">{draft.assets.find(({ id }) => id === track.assetId)?.name}</p>
+                <label htmlFor={`volume-${role}`}>Громкость · {name.toLowerCase()}</label>
+                <input id={`volume-${role}`} type="range" min="0" max="1" step="0.05" value={track.gain}
+                  onChange={(event) => setDraft({ ...draft, [role]: { ...track, gain: event.target.valueAsNumber } })} />
+                <Button variant="ghost" onClick={() => setDraft(withoutUnusedAssets({ ...draft, [role]: null }))}>Убрать дорожку</Button>
+              </>}
+            </div>;
+          })}
+          <label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
+          <input id="motion-captions" type="file" accept=".srt" onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (!file) return;
+            void perform(async () => {
+              if (file.size > 128000) throw new Error("Выберите SRT до 128 КБ.");
+              const { captions } = parseSrt({ input: await file.text(), strict: true });
+              if (!captions.length) throw new Error("В SRT нет субтитров с временными метками.");
+              setDraft((current) => ({ ...current, captions: captions.map(({ text, startMs, endMs }) => ({ text, startMs, endMs })) }));
+            });
+          }} />
+          {draft.captions.length > 0 && <Button variant="ghost" onClick={() => setDraft({ ...draft, captions: [] })}>Убрать субтитры</Button>}
+        </fieldset>
+      </section>
+    </div>
+    {assembly && <VideoTimeline plan={assembly.plan} />}
+  </>;
+}
