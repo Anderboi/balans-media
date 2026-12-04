@@ -4,7 +4,7 @@ import { DragDropProvider, KeyboardSensor, useDraggable, useDroppable } from "@d
 import { ArrowLeft, ArrowRight, GripVertical } from "lucide-react";
 import Link from "next/link";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { moveScheduleEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
+import { moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { canPlace, fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
@@ -41,14 +41,20 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [savedTemplate, setSavedTemplate] = useState<Template>();
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
   const [updates, setUpdates] = useState<Record<string, Publication>>({});
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState<string>();
   const [picking, setPicking] = useState<string>();
   const [choice, setChoice] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [removing, setRemoving] = useState<PublicationEntry>();
+  const [removeError, setRemoveError] = useState("");
   const pending = useRef(false);
-  const latest = entries.map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
+  const removeDialog = useRef<HTMLDialogElement>(null);
+  const reserveHeading = useRef<HTMLHeadingElement>(null);
+  const latest = entries.filter(({ id }) => !removed.has(id))
+    .map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
   const reserve = latest.filter((entry) => entry.status === "reserve");
   const active = latest.find(({ id }) => id === (moving ?? picking));
   const days = [...new Set(Array.from({ length: 7 }, (_, index) => shiftDate(start, index)))];
@@ -81,7 +87,27 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     });
   }
 
+  function confirmRemoval() {
+    if (!removing) return;
+    void perform(async () => {
+      setRemoveError("");
+      try {
+        const result = await removeReserveEntry(userId, {
+          id: removing.id, revision: removing.revision, itemId: removing.item_id,
+        });
+        if ("error" in result) { setRemoveError(result.error); return; }
+        setRemoved((current) => new Set([...current, removing.id]));
+        setMessage({ text: "Выпуск удалён из резерва." });
+        removeDialog.current?.close();
+        reserveHeading.current?.focus();
+      } catch {
+        setRemoveError("Не удалось удалить выпуск из резерва.");
+      }
+    });
+  }
+
   function card(entry: PublicationEntry) {
+    const platform = encodeURIComponent(entry.platform_key);
     return <DraggableCard key={entry.id} entry={entry} disabled={busy || editing}>
       <div>
         <Link className="publication-title" href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
@@ -92,6 +118,17 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           setPicking(picking === entry.id ? undefined : entry.id); setChoice("");
         }}>{picking === entry.id ? "Отмена" : "Выбрать слот"}</Button>
         {entry.status === "scheduled" && <Button variant="ghost" disabled={busy || editing} onClick={() => move(entry, null)}>В резерв</Button>}
+        {entry.status === "reserve" && <>
+          <Link className="schedule-edit" href={`/studio/${entry.item_id}?platform=${platform}#variant-${platform}`}>Изменить</Link>
+          <Button variant="ghost" className="text-destructive" disabled={busy || editing || Boolean(moving)}
+            aria-label={`Удалить из резерва «${entry.material.title}» · ${entry.platform.label}`}
+            onClick={() => {
+              setPicking(undefined);
+              setRemoving(entry);
+              setRemoveError("");
+              removeDialog.current?.showModal();
+            }}>Удалить</Button>
+        </>}
       </div>
       {picking === entry.id && <div className="schedule-picker">
         {available.length ? <>
@@ -189,7 +226,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     </section>
     <DropZone dropId={reserveTarget} disabled={busy || editing || failed} className="work-section schedule-reserve" aria-labelledby="schedule-reserve"
       accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
-      <div className="section-heading"><h2 id="schedule-reserve">Резерв</h2></div>
+      <div className="section-heading"><h2 id="schedule-reserve" ref={reserveHeading} tabIndex={-1}>Резерв</h2></div>
       {failed ? <p className="muted">Резерв недоступен.</p> : <>
         <p className="muted schedule-reserve-help">Возьмите выпуск за значок слева или нажмите «Выбрать слот».</p>
         {reserve.length ? <ul className="publication-list schedule-cards">{reserve.map(card)}</ul>
@@ -197,5 +234,21 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       </>}
     </DropZone>
     </div>
+    <dialog ref={removeDialog} className="idea-dialog reserve-remove-dialog"
+      aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"
+      onCancel={(event) => { if (pending.current) event.preventDefault(); }}
+      onClose={() => setRemoving(undefined)}>
+      <div className="dialog-heading"><h2 id="reserve-remove-title">Удалить выпуск из резерва?</h2></div>
+      <p id="reserve-remove-description">
+        {removing && <>«{removing.material.title}» · {removing.platform.label}. </>}
+        Материал и текст для площадки останутся в Studio.
+      </p>
+      {removeError && <p className="form-error" role="alert">{removeError}</p>}
+      <div className="form-actions">
+        <Button variant="ghost" disabled={busy} onClick={() => removeDialog.current?.close()}>Отмена</Button>
+        <Button variant="outline" className="border-destructive text-destructive" disabled={busy || !removing}
+          onClick={confirmRemoval}>{busy ? "Удаляем…" : "Удалить выпуск"}</Button>
+      </div>
+    </dialog>
   </DragDropProvider>;
 }

@@ -15,6 +15,34 @@ const moveSchema = z.object({
 });
 const saveTemplateSchema = z.object({ revision, slots: templateSchema });
 const conflict = "Данные изменились в другой вкладке. Обновите график.";
+const removeReserveSchema = z.object({ id: z.uuid(), revision, itemId: z.uuid() });
+
+export async function removeReserveEntry(userId: string, input: unknown): Promise<{ removed: true } | { error: string }> {
+  const request = removeReserveSchema.safeParse(input);
+  if (!request.success) return { error: "Выберите выпуск в резерве." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: "Войдите снова." };
+  const { id, revision, itemId } = request.data;
+  const unavailable = "Не удалось удалить выпуск из резерва.";
+  try {
+    const { id: workspace } = await publicationWorkspace(supabase, userId);
+    if (!workspace) return { error: "Рабочая область недоступна." };
+    const { data, error } = await supabase.from("publications").delete()
+      .eq("workspace_id", workspace).eq("id", id).eq("item_id", itemId)
+      .eq("status", "reserve").eq("revision", revision).select("id").maybeSingle();
+    if (error) return { error: unavailable };
+    if (!data) {
+      const existing = await supabase.from("publications").select("id").eq("workspace_id", workspace)
+        .eq("id", id).maybeSingle();
+      if (existing.error) return { error: unavailable };
+      if (existing.data) return { error: conflict };
+    }
+    revalidatePath("/");
+    revalidatePath("/schedule");
+    revalidatePath(`/studio/${itemId}`);
+    return { removed: true };
+  } catch { return { error: unavailable }; }
+}
 
 export async function saveScheduleTemplate(userId: string, input: unknown): Promise<{ revision: number } | { error: string }> {
   const request = saveTemplateSchema.safeParse(input);

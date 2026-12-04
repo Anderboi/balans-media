@@ -11,7 +11,9 @@ import { montageSchema } from "@/lib/video/model";
 
 export const metadata: Metadata = { title: "Редактор · Studio" };
 
-export default async function MaterialPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MaterialPage({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<{ platform?: string | string[] }>;
+}) {
   const id = z.uuid().safeParse((await params).id);
   if (!id.success) notFound();
   const supabase = await createSupabase("read");
@@ -35,11 +37,13 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
   const montage = material.format === "video" ? montageSchema.safeParse(video_montage).data : undefined;
   const project = montage?.project;
   const previewAsset = project?.assets.find(({ id }) => id === (project.materials?.interior ?? project.scenes[0]?.assetId));
+  const requestedPlatform = (await searchParams).platform;
+  const openPlatform = variants.find(({ platform_key }) => platform_key === requestedPlatform)?.platform_key;
 
   return (
     <Workspace section="studio" pageTitle={item.title} cloud={cloud}>
       <MaterialEditor key={item.id} userId={identity.id} material={material} platforms={platforms} variants={variants}
-        publications={publications} today={today}
+        publications={publications} today={today} openPlatform={openPlatform}
         videoOutput={montage?.output?.path} videoPreviewAsset={previewAsset}
         packageTitle={packageInfo?.data?.title}
         packageFolder={packageInfo?.data ? studioPackageFolder(packageInfo.data) : undefined} ideaTitle={idea?.title} />

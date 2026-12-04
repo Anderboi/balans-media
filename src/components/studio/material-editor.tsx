@@ -16,9 +16,9 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { documentFromNote, formats, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
 import type { VideoAsset } from "@/lib/video/model";
 
-function VariantEditor({ userId, itemId, platform, initial, publication, today, allowEmpty }: {
+function VariantEditor({ userId, itemId, platform, initial, publication, today, allowEmpty, expanded }: {
   userId: string; itemId: string; platform: Platform; initial?: StudioVariant;
-  publication?: Publication; today: string; allowEmpty: boolean;
+  publication?: Publication; today: string; allowEmpty: boolean; expanded: boolean;
 }) {
   const [text, setText] = useState(initial?.text_body ?? "");
   const [hashtags, setHashtags] = useState(initial?.hashtags ?? "");
@@ -59,7 +59,7 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
   }
 
   return (
-    <details className="platform-details" open={!initial}>
+    <details id={key} className="platform-details" open={expanded || !initial}>
       <summary><strong>{platform.label}</strong><span>{scheduleLabel}</span></summary>
       <div className="idea-form variant-form">
         <label htmlFor={`${key}-text`}>Текст публикации</label>
@@ -84,9 +84,9 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
   );
 }
 
-export function MaterialEditor({ userId, material, platforms, variants, publications, today, packageTitle, packageFolder, ideaTitle, videoOutput, videoPreviewAsset }: {
+export function MaterialEditor({ userId, material, platforms, variants, publications, today, openPlatform, packageTitle, packageFolder, ideaTitle, videoOutput, videoPreviewAsset }: {
   userId: string; material: StudioItem; platforms: Platform[]; variants: StudioVariant[];
-  publications: Publication[]; today: string;
+  publications: Publication[]; today: string; openPlatform?: string;
   packageTitle?: string; packageFolder?: string; ideaTitle?: string;
   videoOutput?: string; videoPreviewAsset?: VideoAsset;
 }) {
@@ -254,7 +254,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
           {visiblePlatforms.map((platform) => (
             <VariantEditor key={platform.key} userId={userId} itemId={material.id}
               platform={platform} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
-              today={today} allowEmpty={isLinkedFormat} />
+              today={today} allowEmpty={isLinkedFormat} expanded={openPlatform === platform.key} />
           ))}
         </section>
       </div>

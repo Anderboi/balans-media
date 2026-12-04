@@ -227,6 +227,9 @@ video.montage-player { max-height: 56vh; }
 @media (pointer: coarse) { .schedule-drag-handle { min-width: 44px; min-height: 44px; } }
 .schedule-card-actions, .schedule-picker { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .schedule-card-actions button { padding-inline: 8px; }
+.schedule-edit { display: inline-flex; min-height: 40px; align-items: center; padding-inline: 8px; border-radius: 6px; font-size: 0.875rem; font-weight: 500; }
+.schedule-edit:hover { background: var(--muted); }
+.reserve-remove-dialog .form-actions { margin-top: 16px; }
 .schedule-picker select { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--input); border-radius: var(--radius); }
 .schedule-template-form fieldset { min-width: 0; }
 .schedule-slot-edit { padding: 10px 12px; margin-block: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
