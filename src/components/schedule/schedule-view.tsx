@@ -1,8 +1,9 @@
 "use client";
 
+import { DragDropProvider, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
 import { ArrowLeft, ArrowRight, GripVertical } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, type DragEvent } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { moveScheduleEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
@@ -13,6 +14,26 @@ import { TemplateEditor } from "./template-editor";
 const shortDate = { day: "numeric", month: "short" } as const;
 type Target = { slot: ScheduleSlot; date: string };
 type Template = { slots: ScheduleSlot[]; revision: number };
+const reserveTarget = "schedule:reserve";
+const scheduleKeyboard = KeyboardSensor.configure({ offset: 36 });
+
+function DraggableCard({ entry, disabled, children }: { entry: PublicationEntry; disabled: boolean; children: ReactNode }) {
+  const { ref, handleRef, isDragging } = useDraggable({ id: entry.id, disabled });
+  return <li ref={ref} className="schedule-card" data-dragging={isDragging || undefined}>
+    <button ref={handleRef} type="button" className="schedule-drag-handle" disabled={disabled}
+      aria-label={`Перетащить «${entry.material.title}» · ${entry.platform.label}`} aria-describedby="schedule-drag-instructions">
+      <GripVertical size={17} aria-hidden="true" />
+    </button>
+    {children}
+  </li>;
+}
+
+function DropZone({ dropId, disabled, accepts, ...props }: Omit<ComponentProps<"section">, "ref"> & {
+  dropId: string; disabled: boolean; accepts: (id: string | number) => boolean;
+}) {
+  const { ref, isDropTarget } = useDroppable({ id: dropId, disabled, accept: ({ id }) => accepts(id) });
+  return <section {...props} ref={ref} data-over={isDropTarget || undefined} />;
+}
 
 export function ScheduleView({ userId, entries, start, today, failed, template, platforms }: {
   userId: string; entries: PublicationEntry[]; start: string; today: string; failed: boolean; template: Template; platforms: Platform[];
@@ -27,7 +48,6 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const pending = useRef(false);
-  const dragId = useRef<string>(undefined);
   const latest = entries.map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
   const reserve = latest.filter((entry) => entry.status === "reserve");
   const active = latest.find(({ id }) => id === (moving ?? picking));
@@ -61,27 +81,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     });
   }
 
-  function drop(event: DragEvent, target: Target | null) {
-    event.preventDefault();
-    const id = event.dataTransfer.getData("text/plain");
-    const entry = latest.find((item) => item.id === id && id === dragId.current);
-    dragId.current = undefined;
-    setMoving(undefined);
-    if (entry) move(entry, target);
-  }
-
   function card(entry: PublicationEntry) {
-    return <li key={entry.id} className="schedule-card" draggable={!busy && !editing}
-      onDragStart={(event) => {
-        event.dataTransfer.effectAllowed = "move";
-        event.dataTransfer.setData("text/plain", entry.id);
-        dragId.current = entry.id;
-        setPicking(undefined);
-        setMoving(entry.id);
-      }} onDragEnd={() => { dragId.current = undefined; setMoving(undefined); }}>
-      <GripVertical size={17} aria-hidden="true" />
+    return <DraggableCard key={entry.id} entry={entry} disabled={busy || editing}>
       <div>
-        <Link className="publication-title" href={`/studio/${entry.item_id}`} draggable={false}>{entry.material.title}</Link>
+        <Link className="publication-title" href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
         <p className="muted">{entry.platform.label} · {formats[entry.material.format]}{entry.scheduled_time && ` · ${entry.scheduled_time.slice(0, 5)} МСК`}</p>
       </div>
       <div className="schedule-card-actions">
@@ -102,10 +105,28 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           }}>Перенести</Button>
         </> : <p className="muted">На этой неделе нет свободных слотов для этого формата и площадки.</p>}
       </div>}
-    </li>;
+    </DraggableCard>;
   }
 
-  return <div className="schedule-layout">
+  return <DragDropProvider sensors={(defaults) => defaults.map((sensor) => sensor === KeyboardSensor ? scheduleKeyboard : sensor)}
+    onDragStart={({ operation }) => {
+    if (typeof operation.source?.id !== "string") return;
+    setPicking(undefined);
+    setMoving(operation.source.id);
+  }} onDragEnd={({ canceled, operation }) => {
+    setMoving(undefined);
+    if (canceled || busy || editing || !operation.target) return;
+    const entry = latest.find(({ id }) => id === operation.source?.id);
+    if (!entry) return;
+    if (operation.target.id === reserveTarget) {
+      if (entry.status === "scheduled") move(entry, null);
+      return;
+    }
+    const target = targets.find(({ slot }) => slot.id === operation.target?.id);
+    if (target) move(entry, target);
+  }}>
+    <p className="sr-only" id="schedule-drag-instructions">Пробел — взять или перетащить сюда. Стрелки — переместить. Escape — отменить.</p>
+    <div className="schedule-layout">
     <section className="work-section" aria-labelledby="schedule-week">
       <div className="section-heading studio-heading">
         <h2 id="schedule-week">{displayDate(start, shortDate)} — {displayDate(days.at(-1) ?? start, { ...shortDate, year: "numeric" })}</h2>
@@ -146,18 +167,17 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   const { slot } = target;
                   const placed = scheduled.filter((entry) => entry.schedule_slot === slot.id && !outside.includes(entry));
                   const compatible = available.includes(target);
-                  return <section key={slot.id} className="schedule-slot" data-format={slot.format}
+                  return <DropZone key={slot.id} dropId={slot.id} disabled={past || busy} className="schedule-slot" data-format={slot.format}
                     data-drop={past ? "no" : active ? compatible ? "yes" : "no" : undefined}
-                    onDragOver={(event) => {
-                      const entry = latest.find(({ id }) => id === dragId.current);
-                      if (entry && !busy && canPlace(entry, slot, day, today, latest)) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }
-                    }}
-                    onDrop={(event) => { if (dragId.current) drop(event, target); }}>
+                    accepts={(id) => {
+                      const entry = latest.find((item) => item.id === id);
+                      return Boolean(entry && canPlace(entry, slot, day, today, latest));
+                    }}>
                     <div className="schedule-slot-heading"><h4>{slot.title}</h4><span>{slot.time} МСК</span></div>
                     {slot.description && <p className="schedule-topic">{slot.description}</p>}
                     <p className="muted">{formats[slot.format]} · {slot.platforms.map((key) => platformLabels.get(key) ?? key).join(" · ")}</p>
                     {placed.length > 0 && <ul className="publication-list schedule-cards">{placed.map(card)}</ul>}
-                  </section>;
+                  </DropZone>;
                 })}
                 {!slots.length && <p className="schedule-rest">{index === 6 ? "Резерв, аналитика и подготовка следующей недели" : "На этот день слоты не заданы"}</p>}
                 {outside.length > 0 && <div className="schedule-outside"><h4>Вне шаблона</h4><ul className="publication-list schedule-cards">{outside.map(card)}</ul></div>}
@@ -167,15 +187,15 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </ol>}
       </>}
     </section>
-    <section className="work-section schedule-reserve" aria-labelledby="schedule-reserve"
-      onDragOver={(event) => { if (moving && active?.status === "scheduled" && !busy) event.preventDefault(); }}
-      onDrop={(event) => { if (active?.status === "scheduled") drop(event, null); }}>
+    <DropZone dropId={reserveTarget} disabled={busy || editing || failed} className="work-section schedule-reserve" aria-labelledby="schedule-reserve"
+      accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
       <div className="section-heading"><h2 id="schedule-reserve">Резерв</h2></div>
       {failed ? <p className="muted">Резерв недоступен.</p> : <>
-        <p className="muted schedule-reserve-help">Перетащите выпуск в подходящий слот или выберите его из списка.</p>
+        <p className="muted schedule-reserve-help">Возьмите выпуск за значок слева или нажмите «Выбрать слот».</p>
         {reserve.length ? <ul className="publication-list schedule-cards">{reserve.map(card)}</ul>
           : <p className="muted">Здесь появятся выпуски без даты.</p>}
       </>}
-    </section>
-  </div>;
+    </DropZone>
+    </div>
+  </DragDropProvider>;
 }
