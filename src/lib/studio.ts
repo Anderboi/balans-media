@@ -13,6 +13,11 @@ const revision = z.number().int().min(0).max(2_147_483_646);
 export const removeMaterialSchema = z.object({ id, revision, confirmed: z.literal(true) });
 const status = z.enum(["draft", "ready"]);
 export const createPackageSchema = z.object({ id, title, ideaId: id.nullable() });
+const packageMatch = z.object({ id, previousTitle: z.string().min(1).max(160) });
+export const changePackageSchema = z.discriminatedUnion("kind", [
+  packageMatch.extend({ kind: z.literal("rename"), title }),
+  packageMatch.extend({ kind: z.literal("delete"), confirmed: z.literal(true) }),
+]);
 const createFields = createPackageSchema.extend({ packageId: id.nullable() });
 export const createItemSchema = z.discriminatedUnion("format", [
   createFields.extend({ format: z.enum(["article", "post"]) }),

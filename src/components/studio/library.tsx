@@ -1,16 +1,18 @@
 "use client";
 
-import { ArrowUpRight, FileText, FolderPlus, Plus, Trash2, Upload } from "lucide-react";
+import { ArrowUpRight, FileText, FolderPlus, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type FormEvent } from "react";
-import { createStudioMaterial, createStudioPackage, removeStudioMaterial } from "@/app/studio/actions";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { changeStudioPackage, createStudioMaterial, createStudioPackage, removeStudioMaterial } from "@/app/studio/actions";
 import { ImportMaterial } from "@/components/studio/import-material";
 import { PackageFolderAction } from "@/components/studio/package-folder-action";
 import { Button } from "@/components/ui/button";
 import { folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot } from "@/lib/media-root";
 import { formats, readiness, studioPackageFolder, type Format, type Platform, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
+
+type PackageChange = { entry: StudioPackage; kind: "rename" | "delete"; title: string };
 
 export function StudioLibrary({
   userId, items, packages, idea, platforms,
@@ -38,9 +40,56 @@ export function StudioLibrary({
   const deleting = useRef(false);
   const deleteDialog = useRef<HTMLDialogElement>(null);
   const materialsHeading = useRef<HTMLHeadingElement>(null);
+  const [packageChange, setPackageChange] = useState<PackageChange>();
+  const [packageFeedback, setPackageFeedback] = useState("");
+  const [packageError, setPackageError] = useState("");
+  const [packageBusy, setPackageBusy] = useState(false);
+  const packageWorking = useRef(false);
+  const packageDialog = useRef<HTMLDialogElement>(null);
+  const packageTitleInput = useRef<HTMLInputElement>(null);
+  const packagesHeading = useRef<HTMLHeadingElement>(null);
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const packageNames = new Map(packages.map((entry) => [entry.id, entry.title]));
   const visibleItems = items.filter(({ id }) => !removed.has(id));
+  const editingPackageName = packageChange?.kind === "rename";
+
+  useEffect(() => {
+    if (!editingPackageName) return;
+    packageTitleInput.current?.focus();
+    packageTitleInput.current?.select();
+  }, [editingPackageName]);
+
+  function openPackageChange(entry: StudioPackage, kind: PackageChange["kind"]) {
+    setPackageError("");
+    setPackageFeedback("");
+    setPackageChange({ entry, kind, title: entry.title });
+    packageDialog.current?.showModal();
+  }
+
+  async function applyPackageChange() {
+    if (!packageChange || packageWorking.current) return;
+    const { kind, entry, title } = packageChange;
+    if (kind === "rename" && (!title.trim() || title.trim() === entry.title)) return;
+    packageWorking.current = true;
+    setPackageBusy(true);
+    setPackageError("");
+    try {
+      const result = await changeStudioPackage(userId, {
+        id: entry.id, previousTitle: entry.title, kind,
+        ...(kind === "rename" ? { title } : { confirmed: true }),
+      });
+      if (result.error) { setPackageError(result.error); return; }
+      if (kind === "delete") setPackageId((current) => current === entry.id ? "" : current);
+      setPackageFeedback(kind === "rename" ? `Пакет переименован в «${title.trim()}».` : `Пакет «${entry.title}» удалён.`);
+      packageDialog.current?.close();
+      if (kind === "delete") packagesHeading.current?.focus();
+    } catch {
+      setPackageError("Не удалось сохранить изменения пакета.");
+    } finally {
+      packageWorking.current = false;
+      setPackageBusy(false);
+    }
+  }
 
   async function confirmDelete() {
     if (!removing || deleting.current) return;
@@ -192,10 +241,11 @@ export function StudioLibrary({
       </dialog>
       <section className="work-section" aria-labelledby="studio-packages">
         <div className="section-heading studio-heading">
-          <h2 id="studio-packages">Контент-пакеты</h2>
+          <h2 id="studio-packages" ref={packagesHeading} tabIndex={-1}>Контент-пакеты</h2>
           <Button variant="outline" disabled={pending || mode === "import"} onClick={() => open("package")}><FolderPlus size={17} />Пакет</Button>
         </div>
         {folderError && <p className="form-error" role="status">{folderError}</p>}
+        {packageFeedback && <p className="muted" role="status">{packageFeedback}</p>}
         {mode === "package" && (
           <form className="idea-form studio-create" onSubmit={create}>
             {idea && <p className="muted">Из идеи «{idea.title}»</p>}
@@ -212,7 +262,19 @@ export function StudioLibrary({
           <ul className="package-list">
             {packages.map((entry) => (
               <li key={entry.id}>
-                <strong>{entry.title}</strong>
+                <div className="package-item-heading">
+                  <strong>{entry.title}</strong>
+                  <div className="package-item-actions">
+                    <Button variant="ghost" disabled={pending || mode === "import"} title="Переименовать пакет"
+                      aria-label={`Переименовать пакет «${entry.title}»`} onClick={() => openPackageChange(entry, "rename")}>
+                      <Pencil size={17} aria-hidden="true" />
+                    </Button>
+                    <Button variant="ghost" disabled={pending || mode === "import"} title="Удалить пакет" className="studio-delete"
+                      aria-label={`Удалить пакет «${entry.title}»`} onClick={() => openPackageChange(entry, "delete")}>
+                      <Trash2 size={17} aria-hidden="true" />
+                    </Button>
+                  </div>
+                </div>
                 <Button variant="ghost" disabled={pending || mode === "import"} onClick={() => open("material", entry.id)}>Добавить материал</Button>
                 <PackageFolderAction account={userId} folder={studioPackageFolder(entry)} />
               </li>
@@ -220,6 +282,35 @@ export function StudioLibrary({
           </ul>
         ) : <p className="studio-empty">Пакеты объединяют материалы одной темы.</p>}
       </section>
+      <dialog ref={packageDialog} className="idea-dialog removal-dialog" aria-labelledby="package-change-title"
+        aria-describedby={packageChange?.kind === "delete" ? "package-remove-description" : undefined}
+        onCancel={(event) => { if (packageWorking.current) event.preventDefault(); }}
+        onClose={() => setPackageChange(undefined)}>
+        <div className="dialog-heading">
+          <h2 id="package-change-title">{packageChange?.kind === "rename" ? "Переименовать пакет" : "Удалить пакет?"}</h2>
+        </div>
+        <form className="idea-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (packageChange?.kind === "rename") void applyPackageChange();
+        }}>
+          {packageChange?.kind === "rename" ? <>
+            <label htmlFor="package-new-name">Новое название</label>
+            <input ref={packageTitleInput} id="package-new-name" maxLength={160} required value={packageChange.title} disabled={packageBusy}
+              onChange={(event) => setPackageChange({ ...packageChange, title: event.target.value })} />
+          </> : <p id="package-remove-description">
+            Материалы пакета «{packageChange?.entry.title}» станут самостоятельными. График публикаций и рабочая папка сохранятся.
+          </p>}
+          {packageError && <p className="form-error" role="alert">{packageError}</p>}
+          <div className="form-actions">
+            <Button variant="ghost" disabled={packageBusy} onClick={() => packageDialog.current?.close()}>Отмена</Button>
+            {packageChange?.kind === "rename" ? <Button type="submit"
+              disabled={packageBusy || !packageChange.title.trim() || packageChange.title.trim() === packageChange.entry.title}>
+              {packageBusy ? "Сохраняем…" : "Сохранить"}
+            </Button> : <Button variant="outline" className="border-destructive text-destructive" disabled={packageBusy || !packageChange}
+              onClick={applyPackageChange}>{packageBusy ? "Удаляем…" : "Удалить пакет"}</Button>}
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

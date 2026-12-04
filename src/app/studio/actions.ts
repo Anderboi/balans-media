@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
-import { createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
+import { changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
 import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
 import { clientFor } from "@/lib/supabase/server";
 import { readSourceIdea } from "@/lib/supabase/studio";
@@ -50,6 +50,35 @@ export async function createStudioPackage(userId: string, input: unknown) {
       id, title, workspace_id: workspaceId, idea_id: ideaId, folder_name: folderName(title, id),
     }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
     return { error: error ? saveError : null };
+  } catch {
+    return { error: saveError };
+  }
+}
+
+export async function changeStudioPackage(userId: string, input: unknown) {
+  const parsed = changePackageSchema.safeParse(input);
+  if (!parsed.success) return { error: "Проверьте название или подтвердите удаление пакета." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const request = parsed.data;
+  try {
+    const workspaceId = await findWorkspace(supabase, userId);
+    if (!workspaceId) return { error: sessionError };
+    const packages = supabase.from("content_packages");
+    const operation = request.kind === "rename" ? packages.update({ title: request.title }) : packages.delete();
+    const { data, error } = await operation.eq("workspace_id", workspaceId)
+      .eq("id", request.id).eq("title", request.previousTitle).select("id").maybeSingle();
+    if (error) return { error: saveError };
+    if (!data) {
+      const current = await packages.select("title").eq("workspace_id", workspaceId).eq("id", request.id).maybeSingle();
+      if (current.error) return { error: saveError };
+      const alreadySaved = request.kind === "rename" ? current.data?.title === request.title : !current.data;
+      if (!alreadySaved) return { error: "Пакет изменился в другой вкладке. Обновите Studio." };
+    }
+    revalidatePath("/studio");
+    revalidatePath("/studio/[id]", "page");
+    revalidatePath("/studio/[id]/montage", "page");
+    return { error: null };
   } catch {
     return { error: saveError };
   }
