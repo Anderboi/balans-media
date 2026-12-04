@@ -257,6 +257,8 @@ video.montage-player { max-height: 56vh; }
 .import-material fieldset { display: grid; min-width: 0; }
 .import-material .import-markdown { display: flex; align-items: center; gap: 8px; }
 .import-material .import-markdown input { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--ring); }
+.import-material .import-platforms { margin: 16px 0 0; padding: 12px 0 0; border-top: 1px solid var(--border); }
+.import-platforms legend { padding-right: 8px; font-weight: 550; }
 .import-slides, .material-slides { display: grid; gap: 12px; margin-top: 16px; font-size: 0.875rem; }
 .import-slides > button { justify-self: start; }
 .slide-list { display: grid; margin: 0; padding: 0; list-style: none; }

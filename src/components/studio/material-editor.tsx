@@ -107,7 +107,9 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const entriesByPlatform = new Map(publications.map((entry) => [entry.platform_key, entry]));
   const visiblePlatforms = platforms.filter(({ key }) => byPlatform.has(key) || chosenPlatforms.includes(key));
   const availablePlatforms = platforms.filter(({ key }) => !byPlatform.has(key) && !chosenPlatforms.includes(key));
-  const isLinkedFormat = material.format === "carousel" || material.format === "video";
+  const isLinkedFormat = material.format === "carousel" || material.format === "video" ||
+    (material.format === "article" && Boolean(material.source_url));
+  const isDriveArticle = material.format === "article" && isLinkedFormat;
   const savedSource = httpsLinkSchema.safeParse(saved.draft.sourceUrl);
   const setDocument = useCallback((document: JSONContent) => setDraft((value) => ({ ...value, document })), []);
 
@@ -185,13 +187,15 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
               <option value="ready">Готов</option>
             </select>
             {isLinkedFormat && <>
-              <label htmlFor="edit-source">Ссылка на готовый материал</label>
+              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : "Ссылка на готовый материал"}</label>
               <input id="edit-source" type="url" placeholder="https://" value={draft.sourceUrl} maxLength={2048}
                 onChange={(event) => {
                   const sourceUrl = event.target.value;
                   setDraft((value) => ({ ...value, sourceUrl }));
                 }} />
-              {savedSource.success && <a className="section-link" href={savedSource.data} target="_blank" rel="noreferrer">Открыть материал</a>}
+              {savedSource.success && <a className="section-link" href={savedSource.data} target="_blank" rel="noreferrer">
+                {isDriveArticle ? "Открыть на Google Диске" : "Открыть материал"}
+              </a>}
             </>}
             {material.format === "post" && <>
               <label htmlFor="edit-post">Текст поста</label>

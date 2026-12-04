@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
 import { createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
@@ -54,7 +55,7 @@ export async function createStudioMaterial(userId: string, input: unknown) {
 
 export async function importStudioMaterial(userId: string, input: unknown) {
   const parsed = importMaterialSchema.safeParse(input);
-  if (!parsed.success) return { error: "Проверьте название, длину текста и количество слайдов." };
+  if (!parsed.success) return { error: "Проверьте название, исходник и площадки публикации." };
   const supabase = await clientFor(userId);
   if (!supabase) return { error: sessionError };
 
@@ -62,21 +63,29 @@ export async function importStudioMaterial(userId: string, input: unknown) {
   let document: ReturnType<typeof importArticleDocument> | { type: "carousel"; slides: CarouselSlide[] } | null = null;
   if (material.format === "article") {
     try {
-      document = importArticleDocument(material.text, material.markdown);
+      document = "sourceUrl" in material ? documentFromNote("") : importArticleDocument(material.text, material.markdown);
     } catch {
       return { error: "Не удалось импортировать статью. Проверьте структуру текста и HTTPS-ссылки на изображения." };
     }
-  } else if (material.format === "carousel") {
+  } else if ("slides" in material) {
     document = { type: "carousel", slides: material.slides };
   }
 
   try {
     const workspaceId = await ensureWorkspace(supabase, userId);
-    const { error } = await supabase.from("content_items").upsert({
+    const item = {
       id: material.id, title: material.title, status: material.status, format: material.format,
       workspace_id: workspaceId, package_id: material.packageId, idea_id: material.ideaId,
+      source_url: "sourceUrl" in material ? material.sourceUrl : null,
       document, text_body: material.format === "post" ? material.text : "",
-    }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
+    };
+    const { error } = material.platforms.length
+      ? await supabase.rpc("import_material_into_reserve", { item, platform_keys: material.platforms })
+      : await supabase.from("content_items").upsert(item, { onConflict: "workspace_id,id", ignoreDuplicates: true });
+    if (!error && material.platforms.length) {
+      revalidatePath("/");
+      revalidatePath("/schedule");
+    }
     return { error: error ? saveError : null };
   } catch {
     return { error: saveError };
@@ -104,7 +113,7 @@ export async function saveStudioMaterial(userId: string, input: unknown) {
     const { data, error } = await supabase.from("content_items").update({
       title: material.title,
       status: material.status,
-      source_url: material.format === "video" || material.format === "carousel" ? (material.sourceUrl ?? null) : null,
+      source_url: "sourceUrl" in material ? material.sourceUrl ?? null : null,
       document: material.format === "article" ? material.document
         : material.format === "carousel" && material.slides ? { type: "carousel", slides: material.slides } : null,
       text_body: material.format === "post" ? material.text : "",

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { JSONContent } from "@tiptap/core";
 import { folderName, relativeSegments } from "./file-layout.ts";
 import { httpsLinkSchema } from "./publications.ts";
+import { driveLinkSchema } from "./drive-link.ts";
 
 export const formats = { article: "Статья", post: "Пост", carousel: "Карусель", video: "Видео" } as const;
 export const readiness = { draft: "Черновик", ready: "Готов" } as const;
@@ -33,16 +34,26 @@ export const carouselSlidesSchema = z.array(z.object({
 export const carouselDocumentSchema = z.object({ type: z.literal("carousel"), slides: carouselSlidesSchema });
 export const maxImportTextLength = 50_000;
 const importText = z.string().max(maxImportTextLength).refine((text) => text.trim().length > 0);
-const importFields = createPackageSchema.extend({ packageId: id.nullable(), status });
-export const importMaterialSchema = z.discriminatedUnion("format", [
+const platformKey = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
+const importFields = createPackageSchema.extend({
+  packageId: id.nullable(), status,
+  platforms: z.array(platformKey).max(25).refine((keys) => new Set(keys).size === keys.length).default([]),
+});
+const fileImportSchema = z.discriminatedUnion("format", [
   importFields.extend({ format: z.literal("article"), text: importText, markdown: z.boolean() }),
   importFields.extend({ format: z.literal("post"), text: importText }),
   importFields.extend({ format: z.literal("carousel"), slides: carouselSlidesSchema }),
 ]);
+const driveImportSchema = importFields.extend({
+  format: z.enum(["article", "carousel"]), sourceUrl: driveLinkSchema,
+}).refine(({ platforms }) => platforms.length > 0);
+export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema]);
 
 const materialFields = z.object({ id, revision, title, status });
 export const saveItemSchema = z.discriminatedUnion("format", [
-  materialFields.extend({ format: z.literal("article"), document: articleDocumentSchema }),
+  materialFields.extend({
+    format: z.literal("article"), document: articleDocumentSchema, sourceUrl: driveLinkSchema.nullable().optional(),
+  }),
   materialFields.extend({ format: z.literal("post"), text: z.string().max(maxImportTextLength) }),
   materialFields.extend({
     format: z.literal("carousel"), slides: carouselSlidesSchema.nullable(), sourceUrl: httpsLinkSchema.nullable().optional(),
@@ -52,7 +63,7 @@ export const saveItemSchema = z.discriminatedUnion("format", [
 
 export const saveVariantSchema = z.object({
   itemId: id,
-  platform: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/),
+  platform: platformKey,
   revision: revision.nullable(),
   text: z.string().max(30_000),
   hashtags: z.string().max(1000),

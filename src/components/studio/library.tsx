@@ -10,14 +10,15 @@ import { PackageFolderAction } from "@/components/studio/package-folder-action";
 import { Button } from "@/components/ui/button";
 import { folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot } from "@/lib/media-root";
-import { formats, readiness, studioPackageFolder, type Format, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
+import { formats, readiness, studioPackageFolder, type Format, type Platform, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
 
 export function StudioLibrary({
-  userId, items, packages, idea,
+  userId, items, packages, idea, platforms,
 }: {
   userId: string;
   items: StudioItemSummary[];
   packages: StudioPackage[];
+  platforms: Platform[];
   idea: { id: string; title: string } | null;
 }) {
   const router = useRouter();
@@ -89,7 +90,7 @@ export function StudioLibrary({
             <Button disabled={pending || mode === "import"} onClick={() => open("material", "")}><Plus size={17} />Материал</Button>
           </div>
         </div>
-        {mode === "import" && <ImportMaterial userId={userId} packages={packages} idea={idea} onClose={() => setMode(null)} />}
+        {mode === "import" && <ImportMaterial userId={userId} packages={packages} idea={idea} platforms={platforms} onClose={() => setMode(null)} />}
         {mode === "material" && (
           <form className="idea-form studio-create" onSubmit={create}>
             {idea && <p className="muted">Из идеи «{idea.title}»</p>}

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { importArticleDocument } from "../src/lib/article-document.ts";
+import { driveLinkSchema } from "../src/lib/drive-link.ts";
 import { changeSlideOrder, isSlideFile, readImportText } from "../src/lib/studio-import.ts";
 import { importMaterialSchema, saveItemSchema } from "../src/lib/studio.ts";
 
@@ -37,8 +38,37 @@ test("импорт карусели принимает только упоряд
   const base = { id: materialId, title: "Свет", format: "carousel", packageId: null, ideaId: null, status: "ready" };
   const parsed = importMaterialSchema.parse({ ...base, slides: [{ ...firstSlide, file: "local-only" }, secondSlide] });
   assert.equal(parsed.format, "carousel");
-  if (parsed.format === "carousel") assert.deepEqual(parsed.slides, [firstSlide, secondSlide]);
+  assert.ok("slides" in parsed);
+  assert.deepEqual(parsed.slides, [firstSlide, secondSlide]);
   assert.equal(importMaterialSchema.safeParse({ ...base, slides: [] }).success, false);
   assert.equal(importMaterialSchema.safeParse({ ...base, slides: [firstSlide, firstSlide] }).success, false);
   assert.equal(saveItemSchema.safeParse({ ...base, revision: 1, slides: [secondSlide, firstSlide] }).success, true);
+});
+
+test("ссылки на файлы и папки Google принимаются без потери ключа доступа", () => {
+  for (const url of [
+    "https://drive.google.com/drive/u/1/folders/Folder-1?resourcekey=0-private",
+    "https://drive.google.com/file/d/File_1/view?usp=sharing",
+    "https://drive.google.com/open?id=File_1",
+    "https://docs.google.com/document/d/Doc-1/edit",
+  ]) assert.equal(driveLinkSchema.parse(url), url);
+  for (const url of [
+    "не ссылка", "https://drive.google.com/drive/my-drive", "https://drive.google.com.example.org/file/d/File_1",
+    "https://example.org@drive.google.com/file/d/File_1", "https://drive.google.com:8443/file/d/File_1",
+  ]) assert.equal(driveLinkSchema.safeParse(url).success, false);
+});
+
+test("ссылка создаёт материал только для статьи или карусели с выбранными площадками", () => {
+  const base = {
+    id: materialId, title: "Свет", status: "ready", packageId: null, ideaId: null,
+    sourceUrl: "https://drive.google.com/drive/folders/Folder-1", platforms: ["instagram", "vk"],
+  };
+  assert.deepEqual(importMaterialSchema.parse({ ...base, format: "carousel" }).platforms, base.platforms);
+  assert.equal(importMaterialSchema.safeParse({ ...base, format: "article" }).success, true);
+  assert.equal(importMaterialSchema.safeParse({ ...base, format: "post" }).success, false);
+  assert.equal(importMaterialSchema.safeParse({ ...base, format: "article", platforms: [] }).success, false);
+  assert.equal(importMaterialSchema.safeParse({ ...base, format: "article", platforms: ["vk", "vk"] }).success, false);
+  assert.equal(saveItemSchema.safeParse({
+    ...base, format: "article", revision: 1, document: { type: "doc" },
+  }).success, true);
 });

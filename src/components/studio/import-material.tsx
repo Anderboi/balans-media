@@ -7,19 +7,24 @@ import { importStudioMaterial } from "@/app/studio/actions";
 import { SlideFilePicker, SlideList, SlideThumbnail } from "@/components/studio/carousel-files";
 import { Button } from "@/components/ui/button";
 import { storeSlideSources, type SlideSource } from "@/lib/carousel-files";
+import { driveLinkSchema } from "@/lib/drive-link";
 import { contentPath, folderName, slideFileName } from "@/lib/file-layout";
 import { ensurePackageFolders, relativeFilePath, resolveMediaRoot, saveRootFile, type MediaDirectory } from "@/lib/media-root";
 import { changeSlideOrder, isSlideFile, readImportText } from "@/lib/studio-import";
-import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type ImportFormat, type Readiness, type StudioPackage } from "@/lib/studio";
+import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type ImportFormat, type Platform, type Readiness, type StudioPackage } from "@/lib/studio";
+import { DrivePicker } from "@/components/studio/drive-picker";
 
 type PreparedSlide = CarouselSlide & { source: SlideSource };
 type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
 
-export function ImportMaterial({ userId, packages, idea, onClose }: {
-  userId: string; packages: StudioPackage[]; idea: { id: string; title: string } | null; onClose: () => void;
+export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
+  userId: string; packages: StudioPackage[]; idea: { id: string; title: string } | null; platforms: Platform[]; onClose: () => void;
 }) {
   const router = useRouter();
   const [format, setFormat] = useState<ImportFormat>("article");
+  const [source, setSource] = useState<"local" | "drive">("local");
+  const [driveUrl, setDriveUrl] = useState("");
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [title, setTitle] = useState(idea?.title ?? "");
   const [text, setText] = useState("");
   const [markdown, setMarkdown] = useState(false);
@@ -34,16 +39,20 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
   const active = useRef(false);
   const attempted = useRef<ImportAttempt | null>(null);
   const byId = new Map(slides.map((slide) => [slide.id, slide.source.file]));
+  const fromDrive = format !== "post" && source === "drive";
+  const canSubmit = Boolean(title.trim()) && (fromDrive
+    ? Boolean(driveUrl.trim() && selectedPlatforms.length)
+    : format === "carousel" ? slides.length > 0 : Boolean(text.trim()));
 
   useEffect(() => {
     let active = true;
-    if (format === "carousel") {
+    if (format === "carousel" && !fromDrive) {
       void resolveMediaRoot(userId).then((root) => {
         if (active) setRootAvailable(Boolean(root));
       }).catch(() => { if (active) setRootAvailable(false); });
     }
     return () => { active = false; };
-  }, [format, userId]);
+  }, [format, fromDrive, userId]);
 
   async function readFile(file: File | undefined) {
     if (!file) return;
@@ -87,11 +96,15 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (active.current || reading || !title.trim() || (format === "carousel" ? !slides.length : !text.trim())) return;
-    const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null };
-    const input = format === "carousel"
-      ? { ...meta, slides: slides.map(({ id, fileName }) => ({ id, fileName })) }
-      : { ...meta, text, markdown };
+    if (active.current || reading || !canSubmit) return;
+    if (fromDrive && !driveLinkSchema.safeParse(driveUrl).success) {
+      setError("Вставьте ссылку Google Диска на файл или папку.");
+      return;
+    }
+    const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null, platforms: selectedPlatforms };
+    const input = fromDrive ? { ...meta, sourceUrl: driveUrl.trim() }
+      : format === "carousel" ? { ...meta, slides: slides.map(({ id, fileName }) => ({ id, fileName })) }
+        : { ...meta, text, markdown };
     const key = JSON.stringify([input, format === "carousel" && copyToRoot]);
     const previous = attempted.current;
     const attempt: ImportAttempt = previous?.key === key
@@ -154,9 +167,22 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
       <h3>Импорт готового материала</h3>
       <fieldset disabled={pending || reading}>
         <label htmlFor="import-format">Формат</label>
-        <select id="import-format" value={format} onChange={(event) => setFormat(event.target.value as ImportFormat)}>
+        <select id="import-format" value={format} onChange={(event) => {
+          setFormat(event.target.value as ImportFormat);
+          setError("");
+        }}>
           {(["article", "post", "carousel"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
         </select>
+        {format !== "post" && <>
+          <label htmlFor="import-source">Источник</label>
+          <select id="import-source" value={source} onChange={(event) => {
+            setSource(event.target.value as typeof source);
+            setError("");
+          }}>
+            <option value="local">С устройства</option>
+            <option value="drive">Google Диск</option>
+          </select>
+        </>}
         <label htmlFor="import-title">Название</label>
         <input id="import-title" required maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />
         <label htmlFor="import-package">Контент-пакет</label>
@@ -169,7 +195,19 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
           <option value="ready">Готов</option>
           <option value="draft">Черновик</option>
         </select>
-        {format === "carousel" ? (
+        {fromDrive ? (
+          <>
+            <label htmlFor="import-drive-url">Ссылка на файл или папку</label>
+            <input id="import-drive-url" type="url" placeholder="https://drive.google.com/…" required
+              value={driveUrl} maxLength={2048} onChange={(event) => setDriveUrl(event.target.value)} />
+            <DrivePicker onPick={(url, name) => {
+              setDriveUrl(url);
+              setTitle((current) => current || name.slice(0, 160));
+              setError("");
+            }} onError={setError} />
+            <p className="muted">Исходник открывается на Google Диске с вашими правами доступа.</p>
+          </>
+        ) : format === "carousel" ? (
           <div className="import-slides">
             <p className="muted">Добавьте до {maxCarouselSlides} файлов JPG, PNG или WebP. Слайды из рабочей папки привязываются по их пути.</p>
             <SlideFilePicker label="Добавить слайды" multiple disabled={pending} onFiles={addSlides} onError={setError} />
@@ -203,12 +241,25 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
             )}
           </>
         )}
+        <fieldset className="import-platforms">
+          <legend>Площадки для резерва</legend>
+          <p className="muted">{fromDrive ? "Выберите хотя бы одну площадку." : "Выберите площадки, если хотите сразу добавить материал в график."} Для каждой появится отдельная карточка в резерве.</p>
+          {platforms.map(({ key, label }) => (
+            <label className="import-markdown" key={key}>
+              <input type="checkbox" checked={selectedPlatforms.includes(key)} onChange={(event) => {
+                const checked = event.target.checked;
+                setSelectedPlatforms((current) => checked ? [...current, key] : current.filter((item) => item !== key));
+              }} />
+              {label}
+            </label>
+          ))}
+        </fieldset>
       </fieldset>
       {error && <p className="form-error" role="alert">{error}</p>}
       <div className="form-actions">
         <Button variant="ghost" disabled={pending || reading} onClick={onClose}>Отмена</Button>
-        <Button type="submit" disabled={pending || reading || !title.trim() || (format === "carousel" ? !slides.length : !text.trim())}>
-          {pending ? "Импортируем…" : reading ? "Читаем файл…" : "Импортировать"}
+        <Button type="submit" disabled={pending || reading || !canSubmit}>
+          {pending ? "Импортируем…" : reading ? "Читаем файл…" : selectedPlatforms.length ? "Импортировать в резерв" : "Импортировать"}
         </Button>
       </div>
     </form>
