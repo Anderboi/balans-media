@@ -14,7 +14,7 @@ import { ensurePackageFolders, openRootFile, resolveMediaRoot, saveRootFile } fr
 import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
-import { exportPresets, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
+import { exportPresets, materialCaption, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates } from "@/video/registry";
 
@@ -124,8 +124,9 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         const settings = current.materials ?? newMaterialsSettings();
         const assetId = entries[0].asset.id;
         if (mode.slot !== "samples") return withoutUnusedAssets({ ...current, assets, materials: { ...settings, [mode.slot]: assetId } });
-        const samples = mode.replace ? settings.samples.map((sample) => sample.assetId === mode.replace ? { ...sample, assetId } : sample)
-          : [...settings.samples, ...entries.map(({ asset }) => ({ assetId: asset.id, title: asset.name.replace(/\.[^.]+$/, "").slice(0, 80) }))];
+        const samples = mode.replace ? settings.samples.map((sample) => sample.assetId === mode.replace
+          ? { assetId, title: materialCaption(sample, current.assets.find((asset) => asset.id === sample.assetId)?.name), customTitle: true }
+          : sample) : [...settings.samples, ...entries.map(({ asset }) => ({ assetId: asset.id, title: "" }))];
         return withoutUnusedAssets({ ...current, assets, materials: { ...settings, samples } });
       }
       if (mode.role === "narration" || mode.role === "music") {
@@ -302,7 +303,6 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             onClick={() => perform(() => saveOutput(finished.blob, finished.project))}>Записать MP4 в папку</Button>
         </div>}
         {output && <div className="montage-result">
-          <p className="muted">{output}</p>
           <Button variant="ghost" disabled={working} onClick={() => perform(async () => {
             const root = await resolveMediaRoot(userId, "read");
             if (!root) throw new Error("Восстановите доступ к рабочей папке в настройках.");
@@ -322,6 +322,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             setDraft((value) => ({ ...value, motionTemplateId, motionTemplateVersion: next.version,
               videoTemplateId: next.defaults.videoTemplateId, preset: formats.includes(value.preset) ? value.preset : "vertical",
               materials: motionTemplateId === "materials-composition" ? value.materials ?? newMaterialsSettings() : value.materials,
+              title: motionTemplateId === "materials-composition" && !value.materials && value.title === title ? next.defaults.title : value.title,
             }));
             setAssembly(undefined);
           }}>{Object.entries(motionTemplates).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}</select>
@@ -329,9 +330,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
           <select id="motion-preset" value={draft.preset} onChange={(event) => setDraft({ ...draft, preset: event.target.value as VideoProject["preset"] })}>
             {template.formats.map((key) => <option key={key} value={key}>{exportPresets[key].label}{key === "vertical" && materials ? " · 30 FPS" : ""}</option>)}
           </select>
-          <label htmlFor="motion-title">{materials ? "Заголовок тизера" : "Заголовок"}</label>
-          <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           {materials && <>
+            <label htmlFor="motion-title">Надпись в начале</label>
+            <textarea id="motion-title" rows={2} value={draft.title} maxLength={160} placeholder="Из чего собрана эта гостиная"
+              onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
             <label htmlFor="material-bpm">Темп музыки, BPM</label>
             <input id="material-bpm" type="number" min="50" max="180" step="1" value={materials.bpm || ""}
               onChange={(event) => changeMaterials({ ...materials, bpm: event.target.valueAsNumber || 0 })} />
@@ -350,6 +352,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
               onChange={(event) => changeMaterials({ ...materials, finale: event.target.value as MaterialsSettings["finale"] })}>
               <option value="none">Без финального кадра</option><option value="interior">Интерьер</option><option value="moodboard">Мудборд</option>
             </select>
+          </>}
+          {!materials && <>
+            <label htmlFor="motion-title">Заголовок</label>
+            <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           </>}
           {(!materials || materials.finale !== "none") && <>
             <label htmlFor="motion-outro">{materials ? "Название проекта в финале" : "Финальная заставка"}</label>

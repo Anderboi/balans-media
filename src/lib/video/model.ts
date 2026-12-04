@@ -45,7 +45,7 @@ const captionSchema = z.object({
 
 const materialsSchema = z.object({
   interior: id.optional(), moodboard: id.optional(),
-  samples: z.array(z.object({ assetId: id, title: z.string().max(80) })).max(7)
+  samples: z.array(z.object({ assetId: id, title: z.string().max(80), customTitle: z.boolean().optional() })).max(7)
     .refine((samples) => new Set(samples.map(({ assetId }) => assetId)).size === samples.length),
   bpm: z.number().int().min(50).max(180), firstBeatMs: z.number().int().min(0).max(86_400_000),
   finale: z.enum(["none", "interior", "moodboard"]), tone: z.enum(["light", "dark"]),
@@ -72,6 +72,12 @@ export type VideoAsset = z.infer<typeof assetSchema>;
 export type ProjectScene = z.infer<typeof sceneSchema>;
 export type MaterialsSettings = z.infer<typeof materialsSchema>;
 
+export function materialCaption(sample: MaterialsSettings["samples"][number], fileName?: string) {
+  const title = sample.title.trim();
+  const importedTitle = fileName?.replace(/\.[^.]+$/, "").slice(0, 80).trim();
+  return !sample.customTitle && (title === importedTitle || title === fileName) ? "" : sample.title;
+}
+
 export const montageSchema = z.object({
   project: videoProjectSchema,
   output: z.object({ path: assetPathSchema, project: videoProjectSchema, editPlan: z.unknown() }).optional(),
@@ -86,7 +92,7 @@ export function newProject(title = ""): VideoProject {
 }
 
 export function newMaterialsSettings(): MaterialsSettings {
-  return { samples: [], bpm: 80, firstBeatMs: 0, finale: "none", tone: "light" };
+  return { samples: [], bpm: 80, firstBeatMs: 0, finale: "none", tone: "dark" };
 }
 
 export function sceneFromAsset(asset: VideoAsset, id: string): ProjectScene {

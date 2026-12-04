@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { audioVolume, buildEditPlan, missingAssets } from "../src/lib/video/edit-plan.ts";
-import { montageSchema, newMaterialsSettings, newProject, videoProjectSchema, type VideoAsset, type VideoProject } from "../src/lib/video/model.ts";
+import { materialCaption, montageSchema, newMaterialsSettings, newProject, videoProjectSchema, type VideoAsset, type VideoProject } from "../src/lib/video/model.ts";
 
 function fixture(sampleCount = 7): VideoProject {
   const assets: VideoAsset[] = Array.from({ length: sampleCount + 2 }, (_, index) => ({
@@ -74,4 +74,26 @@ test("композиция выявляет недостающие исходн�
   project.music = { assetId: music.id, gain: 1 };
   assert.equal(buildEditPlan(project).issues[0].level, "warning");
   assert.equal(buildEditPlan({ ...project, materials: { ...project.materials!, firstBeatMs: 1000 } }).issues[0].level, "error");
+});
+
+test("старые имена файлов скрыты, введённые подписи сохраняются и все кадры заполняют экран", () => {
+  const project = fixture(5);
+  const samples = project.materials!.samples;
+  const files = project.assets.slice(2, 7);
+  files[0].name = "Gemini_Generated_Image_test (3).jpg";
+  samples[0].title = "Gemini_Generated_Image_test (3)";
+  samples[1].title = files[1].name;
+  files[2].name = "Светлый дуб.jpg";
+  samples[2].title = "Светлый дуб";
+  samples[2].customTitle = true;
+  samples[3].title = "";
+  samples[4].title = " Травертин ";
+  project.materials!.finale = "moodboard";
+  const plan = buildEditPlan(project);
+  assert.equal(plan.issues.length, 0);
+  assert.ok(plan.scenes.every(({ fit }) => fit === "cover"));
+  assert.deepEqual(plan.scenes.filter(({ id }) => id.startsWith("sample-")).map(({ title }) => title),
+    ["", "", "Светлый дуб", "", "Травертин"]);
+  assert.equal(materialCaption({ ...samples[2], title: "Светлый " }, files[2].name), "Светлый ");
+  assert.equal(videoProjectSchema.parse(project).materials?.samples[2].customTitle, true);
 });

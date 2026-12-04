@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { changeSlideOrder } from "@/lib/studio-import";
-import type { MaterialsSettings, VideoAsset } from "@/lib/video/model";
+import { materialCaption, type MaterialsSettings, type VideoAsset } from "@/lib/video/model";
 
 export type MaterialsSlot = "interior" | "moodboard" | "samples";
 
@@ -22,11 +22,12 @@ export function MaterialsInputs({ value, assets, files, disabled, pick, update }
     <Button variant="outline" disabled={value.samples.length === 7} onClick={() => pick("samples")}>Добавить образцы</Button>
     <ol className="montage-scenes">
       {value.samples.map((sample, index) => <li key={sample.assetId}>
-        <label htmlFor={`material-${sample.assetId}`}>Материал {index + 1}</label>
-        <input id={`material-${sample.assetId}`} value={sample.title} maxLength={80} onChange={(event) => update({
-          ...value, samples: value.samples.map((item) => item === sample ? { ...item, title: event.target.value } : item),
-        })} />
-        <p className="muted">{assets.find(({ id }) => id === sample.assetId)?.name}{!files[sample.assetId] && " · файл недоступен"}</p>
+        <label htmlFor={`material-${sample.assetId}`}>Подпись образца {index + 1}</label>
+        <input id={`material-${sample.assetId}`} value={materialCaption(sample, assets.find(({ id }) => id === sample.assetId)?.name)}
+          placeholder="Без подписи" maxLength={80} onChange={(event) => update({
+            ...value, samples: value.samples.map((item) => item === sample ? { ...item, title: event.target.value, customTitle: true } : item),
+          })} />
+        {!files[sample.assetId] && <p className="muted">Файл недоступен</p>}
         <div className="studio-actions">
           <Button variant="ghost" aria-label={`Поднять материал ${index + 1}`} disabled={!index}
             onClick={() => update({ ...value, samples: changeSlideOrder(value.samples, index, -1) })}>↑</Button>
