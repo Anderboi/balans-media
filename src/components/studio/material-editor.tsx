@@ -6,14 +6,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
 import { ArticleEditor } from "@/components/studio/article-editor";
 import { SlideList, StoredSlidePreview } from "@/components/studio/carousel-files";
+import { PublicationControl } from "@/components/studio/publication-control";
 import { Button } from "@/components/ui/button";
 import { contentPath, folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
+import { httpsLinkSchema, type Publication } from "@/lib/publications";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { documentFromNote, formats, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
 
-function VariantEditor({ userId, itemId, platform, initial }: {
+function VariantEditor({ userId, itemId, platform, initial, publication, today, allowEmpty }: {
   userId: string; itemId: string; platform: Platform; initial?: StudioVariant;
+  publication?: Publication; today: string; allowEmpty: boolean;
 }) {
   const [text, setText] = useState(initial?.text_body ?? "");
   const [hashtags, setHashtags] = useState(initial?.hashtags ?? "");
@@ -64,23 +67,25 @@ function VariantEditor({ userId, itemId, platform, initial }: {
         )}
         <div className="form-actions">
           <Button variant="ghost" onClick={copy} disabled={!text && !hashtags}>Копировать</Button>
-          <Button onClick={save} disabled={pending || (!text.trim() && revision === null)}>{pending ? "Сохраняем…" : "Сохранить версию"}</Button>
+          <Button onClick={save} disabled={pending || (!allowEmpty && !text.trim() && revision === null)}>{pending ? "Сохраняем…" : "Сохранить версию"}</Button>
         </div>
         {feedback && <p className={feedback.error ? "form-error" : "editor-feedback"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       </div>
+      {revision !== null && <PublicationControl userId={userId} itemId={itemId} platform={platform.key} today={today} initial={publication} />}
     </details>
   );
 }
 
-export function MaterialEditor({ userId, material, platforms, variants, packageTitle, packageFolder, ideaTitle }: {
+export function MaterialEditor({ userId, material, platforms, variants, publications, today, packageTitle, packageFolder, ideaTitle }: {
   userId: string; material: StudioItem; platforms: Platform[]; variants: StudioVariant[];
+  publications: Publication[]; today: string;
   packageTitle?: string; packageFolder?: string; ideaTitle?: string;
 }) {
   const [draft, setDraft] = useState(() => ({
     title: material.title, status: material.status,
     document: material.format === "article" ? material.document : null,
-    slides: material.format === "carousel" ? material.document.slides : [],
-    text: material.text_body,
+    slides: material.format === "carousel" ? material.document?.slides ?? null : null,
+    text: material.text_body, sourceUrl: material.source_url ?? "",
   }));
   const [saved, setSaved] = useState({ draft, revision: material.revision });
   const [pending, setPending] = useState(false);
@@ -88,6 +93,9 @@ export function MaterialEditor({ userId, material, platforms, variants, packageT
   const busy = useRef(false);
   const dirty = saved.draft !== draft;
   const byPlatform = new Map(variants.map((variant) => [variant.platform_key, variant]));
+  const entriesByPlatform = new Map(publications.map((entry) => [entry.platform_key, entry]));
+  const isLinkedFormat = material.format === "carousel" || material.format === "video";
+  const savedSource = httpsLinkSchema.safeParse(saved.draft.sourceUrl);
   const setDocument = useCallback((document: JSONContent) => setDraft((value) => ({ ...value, document })), []);
 
   async function writeArticle(markdown: string) {
@@ -101,7 +109,7 @@ export function MaterialEditor({ userId, material, platforms, variants, packageT
   const save = useCallback(async () => {
     if (!dirty || busy.current) return;
     const payload = {
-      ...draft, id: material.id, format: material.format, revision: saved.revision,
+      ...draft, sourceUrl: draft.sourceUrl.trim() || null, id: material.id, format: material.format, revision: saved.revision,
     };
     busy.current = true;
     setPending(true);
@@ -158,6 +166,15 @@ export function MaterialEditor({ userId, material, platforms, variants, packageT
               <option value="draft">Черновик</option>
               <option value="ready">Готов</option>
             </select>
+            {isLinkedFormat && <>
+              <label htmlFor="edit-source">Ссылка на готовый материал</label>
+              <input id="edit-source" type="url" placeholder="https://" value={draft.sourceUrl} maxLength={2048}
+                onChange={(event) => {
+                  const sourceUrl = event.target.value;
+                  setDraft((value) => ({ ...value, sourceUrl }));
+                }} />
+              {savedSource.success && <a className="section-link" href={savedSource.data} target="_blank" rel="noreferrer">Открыть материал</a>}
+            </>}
             {material.format === "post" && <>
               <label htmlFor="edit-post">Текст поста</label>
               <textarea id="edit-post" rows={12} maxLength={50_000} value={draft.text}
@@ -170,7 +187,7 @@ export function MaterialEditor({ userId, material, platforms, variants, packageT
           {material.format === "article" && (
             <ArticleEditor initial={material.document ?? documentFromNote("")} onChange={setDocument} saveToFolder={writeArticle} />
           )}
-          {material.format === "carousel" && (
+          {material.format === "carousel" && draft.slides && (
             <div className="material-slides">
               <p className="muted">Порядок слайдов сохраняется в Studio. Файлы читаются с этого устройства.{" "}
                 <Link className="folder-inline-link" href="/settings" onNavigate={(event) => {
@@ -180,10 +197,10 @@ export function MaterialEditor({ userId, material, platforms, variants, packageT
               <SlideList slides={draft.slides}
                 renderPreview={(slide) => <StoredSlidePreview userId={userId} itemId={material.id} slide={slide}
                   onRelink={(path) => setDraft((current) => ({
-                    ...current, slides: current.slides.map((entry) => entry.id === slide.id ? { ...entry, relativePath: path } : entry),
+                    ...current, slides: current.slides?.map((entry) => entry.id === slide.id ? { ...entry, relativePath: path } : entry) ?? null,
                   }))} />}
                 onMove={(index, direction) => setDraft((current) => ({
-                  ...current, slides: changeSlideOrder(current.slides, index, direction),
+                  ...current, slides: current.slides ? changeSlideOrder(current.slides, index, direction) : null,
                 }))} />
             </div>
           )}
@@ -198,7 +215,8 @@ export function MaterialEditor({ userId, material, platforms, variants, packageT
           <div className="section-heading"><h2 id="platform-versions">Версии для площадок</h2></div>
           {platforms.map((platform) => (
             <VariantEditor key={platform.key} userId={userId} itemId={material.id}
-              platform={platform} initial={byPlatform.get(platform.key)} />
+              platform={platform} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
+              today={today} allowEmpty={isLinkedFormat} />
           ))}
         </section>
       </div>

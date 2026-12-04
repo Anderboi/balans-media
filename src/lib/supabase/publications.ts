@@ -1,0 +1,66 @@
+import "server-only";
+import { dateInZone, type Publication, type PublicationEntry } from "@/lib/publications";
+import type { createSupabase } from "./server";
+
+type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
+export const publicationFields = "id,item_id,platform_key,revision,status,scheduled_on,published_on,published_url";
+const joinedFields = publicationFields + ",material:content_items!publications_material_fk(title,format),platform:platforms(label)";
+
+export async function publicationWorkspace(supabase: Client, userId: string) {
+  const { data, error } = await supabase.from("workspaces").select("id,time_zone")
+    .eq("owner_id", userId).maybeSingle<{ id: string; time_zone: string }>();
+  if (error) throw error;
+  return { id: data?.id, today: dateInZone(data?.time_zone ?? "Europe/Moscow") };
+}
+
+export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string) {
+  const list = new Map<string, Publication>();
+  for (const status of ["reserve", "scheduled", "published"] as const) {
+    const { data, error } = await supabase.from("publications").select(publicationFields)
+      .eq("workspace_id", workspace).eq("item_id", itemId).eq("status", status)
+      .order("updated_at", { ascending: false }).order("id", { ascending: false }).returns<Publication[]>();
+    if (error) throw error;
+    for (const row of data) if (!list.has(row.platform_key)) list.set(row.platform_key, row);
+  }
+  return [...list.values()];
+}
+
+type Query = { kind: "schedule"; from: string; to: string } | { kind: "archive" };
+
+export async function readPublicationEntries(supabase: Client, workspace: string, scope: Query) {
+  const list: PublicationEntry[] = [];
+  let after: string | undefined;
+  for (;;) {
+    const query = supabase.from("publications").select(joinedFields)
+      .eq("workspace_id", workspace).order("id").limit(200);
+    if (scope.kind === "archive") query.eq("status", "published");
+    else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to})`);
+    if (after) query.gt("id", after);
+    const { data, error } = await query.returns<PublicationEntry[]>();
+    if (error) throw error;
+    const last = data.at(-1);
+    if (!last) break;
+    list.push(...data);
+    after = last.id;
+  }
+  return list.sort((a, b) => {
+    const byDate = scope.kind === "archive"
+      ? (b.published_on ?? "").localeCompare(a.published_on ?? "")
+      : (a.scheduled_on ?? "").localeCompare(b.scheduled_on ?? "");
+    return byDate || a.material.title.localeCompare(b.material.title, "ru") || a.id.localeCompare(b.id);
+  });
+}
+
+export async function readTodayPublications(supabase: Client, workspace: string, today: string) {
+  function scheduled() {
+    return supabase.from("publications").select(joinedFields).eq("workspace_id", workspace).eq("status", "scheduled")
+      .order("scheduled_on").order("id");
+  }
+  const [current, upcoming, reserve] = await Promise.all([
+    scheduled().eq("scheduled_on", today).returns<PublicationEntry[]>(),
+    scheduled().gt("scheduled_on", today).limit(3).returns<PublicationEntry[]>(),
+    supabase.from("publications").select("id", { count: "exact", head: true }).eq("workspace_id", workspace).eq("status", "reserve"),
+  ]);
+  if (current.error || upcoming.error || reserve.error) throw current.error ?? upcoming.error ?? reserve.error;
+  return { today: current.data ?? [], upcoming: upcoming.data ?? [], reserve: reserve.count ?? 0 };
+}

@@ -1,8 +1,9 @@
 import { z } from "zod";
 import type { JSONContent } from "@tiptap/core";
 import { folderName, relativeSegments } from "./file-layout.ts";
+import { httpsLinkSchema } from "./publications.ts";
 
-export const formats = { article: "Статья", post: "Пост", carousel: "Карусель" } as const;
+export const formats = { article: "Статья", post: "Пост", carousel: "Карусель", video: "Видео" } as const;
 export const readiness = { draft: "Черновик", ready: "Готов" } as const;
 
 const id = z.uuid();
@@ -10,10 +11,11 @@ const title = z.string().trim().min(1).max(160);
 const revision = z.number().int().min(0).max(2_147_483_646);
 const status = z.enum(["draft", "ready"]);
 export const createPackageSchema = z.object({ id, title, ideaId: id.nullable() });
-export const createItemSchema = createPackageSchema.extend({
-  format: z.enum(["article", "post"]),
-  packageId: id.nullable(),
-});
+const createFields = createPackageSchema.extend({ packageId: id.nullable() });
+export const createItemSchema = z.discriminatedUnion("format", [
+  createFields.extend({ format: z.enum(["article", "post"]) }),
+  createFields.extend({ format: z.enum(["carousel", "video"]), sourceUrl: httpsLinkSchema }),
+]);
 
 export const articleDocumentSchema = z.object({
   type: z.literal("doc"),
@@ -41,7 +43,10 @@ const materialFields = z.object({ id, revision, title, status });
 export const saveItemSchema = z.discriminatedUnion("format", [
   materialFields.extend({ format: z.literal("article"), document: articleDocumentSchema }),
   materialFields.extend({ format: z.literal("post"), text: z.string().max(maxImportTextLength) }),
-  materialFields.extend({ format: z.literal("carousel"), slides: carouselSlidesSchema }),
+  materialFields.extend({
+    format: z.literal("carousel"), slides: carouselSlidesSchema.nullable(), sourceUrl: httpsLinkSchema.nullable().optional(),
+  }).refine((value) => Boolean(value.slides || value.sourceUrl)),
+  materialFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema }),
 ]);
 
 export const saveVariantSchema = z.object({
@@ -64,7 +69,7 @@ export function documentFromNote(note: string) {
 
 export type SaveMaterial = z.infer<typeof saveItemSchema>;
 export type Format = keyof typeof formats;
-export type WrittenFormat = z.infer<typeof createItemSchema>["format"];
+export type ImportFormat = z.infer<typeof importMaterialSchema>["format"];
 export type Readiness = keyof typeof readiness;
 export type CarouselSlide = z.infer<typeof carouselSlidesSchema>[number];
 export type StudioPackage = { id: string; title: string; folder_name: string | null };
@@ -75,11 +80,11 @@ export type StudioItemSummary = {
   id: string; title: string; format: Format; status: Readiness; package_id: string | null;
 };
 export type StudioItem = StudioItemSummary & {
-  idea_id: string | null; revision: number; text_body: string;
+  idea_id: string | null; revision: number; text_body: string; source_url: string | null;
 } & (
   | { format: "article"; document: JSONContent }
-  | { format: "post"; document: null }
-  | { format: "carousel"; document: z.infer<typeof carouselDocumentSchema> }
+  | { format: "post" | "video"; document: null }
+  | { format: "carousel"; document: z.infer<typeof carouselDocumentSchema> | null }
 );
 export type StudioVariant = { platform_key: string; revision: number; text_body: string; hashtags: string };
 export type Platform = { key: string; label: string };

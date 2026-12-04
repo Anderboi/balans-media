@@ -9,12 +9,14 @@ import { useRouter } from "next/navigation";
 import { useRef, useSyncExternalStore, type ReactNode } from "react";
 import { IdeaDialog } from "@/components/idea-dialog";
 import { ImportIdeas } from "@/components/import-ideas";
+import { PublicationList } from "@/components/publication-views";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/auth/actions";
 import { snapshotIdeas, storageUnavailable, subscribeIdeas } from "@/lib/idea-storage";
 import { readIdeas, type Idea } from "@/lib/ideas";
 import { sections, type Section } from "@/lib/sections";
 import type { StudioItemSummary } from "@/lib/studio";
+import type { PublicationEntry } from "@/lib/publications";
 
 const icons: Record<Section, LucideIcon> = {
   today: Sun, schedule: CalendarDays, studio: Clapperboard, ideas: Lightbulb,
@@ -103,12 +105,13 @@ const upcomingSections = {
 
 type CloudWorkspace = { userId: string; ideas: Idea[]; failed: boolean };
 
-export function Workspace({ section, cloud, children, pageTitle, drafts }: {
+export function Workspace({ section, cloud, children, pageTitle, drafts, releases }: {
   section: Section;
   cloud?: CloudWorkspace;
   children?: ReactNode;
   pageTitle?: string;
   drafts?: StudioItemSummary[] | null;
+  releases?: { today: PublicationEntry[]; upcoming: PublicationEntry[]; reserve: number } | null;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -159,7 +162,9 @@ export function Workspace({ section, cloud, children, pageTitle, drafts }: {
                     <h2 id="to-publish">Опубликовать</h2>
                     <Link className="section-link" href="/schedule">График <ArrowUpRight size={15} /></Link>
                   </div>
-                  <EmptyRow icon={CalendarDays}>На сегодня публикаций нет.</EmptyRow>
+                  {releases === null ? <EmptyRow icon={CircleHelp}>Не удалось загрузить публикации.</EmptyRow>
+                    : releases?.today.length ? <PublicationList entries={releases.today} />
+                      : <EmptyRow icon={CalendarDays}>На сегодня публикаций нет.</EmptyRow>}
                 </section>
                 <section className="work-section" aria-labelledby="to-prepare">
                   <div className="section-heading">
@@ -192,12 +197,13 @@ export function Workspace({ section, cloud, children, pageTitle, drafts }: {
                   <div className="reserve-heading">
                     <h2 id="reserve-heading">Запас контента</h2><Layers size={20} />
                   </div>
-                  <p className="reserve-number">0 <span>дней</span></p>
-                  <p className="muted">Готовых материалов в резерве пока нет.</p>
+                  <p className="reserve-number">{releases === null ? "—" : releases?.reserve ?? 0}</p>
+                  <p className="muted">{releases === null ? "Резерв недоступен." : "Выпусков в резерве"}</p>
                 </section>
                 <section className="work-section" aria-labelledby="up-next">
                   <div className="section-heading"><h2 id="up-next">Ближайшие публикации</h2></div>
-                  <p className="up-next-empty">Будущих публикаций в графике пока нет.</p>
+                  {releases?.upcoming.length ? <PublicationList entries={releases.upcoming} date />
+                    : <p className="up-next-empty">{releases === null ? "График недоступен." : "Будущих публикаций в графике пока нет."}</p>}
                 </section>
               </div>
             </div>

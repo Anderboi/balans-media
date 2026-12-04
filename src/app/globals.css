@@ -147,6 +147,21 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 .studio-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr); gap: 32px; }
 .studio-heading { flex-wrap: wrap; padding-block: 8px; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.publication-control { padding: 4px 4px 16px; }
+.publication-state { margin-bottom: 8px; color: var(--muted-foreground); font-size: 0.875rem; }
+.publication-form { padding: 12px; border: 1px solid var(--border); background: var(--card); }
+.publication-form .form-actions { flex-wrap: wrap; }
+.schedule-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr); gap: 32px; }
+.week-control { display: inline-flex; min-height: 44px; min-width: 44px; padding-inline: 8px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.875rem; }
+.week-control:hover { background: var(--muted); }
+.schedule-days, .publication-list { margin: 0; padding: 0; list-style: none; }
+.schedule-days > li { margin-bottom: 12px; border-top: 1px solid var(--border); }
+.schedule-days h3 { padding-top: 8px; text-transform: capitalize; font-size: 0.875rem; font-weight: 550; }
+.schedule-current { color: var(--accent-foreground); }
+.publication-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 14px; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.publication-list p { color: var(--muted-foreground); font-size: 0.8125rem; }
+.publication-title { font-size: 0.9375rem; font-weight: 550; overflow-wrap: anywhere; }
+.publication-title:hover { color: var(--accent-foreground); text-decoration: underline; text-underline-offset: 3px; }
 .folder-settings { max-width: 660px; }
 .folder-settings > .muted, .folder-current { margin-bottom: 16px; font-size: 0.875rem; }
 .folder-current { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px; background: var(--card); border: 1px solid var(--border); }
@@ -223,6 +238,7 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
   .today-grid { grid-template-columns: minmax(0, 1fr); }
   .today-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .studio-grid { grid-template-columns: minmax(0, 1fr); }
+  .schedule-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 767px) {

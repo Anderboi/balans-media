@@ -42,10 +42,10 @@ export async function listRecentDrafts(supabase: Client, workspaceId: string) {
 
 export async function readMaterial(supabase: Client, workspaceId: string, id: string) {
   const { data, error } = await supabase.from("content_items")
-    .select(`${fields},idea_id,revision,document,text_body`).eq("workspace_id", workspaceId).eq("id", id)
+    .select(`${fields},idea_id,revision,document,text_body,source_url`).eq("workspace_id", workspaceId).eq("id", id)
     .maybeSingle<StudioItem>();
   if (error) throw error;
-  if (data?.format === "carousel") return { ...data, document: carouselDocumentSchema.parse(data.document) };
+  if (data?.format === "carousel" && data.document) return { ...data, document: carouselDocumentSchema.parse(data.document) };
   return data;
 }
 

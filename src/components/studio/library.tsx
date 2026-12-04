@@ -10,7 +10,7 @@ import { PackageFolderAction } from "@/components/studio/package-folder-action";
 import { Button } from "@/components/ui/button";
 import { folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot } from "@/lib/media-root";
-import { formats, readiness, studioPackageFolder, type WrittenFormat, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
+import { formats, readiness, studioPackageFolder, type Format, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
 
 export function StudioLibrary({
   userId, items, packages, idea,
@@ -23,7 +23,8 @@ export function StudioLibrary({
   const router = useRouter();
   const [mode, setMode] = useState<"material" | "package" | "import" | null>(idea ? "material" : null);
   const [title, setTitle] = useState(idea?.title ?? "");
-  const [format, setFormat] = useState<WrittenFormat>("article");
+  const [format, setFormat] = useState<Format>("article");
+  const [sourceUrl, setSourceUrl] = useState("");
   const [packageId, setPackageId] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -35,7 +36,7 @@ export function StudioLibrary({
     event.preventDefault();
     if (mode === "import" || !mode || pending) return;
     const ideaId = idea?.id ?? null;
-    const key = JSON.stringify([mode, title, format, packageId, ideaId]);
+    const key = JSON.stringify([mode, title, format, packageId, ideaId, sourceUrl]);
     const previous = attempt.current;
     const id = previous?.key === key ? previous.id : crypto.randomUUID();
     attempt.current = { key, id };
@@ -44,7 +45,7 @@ export function StudioLibrary({
     try {
       const result = mode === "package"
         ? await createStudioPackage(userId, { id, title, ideaId })
-        : await createStudioMaterial(userId, { id, title, format, ideaId, packageId: packageId || null });
+        : await createStudioMaterial(userId, { id, title, format, ideaId, packageId: packageId || null, sourceUrl });
       if (result.error) {
         setError(result.error);
         return;
@@ -95,9 +96,16 @@ export function StudioLibrary({
             <label htmlFor="material-title">Название</label>
             <input id="material-title" value={title} required maxLength={160} onChange={(event) => setTitle(event.target.value)} />
             <label htmlFor="material-format">Формат</label>
-            <select id="material-format" value={format} onChange={(event) => setFormat(event.target.value as WrittenFormat)}>
-              {(["article", "post"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
+            <select id="material-format" value={format} onChange={(event) => setFormat(event.target.value as Format)}>
+              {Object.entries(formats).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
             </select>
+            {(format === "carousel" || format === "video") && (
+              <>
+                <label htmlFor="material-source">Ссылка на готовый материал</label>
+                <input id="material-source" type="url" placeholder="https://" required maxLength={2048}
+                  value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} />
+              </>
+            )}
             <label htmlFor="material-package">Контент-пакет</label>
             <select id="material-package" value={packageId} onChange={(event) => setPackageId(event.target.value)}>
               <option value="">Самостоятельный материал</option>

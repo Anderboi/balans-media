@@ -31,16 +31,18 @@ export async function createStudioPackage(userId: string, input: unknown) {
 
 export async function createStudioMaterial(userId: string, input: unknown) {
   const parsed = createItemSchema.safeParse(input);
-  if (!parsed.success) return { error: badInput };
+  if (!parsed.success) return { error: "Проверьте название и HTTPS-ссылку на материал." };
   const supabase = await clientFor(userId);
   if (!supabase) return { error: sessionError };
   const { id, title, format, ideaId, packageId } = parsed.data;
+  const sourceUrl = "sourceUrl" in parsed.data ? parsed.data.sourceUrl : null;
   try {
     const workspaceId = await ensureWorkspace(supabase, userId);
     const idea = ideaId ? await readSourceIdea(supabase, workspaceId, ideaId) : null;
     if (ideaId && !idea) return { error: "Исходная идея недоступна." };
     const { error } = await supabase.from("content_items").upsert({
       id, title, format, workspace_id: workspaceId, package_id: packageId, idea_id: ideaId,
+      status: sourceUrl ? "ready" : "draft", source_url: sourceUrl,
       document: format === "article" ? documentFromNote(idea?.note ?? "") : null,
       text_body: format === "post" ? (idea?.note ?? "") : "",
     }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
@@ -102,8 +104,9 @@ export async function saveStudioMaterial(userId: string, input: unknown) {
     const { data, error } = await supabase.from("content_items").update({
       title: material.title,
       status: material.status,
+      source_url: material.format === "video" || material.format === "carousel" ? (material.sourceUrl ?? null) : null,
       document: material.format === "article" ? material.document
-        : material.format === "carousel" ? { type: "carousel", slides: material.slides } : null,
+        : material.format === "carousel" && material.slides ? { type: "carousel", slides: material.slides } : null,
       text_body: material.format === "post" ? material.text : "",
       revision: material.revision + 1,
       updated_at: new Date().toISOString(),

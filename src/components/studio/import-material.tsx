@@ -10,7 +10,7 @@ import { storeSlideSources, type SlideSource } from "@/lib/carousel-files";
 import { contentPath, folderName, slideFileName } from "@/lib/file-layout";
 import { ensurePackageFolders, relativeFilePath, resolveMediaRoot, saveRootFile, type MediaDirectory } from "@/lib/media-root";
 import { changeSlideOrder, isSlideFile, readImportText } from "@/lib/studio-import";
-import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type Format, type Readiness, type StudioPackage } from "@/lib/studio";
+import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type ImportFormat, type Readiness, type StudioPackage } from "@/lib/studio";
 
 type PreparedSlide = CarouselSlide & { source: SlideSource };
 type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
@@ -19,7 +19,7 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
   userId: string; packages: StudioPackage[]; idea: { id: string; title: string } | null; onClose: () => void;
 }) {
   const router = useRouter();
-  const [format, setFormat] = useState<Format>("article");
+  const [format, setFormat] = useState<ImportFormat>("article");
   const [title, setTitle] = useState(idea?.title ?? "");
   const [text, setText] = useState("");
   const [markdown, setMarkdown] = useState(false);
@@ -154,8 +154,8 @@ export function ImportMaterial({ userId, packages, idea, onClose }: {
       <h3>Импорт готового материала</h3>
       <fieldset disabled={pending || reading}>
         <label htmlFor="import-format">Формат</label>
-        <select id="import-format" value={format} onChange={(event) => setFormat(event.target.value as Format)}>
-          {Object.entries(formats).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        <select id="import-format" value={format} onChange={(event) => setFormat(event.target.value as ImportFormat)}>
+          {(["article", "post", "carousel"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
         </select>
         <label htmlFor="import-title">Название</label>
         <input id="import-title" required maxLength={160} value={title} onChange={(event) => setTitle(event.target.value)} />

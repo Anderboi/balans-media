@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { dateInZone, httpsLinkSchema, publicationRequest, shiftDate, weekStart } from "../src/lib/publications.ts";
+import { createItemSchema, saveItemSchema } from "../src/lib/studio.ts";
+
+const id = "abf842e5-b835-44a7-b3d1-c146e2b37b30";
+const itemId = "95a95e3c-7eff-4814-9de2-56378f5ac541";
+
+test("готовая карусель и видео используют HTTPS-ссылку на источник", () => {
+  const fields = { id, title: "Свет", packageId: null, ideaId: null };
+  for (const format of ["carousel", "video"]) {
+    assert.equal(createItemSchema.safeParse({ ...fields, format, sourceUrl: "https://example.org/media" }).success, true);
+    assert.equal(createItemSchema.safeParse({ ...fields, format }).success, false);
+  }
+  for (const unsafe of ["javascript:alert(1)", "https:example.org", "https://a:b@example.org", "https://test. org", "/relative"]) {
+    assert.equal(httpsLinkSchema.safeParse(unsafe).success, false);
+  }
+  const edit = { id, title: "Свет", revision: 0, status: "ready", format: "carousel", slides: null };
+  assert.equal(saveItemSchema.safeParse({ ...edit, sourceUrl: "https://example.org/deck" }).success, true);
+  assert.equal(saveItemSchema.safeParse(edit).success, false);
+});
+
+test("у выпуска есть независимый план и фактическая дата со ссылкой", () => {
+  const key = { id, itemId, platformKey: "telegram", revision: null };
+  assert.equal(publicationRequest.safeParse({ ...key, kind: "plan", date: null }).success, true);
+  assert.equal(publicationRequest.safeParse({ ...key, kind: "plan", date: "2026-02-29" }).success, false);
+  assert.equal(publicationRequest.safeParse({ ...key, kind: "plan", date: "2026-12-06" }).success, true);
+  assert.equal(publicationRequest.safeParse({ ...key, kind: "publish", date: "2026-12-04" }).success, false);
+  assert.equal(publicationRequest.safeParse({
+    ...key, kind: "publish", date: "2026-12-04", url: "https://t.me/example/12",
+  }).success, true);
+});
+
+test("график считает дни в часовом поясе рабочей области и недели с понедельника", () => {
+  const now = new Date("2026-12-06T21:30:00Z");
+  assert.equal(dateInZone("Europe/Moscow", now), "2026-12-07");
+  assert.equal(dateInZone("UTC", now), "2026-12-06");
+  assert.equal(weekStart("2026-12-06"), "2026-11-30");
+  assert.equal(weekStart("2026-12-07"), "2026-12-07");
+  assert.equal(shiftDate("2026-12-31", 1), "2027-01-01");
+  assert.equal(shiftDate("9999-12-31", 1), "9999-12-31");
+});
