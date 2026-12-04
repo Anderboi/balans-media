@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
-import { createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
+import { createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
 import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
 import { clientFor } from "@/lib/supabase/server";
 import { readSourceIdea } from "@/lib/supabase/studio";
@@ -12,6 +12,31 @@ const sessionError = "Сеанс изменился. Войдите снова."
 const saveError = "Не удалось сохранить изменения. Попробуйте ещё раз.";
 const conflict = "Данные изменились в другом окне. Скопируйте свой текст и обновите страницу.";
 const badInput = "Проверьте длину и формат полей.";
+
+export async function removeStudioMaterial(userId: string, input: unknown) {
+  const request = removeMaterialSchema.safeParse(input);
+  if (!request.success) return { error: "Подтвердите удаление материала." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const { id, revision } = request.data;
+  const unavailable = "Не удалось удалить материал. Попробуйте ещё раз.";
+  try {
+    const workspaceId = await findWorkspace(supabase, userId);
+    if (!workspaceId) return { error: sessionError };
+    const { data, error } = await supabase.from("content_items").delete().eq("workspace_id", workspaceId)
+      .eq("id", id).eq("revision", revision).select("id").maybeSingle();
+    if (error) return { error: unavailable };
+    if (!data) {
+      const current = await supabase.from("content_items").select("id").eq("workspace_id", workspaceId).eq("id", id).maybeSingle();
+      if (current.error) return { error: unavailable };
+      if (current.data) return { error: "Материал изменился в другой вкладке. Обновите Studio." };
+    }
+    for (const path of ["/", "/studio", `/studio/${id}`, `/studio/${id}/montage`, "/schedule", "/archive"]) {
+      revalidatePath(path);
+    }
+    return { error: null };
+  } catch { return { error: unavailable }; }
+}
 
 export async function createStudioPackage(userId: string, input: unknown) {
   const parsed = createPackageSchema.safeParse(input);

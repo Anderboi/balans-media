@@ -10,6 +10,7 @@ export const readiness = { draft: "Черновик", ready: "Готов" } as c
 const id = z.uuid();
 const title = z.string().trim().min(1).max(160);
 const revision = z.number().int().min(0).max(2_147_483_646);
+export const removeMaterialSchema = z.object({ id, revision, confirmed: z.literal(true) });
 const status = z.enum(["draft", "ready"]);
 export const createPackageSchema = z.object({ id, title, ideaId: id.nullable() });
 const createFields = createPackageSchema.extend({ packageId: id.nullable() });
@@ -89,10 +90,10 @@ export function studioPackageFolder(pack: StudioPackage) {
   return pack.folder_name ?? folderName("", pack.id);
 }
 export type StudioItemSummary = {
-  id: string; title: string; format: Format; status: Readiness; package_id: string | null;
+  id: string; title: string; format: Format; status: Readiness; package_id: string | null; revision: number;
 };
 export type StudioItem = StudioItemSummary & {
-  idea_id: string | null; revision: number; text_body: string; source_url: string | null;
+  idea_id: string | null; text_body: string; source_url: string | null;
 } & (
   | { format: "article"; document: JSONContent }
   | { format: "post" | "video"; document: null }

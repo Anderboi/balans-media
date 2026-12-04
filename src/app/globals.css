@@ -229,7 +229,7 @@ video.montage-player { max-height: 56vh; }
 .schedule-card-actions button { padding-inline: 8px; }
 .schedule-edit { display: inline-flex; min-height: 40px; align-items: center; padding-inline: 8px; border-radius: 6px; font-size: 0.875rem; font-weight: 500; }
 .schedule-edit:hover { background: var(--muted); }
-.reserve-remove-dialog .form-actions { margin-top: 16px; }
+.removal-dialog .form-actions { margin-top: 16px; }
 .schedule-picker select { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--input); border-radius: var(--radius); }
 .schedule-template-form fieldset { min-width: 0; }
 .schedule-slot-edit { padding: 10px 12px; margin-block: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
@@ -278,7 +278,11 @@ video.montage-player { max-height: 56vh; }
 .studio-create > p:first-child { margin-bottom: 10px; overflow-wrap: anywhere; font-size: 0.875rem; }
 .studio-list, .package-list { list-style: none; margin: 0; padding: 0; }
 .studio-list li, .package-list li { border-bottom: 1px solid var(--border); }
+.studio-list li { display: flex; align-items: center; }
 .studio-list a { display: flex; gap: 10px; align-items: center; min-height: 56px; padding: 8px; font-size: 0.875rem; }
+.studio-list li > a { flex: 1; min-width: 0; }
+.studio-list .studio-delete { flex: 0 0 44px; padding-inline: 0; color: var(--muted-foreground); }
+.studio-list .studio-delete:hover, .studio-list .studio-delete:focus-visible { color: var(--destructive); }
 .studio-list a:hover { background: var(--muted); }
 .studio-list a > span:first-of-type, .studio-list a > strong { flex: 1; min-width: 0; }
 .studio-list strong, .package-list strong { display: block; font-weight: 550; overflow-wrap: anywhere; }

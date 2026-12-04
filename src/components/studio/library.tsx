@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowUpRight, FileText, FolderPlus, Plus, Upload } from "lucide-react";
+import { ArrowUpRight, FileText, FolderPlus, Plus, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
-import { createStudioMaterial, createStudioPackage } from "@/app/studio/actions";
+import { createStudioMaterial, createStudioPackage, removeStudioMaterial } from "@/app/studio/actions";
 import { ImportMaterial } from "@/components/studio/import-material";
 import { PackageFolderAction } from "@/components/studio/package-folder-action";
 import { Button } from "@/components/ui/button";
@@ -30,8 +30,37 @@ export function StudioLibrary({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [folderError, setFolderError] = useState("");
+  const [removing, setRemoving] = useState<StudioItemSummary>();
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteMessage, setDeleteMessage] = useState("");
+  const deleting = useRef(false);
+  const deleteDialog = useRef<HTMLDialogElement>(null);
+  const materialsHeading = useRef<HTMLHeadingElement>(null);
   const attempt = useRef<{ key: string; id: string } | null>(null);
   const packageNames = new Map(packages.map((entry) => [entry.id, entry.title]));
+  const visibleItems = items.filter(({ id }) => !removed.has(id));
+
+  async function confirmDelete() {
+    if (!removing || deleting.current) return;
+    deleting.current = true;
+    setDeleteBusy(true);
+    setDeleteError("");
+    try {
+      const result = await removeStudioMaterial(userId, { id: removing.id, revision: removing.revision, confirmed: true });
+      if (result.error) { setDeleteError(result.error); return; }
+      setRemoved((current) => new Set([...current, removing.id]));
+      setDeleteMessage(`Материал «${removing.title}» удалён.`);
+      deleteDialog.current?.close();
+      materialsHeading.current?.focus();
+    } catch {
+      setDeleteError("Не удалось удалить материал. Попробуйте ещё раз.");
+    } finally {
+      deleting.current = false;
+      setDeleteBusy(false);
+    }
+  }
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,7 +113,7 @@ export function StudioLibrary({
     <div className="studio-grid">
       <section className="work-section" aria-labelledby="studio-materials">
         <div className="section-heading studio-heading">
-          <h2 id="studio-materials">Материалы</h2>
+          <h2 id="studio-materials" ref={materialsHeading} tabIndex={-1}>Материалы</h2>
           <div className="studio-actions">
             <Button variant="outline" disabled={pending || mode === "import"} onClick={() => open("import")}><Upload size={17} />Импорт</Button>
             <Button disabled={pending || mode === "import"} onClick={() => open("material", "")}><Plus size={17} />Материал</Button>
@@ -120,9 +149,10 @@ export function StudioLibrary({
             </div>
           </form>
         )}
-        {items.length ? (
+        {deleteMessage && <p className="muted" role="status">{deleteMessage}</p>}
+        {visibleItems.length ? (
           <ul className="studio-list">
-            {items.map((item) => (
+            {visibleItems.map((item) => (
               <li key={item.id}>
                 <Link href={`/studio/${item.id}`}>
                   <FileText size={18} />
@@ -133,11 +163,33 @@ export function StudioLibrary({
                   <span className={`material-status ${item.status}`}>{readiness[item.status]}</span>
                   <ArrowUpRight size={16} />
                 </Link>
+                <Button variant="ghost" className="studio-delete" disabled={pending || mode === "import"}
+                  aria-label={`Удалить материал «${item.title}»`} title="Удалить материал" onClick={() => {
+                    setDeleteError("");
+                    setDeleteMessage("");
+                    setRemoving(item);
+                    deleteDialog.current?.showModal();
+                  }}><Trash2 size={17} aria-hidden="true" /></Button>
               </li>
             ))}
           </ul>
         ) : <p className="studio-empty">Материалов пока нет.</p>}
       </section>
+      <dialog ref={deleteDialog} className="idea-dialog removal-dialog" aria-labelledby="studio-delete-title"
+        aria-describedby="studio-delete-description" onCancel={(event) => { if (deleting.current) event.preventDefault(); }}
+        onClose={() => setRemoving(undefined)}>
+        <div className="dialog-heading"><h2 id="studio-delete-title">Удалить материал?</h2></div>
+        <p id="studio-delete-description">
+          «{removing?.title}» и его выпуски будут удалены из Studio, графика и архива. Действие необратимо.
+          {" "}Файлы на диске и опубликованные посты на площадках сохранятся.
+        </p>
+        {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+        <div className="form-actions">
+          <Button variant="ghost" disabled={deleteBusy} onClick={() => deleteDialog.current?.close()}>Отмена</Button>
+          <Button variant="outline" className="border-destructive text-destructive" disabled={deleteBusy || !removing}
+            onClick={confirmDelete}>{deleteBusy ? "Удаляем…" : "Удалить материал"}</Button>
+        </div>
+      </dialog>
       <section className="work-section" aria-labelledby="studio-packages">
         <div className="section-heading studio-heading">
           <h2 id="studio-packages">Контент-пакеты</h2>

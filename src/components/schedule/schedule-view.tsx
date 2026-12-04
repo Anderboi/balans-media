@@ -234,7 +234,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       </>}
     </DropZone>
     </div>
-    <dialog ref={removeDialog} className="idea-dialog reserve-remove-dialog"
+    <dialog ref={removeDialog} className="idea-dialog removal-dialog"
       aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"
       onCancel={(event) => { if (pending.current) event.preventDefault(); }}
       onClose={() => setRemoving(undefined)}>

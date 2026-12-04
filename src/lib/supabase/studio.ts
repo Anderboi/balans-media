@@ -4,7 +4,7 @@ import { carouselDocumentSchema, type Platform, type StudioItem, type StudioItem
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
-const fields = "id,title,format,status,package_id";
+const fields = "id,title,format,status,package_id,revision";
 
 async function listById<Row extends { id: string }>(
   supabase: Client, table: "content_items" | "content_packages", columns: string, workspaceId: string,
@@ -42,7 +42,7 @@ export async function listRecentDrafts(supabase: Client, workspaceId: string) {
 
 export async function readMaterial(supabase: Client, workspaceId: string, id: string) {
   const { data, error } = await supabase.from("content_items")
-    .select(`${fields},idea_id,revision,document,text_body,source_url,video_montage`).eq("workspace_id", workspaceId).eq("id", id)
+    .select(`${fields},idea_id,document,text_body,source_url,video_montage`).eq("workspace_id", workspaceId).eq("id", id)
     .maybeSingle<StudioItem & { video_montage: unknown }>();
   if (error) throw error;
   if (data?.format === "carousel" && data.document) return { ...data, document: carouselDocumentSchema.parse(data.document) };
