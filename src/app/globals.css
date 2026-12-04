@@ -267,6 +267,15 @@ video.montage-player { max-height: 56vh; }
 .editor-feedback { padding: 8px 12px; font-size: 0.875rem; color: var(--muted-foreground); }
 .material-save { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; padding-block: 12px; font-size: 0.875rem; }
 .platform-details { border-block-end: 1px solid var(--border); }
+.material-video-preview { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: center; margin-bottom: 20px; }
+.material-video-preview h3 { font-weight: 550; }
+.material-video-preview p { margin-block: 4px 8px; font-size: 0.875rem; }
+.material-video-frame { position: relative; display: grid; place-items: center; overflow: hidden; width: clamp(76px, 16vw, 128px); aspect-ratio: 4 / 5; color: var(--muted-foreground); background: var(--muted); border-radius: var(--radius); }
+.material-video-frame img { object-fit: cover; }
+.material-video-frame video { width: 100%; height: 100%; object-fit: contain; background: var(--primary); }
+.publication-intro { font-size: 0.875rem; }
+.publication-add { margin-block: 16px; }
+.publication-add > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 .platform-details > summary { cursor: pointer; min-height: 44px; padding: 12px 4px; font-size: 0.875rem; overflow-wrap: anywhere; }
 .platform-details > summary strong { margin-inline-end: 10px; font-weight: 550; }
 .platform-details > summary span { color: var(--muted-foreground); font-size: 0.75rem; }

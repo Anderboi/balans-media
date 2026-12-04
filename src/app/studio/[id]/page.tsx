@@ -7,6 +7,7 @@ import { studioPackageFolder, type StudioPackage } from "@/lib/studio";
 import { publicationWorkspace, readMaterialPublications } from "@/lib/supabase/publications";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
 import { readMaterial, readPlatforms, readSourceIdea, readVariants } from "@/lib/supabase/studio";
+import { montageSchema } from "@/lib/video/model";
 
 export const metadata: Metadata = { title: "Редактор · Studio" };
 
@@ -30,11 +31,16 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
       .eq("id", item.package_id).maybeSingle<StudioPackage>() : null,
     item.idea_id ? readSourceIdea(supabase, workspace, item.idea_id) : null,
   ]);
+  const { video_montage, ...material } = item;
+  const montage = material.format === "video" ? montageSchema.safeParse(video_montage).data : undefined;
+  const project = montage?.project;
+  const previewAsset = project?.assets.find(({ id }) => id === (project.materials?.interior ?? project.scenes[0]?.assetId));
 
   return (
     <Workspace section="studio" pageTitle={item.title} cloud={cloud}>
-      <MaterialEditor key={item.id} userId={identity.id} material={item} platforms={platforms} variants={variants}
+      <MaterialEditor key={item.id} userId={identity.id} material={material} platforms={platforms} variants={variants}
         publications={publications} today={today}
+        videoOutput={montage?.output?.path} videoPreviewAsset={previewAsset}
         packageTitle={packageInfo?.data?.title}
         packageFolder={packageInfo?.data ? studioPackageFolder(packageInfo.data) : undefined} ideaTitle={idea?.title} />
     </Workspace>

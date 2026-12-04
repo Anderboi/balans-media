@@ -72,3 +72,15 @@ export async function readSlideFile(userId: string, itemId: string, slideId: str
     db.close();
   }
 }
+
+export async function removeSlideSource(userId: string, itemId: string, sourceId: string) {
+  const db = await database();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction(storeName, "readwrite");
+      transaction.oncomplete = () => resolve();
+      transaction.onabort = () => reject(transaction.error ?? new Error("Local transaction aborted."));
+      transaction.objectStore(storeName).delete([userId, itemId, sourceId]);
+    });
+  } finally { db.close(); }
+}

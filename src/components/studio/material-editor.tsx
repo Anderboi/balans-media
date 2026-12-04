@@ -7,12 +7,14 @@ import { saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
 import { ArticleEditor } from "@/components/studio/article-editor";
 import { SlideList, StoredSlidePreview } from "@/components/studio/carousel-files";
 import { PublicationControl } from "@/components/studio/publication-control";
+import { MaterialVideoPreview } from "@/components/studio/material-video-preview";
 import { Button } from "@/components/ui/button";
 import { contentPath, folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
-import { httpsLinkSchema, type Publication } from "@/lib/publications";
+import { displayDate, httpsLinkSchema, type Publication } from "@/lib/publications";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { documentFromNote, formats, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
+import type { VideoAsset } from "@/lib/video/model";
 
 function VariantEditor({ userId, itemId, platform, initial, publication, today, allowEmpty }: {
   userId: string; itemId: string; platform: Platform; initial?: StudioVariant;
@@ -21,9 +23,14 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
   const [text, setText] = useState(initial?.text_body ?? "");
   const [hashtags, setHashtags] = useState(initial?.hashtags ?? "");
   const [revision, setRevision] = useState<number | null>(initial?.revision ?? null);
+  const [entry, setEntry] = useState(publication);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const key = `variant-${platform.key}`;
+  const scheduleLabel = entry?.status === "scheduled" && entry.scheduled_on
+    ? `В графике · ${displayDate(entry.scheduled_on, { day: "numeric", month: "short" })}`
+    : entry?.status === "published" ? "Опубликовано" : entry?.status === "reserve" ? "В резерве"
+      : revision === null ? "Новая" : "Без плана";
 
   async function save() {
     setPending(true);
@@ -33,10 +40,10 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
       if (result.error) setFeedback({ text: result.error, error: true });
       else {
         setRevision(revision === null ? 0 : revision + 1);
-        setFeedback({ text: "Версия сохранена." });
+        setFeedback({ text: "Площадка сохранена." });
       }
     } catch {
-      setFeedback({ text: "Не удалось сохранить версию.", error: true });
+        setFeedback({ text: "Не удалось сохранить площадку.", error: true });
     } finally {
       setPending(false);
     }
@@ -52,8 +59,8 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
   }
 
   return (
-    <details className="platform-details">
-      <summary><strong>{platform.label}</strong><span>{revision === null ? "Нет версии" : "Версия создана"}</span></summary>
+    <details className="platform-details" open={!initial}>
+      <summary><strong>{platform.label}</strong><span>{scheduleLabel}</span></summary>
       <div className="idea-form variant-form">
         <label htmlFor={`${key}-text`}>Текст публикации</label>
         <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => setText(event.target.value)} />
@@ -67,19 +74,21 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
         )}
         <div className="form-actions">
           <Button variant="ghost" onClick={copy} disabled={!text && !hashtags}>Копировать</Button>
-          <Button onClick={save} disabled={pending || (!allowEmpty && !text.trim() && revision === null)}>{pending ? "Сохраняем…" : "Сохранить версию"}</Button>
+          <Button onClick={save} disabled={pending || (!allowEmpty && !text.trim() && revision === null)}>{pending ? "Сохраняем…" : revision === null ? "Сохранить площадку" : "Сохранить текст"}</Button>
         </div>
+        {revision === null && <p className="muted">Сохраните площадку, чтобы выбрать дату или добавить в резерв.</p>}
         {feedback && <p className={feedback.error ? "form-error" : "editor-feedback"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       </div>
-      {revision !== null && <PublicationControl userId={userId} itemId={itemId} platform={platform.key} today={today} initial={publication} />}
+      {revision !== null && <PublicationControl userId={userId} itemId={itemId} platform={platform.key} today={today} entry={entry} onChange={setEntry} />}
     </details>
   );
 }
 
-export function MaterialEditor({ userId, material, platforms, variants, publications, today, packageTitle, packageFolder, ideaTitle }: {
+export function MaterialEditor({ userId, material, platforms, variants, publications, today, packageTitle, packageFolder, ideaTitle, videoOutput, videoPreviewAsset }: {
   userId: string; material: StudioItem; platforms: Platform[]; variants: StudioVariant[];
   publications: Publication[]; today: string;
   packageTitle?: string; packageFolder?: string; ideaTitle?: string;
+  videoOutput?: string; videoPreviewAsset?: VideoAsset;
 }) {
   const [draft, setDraft] = useState(() => ({
     title: material.title, status: material.status,
@@ -90,10 +99,14 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const [saved, setSaved] = useState({ draft, revision: material.revision });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [chosenPlatforms, setChosenPlatforms] = useState<string[]>([]);
+  const [platformToAdd, setPlatformToAdd] = useState("");
   const busy = useRef(false);
   const dirty = saved.draft !== draft;
   const byPlatform = new Map(variants.map((variant) => [variant.platform_key, variant]));
   const entriesByPlatform = new Map(publications.map((entry) => [entry.platform_key, entry]));
+  const visiblePlatforms = platforms.filter(({ key }) => byPlatform.has(key) || chosenPlatforms.includes(key));
+  const availablePlatforms = platforms.filter(({ key }) => !byPlatform.has(key) && !chosenPlatforms.includes(key));
   const isLinkedFormat = material.format === "carousel" || material.format === "video";
   const savedSource = httpsLinkSchema.safeParse(saved.draft.sourceUrl);
   const setDocument = useCallback((document: JSONContent) => setDraft((value) => ({ ...value, document })), []);
@@ -154,6 +167,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
       <div className="studio-grid material-grid">
         <section className="work-section" aria-labelledby="edit-material">
           <div className="section-heading"><h2 id="edit-material">Редактор</h2></div>
+          {material.format === "video" && <MaterialVideoPreview userId={userId} itemId={material.id} output={videoOutput} asset={videoPreviewAsset} />}
           <div className="idea-form material-fields">
             <label htmlFor="edit-title">Название</label>
             <input id="edit-title" value={draft.title} maxLength={160}
@@ -216,8 +230,24 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
           </div>
         </section>
         <section className="work-section" aria-labelledby="platform-versions">
-          <div className="section-heading"><h2 id="platform-versions">Версии для площадок</h2></div>
-          {platforms.map((platform) => (
+          <div className="section-heading"><h2 id="platform-versions">Публикации</h2></div>
+          <p className="muted publication-intro">Подготовьте текст и хештеги для каждой площадки, затем выберите дату в графике. После выхода добавьте ссылку на опубликованный пост.</p>
+          {availablePlatforms.length > 0 && <form className="idea-form publication-add" onSubmit={(event) => {
+            event.preventDefault();
+            if (!availablePlatforms.some(({ key }) => key === platformToAdd)) return;
+            setChosenPlatforms([...chosenPlatforms, platformToAdd]);
+            setPlatformToAdd("");
+          }}>
+            <label htmlFor="publication-platform">Площадка</label>
+            <div>
+              <select id="publication-platform" value={platformToAdd} onChange={(event) => setPlatformToAdd(event.target.value)}>
+                <option value="">Выберите площадку</option>
+                {availablePlatforms.map(({ key, label }) => <option value={key} key={key}>{label}</option>)}
+              </select>
+              <Button type="submit" variant="outline" disabled={!platformToAdd}>Добавить</Button>
+            </div>
+          </form>}
+          {visiblePlatforms.map((platform) => (
             <VariantEditor key={platform.key} userId={userId} itemId={material.id}
               platform={platform} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
               today={today} allowEmpty={isLinkedFormat} />

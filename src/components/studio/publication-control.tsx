@@ -8,10 +8,10 @@ import { displayDate, httpsLinkSchema, type Publication } from "@/lib/publicatio
 
 type Mode = "plan" | "publish";
 
-export function PublicationControl({ userId, itemId, platform, today, initial }: {
-  userId: string; itemId: string; platform: string; today: string; initial?: Publication;
+export function PublicationControl({ userId, itemId, platform, today, entry, onChange }: {
+  userId: string; itemId: string; platform: string; today: string; entry?: Publication;
+  onChange: (entry: Publication) => void;
 }) {
-  const [entry, setEntry] = useState(initial);
   const [mode, setMode] = useState<Mode | null>(null);
   const [date, setDate] = useState("");
   const [url, setUrl] = useState("");
@@ -41,7 +41,7 @@ export function PublicationControl({ userId, itemId, platform, today, initial }:
         setError(result.error);
         return;
       }
-      setEntry(result.data);
+      onChange(result.data);
       attempt.current = null;
       setMode(null);
     } catch {
@@ -77,7 +77,7 @@ export function PublicationControl({ userId, itemId, platform, today, initial }:
       )}
       <div className="studio-actions">
         <Button variant="outline" disabled={pending} onClick={() => open("plan")}>
-          {entry?.status === "published" ? "Запланировать снова" : entry ? "Изменить план" : "В график"}
+          {entry?.status === "published" ? "Запланировать снова" : entry ? "Изменить план" : "Запланировать"}
         </Button>
         {entry?.status !== "published" && (
           <Button variant="ghost" disabled={pending} onClick={() => open("publish")}>Отметить опубликованным</Button>
