@@ -1,11 +1,12 @@
+import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { Button } from "@/components/ui/button";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { materialCaption, type MaterialsSettings, type VideoAsset } from "@/lib/video/model";
 
 export type MaterialsSlot = "interior" | "moodboard" | "samples";
 
-export function MaterialsInputs({ value, assets, files, disabled, pick, update }: {
-  value: MaterialsSettings; assets: VideoAsset[]; files: Record<string, File>; disabled: boolean;
+export function MaterialsInputs({ value, assets, urls, disabled, pick, update }: {
+  value: MaterialsSettings; assets: VideoAsset[]; urls: Record<string, string> | null; disabled: boolean;
   pick: (slot: MaterialsSlot, replace?: string) => void; update: (value: MaterialsSettings) => void;
 }) {
   return <fieldset className="idea-form montage-settings" disabled={disabled}>
@@ -13,8 +14,13 @@ export function MaterialsInputs({ value, assets, files, disabled, pick, update }
       const id = value[slot];
       const title = slot === "interior" ? "Интерьер" : "Мудборд";
       return <div className="montage-audio" key={slot}>
-        <Button variant="outline" onClick={() => pick(slot)}>{title} · {id ? "заменить" : "добавить"}</Button>
-        {id && <p className="muted">{assets.find((asset) => asset.id === id)?.name}{!files[id] && " · файл недоступен"}</p>}
+        {id ? <div className="montage-source-row">
+          <MontageThumbnail src={urls?.[id]} kind={assets.find((asset) => asset.id === id)?.kind} />
+          <div>
+            <Button variant="outline" onClick={() => pick(slot)}>{title} · заменить</Button>
+            {!urls?.[id] && <p className="muted">Файл недоступен</p>}
+          </div>
+        </div> : <Button variant="outline" onClick={() => pick(slot)}>{title} · добавить</Button>}
       </div>;
     })}
     <div className="section-heading"><h3>Образцы</h3><span>{value.samples.length}/7</span></div>
@@ -22,12 +28,17 @@ export function MaterialsInputs({ value, assets, files, disabled, pick, update }
     <Button variant="outline" disabled={value.samples.length === 7} onClick={() => pick("samples")}>Добавить образцы</Button>
     <ol className="montage-scenes">
       {value.samples.map((sample, index) => <li key={sample.assetId}>
-        <label htmlFor={`material-${sample.assetId}`}>Подпись образца {index + 1}</label>
-        <input id={`material-${sample.assetId}`} value={materialCaption(sample, assets.find(({ id }) => id === sample.assetId)?.name)}
-          placeholder="Без подписи" maxLength={80} onChange={(event) => update({
-            ...value, samples: value.samples.map((item) => item === sample ? { ...item, title: event.target.value, customTitle: true } : item),
-          })} />
-        {!files[sample.assetId] && <p className="muted">Файл недоступен</p>}
+        <div className="montage-source-row">
+          <MontageThumbnail src={urls?.[sample.assetId]} />
+          <div className="montage-caption-field">
+            <label htmlFor={`material-${sample.assetId}`}>Подпись образца {index + 1}</label>
+            <input id={`material-${sample.assetId}`} value={materialCaption(sample, assets.find(({ id }) => id === sample.assetId)?.name)}
+              placeholder="Без подписи" maxLength={80} onChange={(event) => update({
+                ...value, samples: value.samples.map((item) => item === sample ? { ...item, title: event.target.value, customTitle: true } : item),
+              })} />
+            {!urls?.[sample.assetId] && <p className="muted">Файл недоступен</p>}
+          </div>
+        </div>
         <div className="studio-actions">
           <Button variant="ghost" aria-label={`Поднять материал ${index + 1}`} disabled={!index}
             onClick={() => update({ ...value, samples: changeSlideOrder(value.samples, index, -1) })}>↑</Button>

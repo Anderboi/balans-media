@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
+import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
 import { contentPath, folderName } from "@/lib/file-layout";
@@ -250,41 +251,43 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     <div className="montage-grid">
       <section className="work-section">
         <div className="section-heading"><h2>{materials ? "Исходники" : "Сцены"}</h2></div>
-        {materials ? <MaterialsInputs value={materials} assets={draft.assets} files={files} disabled={working}
+        {materials ? <MaterialsInputs value={materials} assets={draft.assets} urls={urls} disabled={working}
           pick={(slot, replace) => pick({ role: slot === "interior" ? "scenes" : "images", slot, replace })}
           update={changeMaterials} /> : <>
-        <Button variant="outline" disabled={working} onClick={() => pick({ role: "scenes" })}>Добавить исходники</Button>
-        {draft.scenes.length === 0 && <p className="studio-empty">Выберите клипы или фотографии.</p>}
-        <ol className="montage-scenes">
-          {draft.scenes.map((scene, index) => (
-            <li key={scene.id}>
-              <Button variant="ghost" className="montage-scene" aria-pressed={scene.id === selected} disabled={working}
-                onClick={() => setSelected(scene.id)}>
-                <span>{index + 1}. {scene.title || draft.assets.find((asset) => asset.id === scene.assetId)?.name}</span>
-                {!files[scene.assetId] && <small>Файл недоступен</small>}
-              </Button>
-              {scene.id === selected && <div className="studio-actions">
-                <Button variant="ghost" aria-label="Выше" disabled={!index || working} onClick={() => setDraft((current) => ({
-                  ...current, scenes: changeSlideOrder(current.scenes, index, -1),
-                }))}>↑</Button>
-                <Button variant="ghost" aria-label="Ниже" disabled={index === draft.scenes.length - 1 || working}
-                  onClick={() => setDraft((current) => ({ ...current, scenes: changeSlideOrder(current.scenes, index, 1) }))}>↓</Button>
-                <Button variant="ghost" disabled={working} onClick={() => pick({ role: "scenes", replace: scene.id })}>Заменить</Button>
-                <Button variant="ghost" disabled={working} onClick={() => {
-                  setDraft((current) => withoutUnusedAssets({ ...current, scenes: current.scenes.filter((entry) => entry.id !== scene.id) }));
-                  setSelected(draft.scenes.find((entry) => entry.id !== scene.id)?.id);
-                }}>Убрать из монтажа</Button>
-              </div>}
-            </li>
-          ))}
-        </ol>
+          <Button variant="outline" disabled={working} onClick={() => pick({ role: "scenes" })}>Добавить исходники</Button>
+          {draft.scenes.length === 0 && <p className="studio-empty">Выберите клипы или фотографии.</p>}
+          <ol className="montage-scenes">
+            {draft.scenes.map((scene, index) => {
+              const asset = draft.assets.find(({ id }) => id === scene.assetId);
+              return <li key={scene.id}>
+                <Button variant="ghost" className="montage-scene" aria-pressed={scene.id === selected} disabled={working}
+                  onClick={() => setSelected(scene.id)}>
+                  <MontageThumbnail src={urls?.[scene.assetId]} kind={asset?.kind} />
+                  <span>{index + 1}. {scene.title || asset?.name}{!urls?.[scene.assetId] && <small>Файл недоступен</small>}</span>
+                </Button>
+                {scene.id === selected && <div className="studio-actions">
+                  <Button variant="ghost" aria-label="Выше" disabled={!index || working} onClick={() => setDraft((current) => ({
+                    ...current, scenes: changeSlideOrder(current.scenes, index, -1),
+                  }))}>↑</Button>
+                  <Button variant="ghost" aria-label="Ниже" disabled={index === draft.scenes.length - 1 || working}
+                    onClick={() => setDraft((current) => ({ ...current, scenes: changeSlideOrder(current.scenes, index, 1) }))}>↓</Button>
+                  <Button variant="ghost" disabled={working} onClick={() => pick({ role: "scenes", replace: scene.id })}>Заменить</Button>
+                  <Button variant="ghost" disabled={working} onClick={() => {
+                    setDraft((current) => withoutUnusedAssets({ ...current, scenes: current.scenes.filter((entry) => entry.id !== scene.id) }));
+                    setSelected(draft.scenes.find((entry) => entry.id !== scene.id)?.id);
+                  }}>Убрать из монтажа</Button>
+                </div>}
+              </li>;
+            })}
+          </ol>
         </>}
       </section>
       <section className="work-section">
         <div className="section-heading"><h2>Предпросмотр</h2></div>
         {preview && urls && <Player component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls }}
           durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
-          compositionHeight={preview.height} controls className="montage-player" />}
+          compositionHeight={preview.height} controls className="montage-player"
+          style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
         {!assembly && <p className="studio-empty">Соберите монтаж, чтобы увидеть ролик.</p>}
         {assembly && assembly.project !== draft && <p className="muted">Обновите монтаж для предпросмотра новых настроек.</p>}
         {missing.length > 0 && <p className="form-error" role="status">Подключите недостающие исходники через «Заменить» или восстановите доступ к рабочей папке.</p>}
