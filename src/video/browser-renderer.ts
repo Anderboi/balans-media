@@ -1,3 +1,4 @@
+import { videoFonts } from "../lib/video/fonts";
 import type { VideoProps } from "./clay-story";
 import { calculateVideoMetadata, motionTemplates, videoDimensions } from "./registry";
 
@@ -12,6 +13,16 @@ export const browserRenderProvider: RenderProvider<Blob> = {
     const encoding = { container: "mp4", videoCodec: "h264", audioCodec: "aac", muted: !input.plan.audio.length } as const;
     const check = await canRenderMediaOnWeb({ ...encoding, width, height });
     if (!check.canRender) throw new Error("Браузер не поддерживает MP4 с этими параметрами. Нужна поддержка H.264 и AAC в WebCodecs.");
+    const fonts = input.plan.fonts;
+    if (fonts) {
+      const intro = videoFonts[fonts.intro];
+      const labels = videoFonts[fonts.labels];
+      await Promise.all([
+        document.fonts.load(`400 96px "${intro.family}"`, input.plan.title),
+        document.fonts.load(`${labels.captionWeight} 45px "${labels.family}"`, input.plan.scenes.map(({ title }) => title).join(" ")),
+      ]);
+      signal.throwIfAborted();
+    }
     const template = motionTemplates[input.plan.template.id];
     const result = await renderMediaOnWeb({
       ...encoding, signal, onProgress: ({ progress }) => onProgress(progress), inputProps: input,

@@ -1,37 +1,69 @@
+import { useState } from "react";
 import type { EditPlan } from "@/lib/video/edit-plan";
 
-export function VideoTimeline({ plan }: { plan: EditPlan }) {
-  const scenes = plan.scenes.map((scene, index) => ({
+type Segment = { id: string | number; from: number; to: number; title: string };
+const seconds = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 2 });
+
+export function VideoTimeline({ plan, onSeek }: { plan: EditPlan; onSeek?: (frame: number) => void }) {
+  const [selected, setSelected] = useState<{ plan: EditPlan; id: string; segment: Segment }>();
+  const selection = selected?.plan === plan ? selected : undefined;
+  const duration = plan.duration / plan.fps;
+  const hook = plan.hookUntil ?? 0;
+  const title = plan.title.trim();
+  const ticksEvery = [1, 2, 5, 10, 15, 30, 60].find((step) => duration <= 8 * step) ?? 60;
+  const ticks = Array.from({ length: Math.ceil(duration / ticksEvery) }, (_, index) => index * ticksEvery)
+    .filter((tick) => tick === 0 || tick <= duration * 0.93);
+  const percent = (frame: number) => `${frame / plan.duration * 100}%`;
+  const timeRange = (from: number, to: number) => `${seconds.format(from / plan.fps)}–${seconds.format(to / plan.fps)} с`;
+  const scenes = plan.scenes.flatMap((scene, index) => scene.from < hook ? [] : [{
     id: scene.id, from: scene.from, to: scene.from + scene.duration, title: scene.label || scene.title || `Сцена ${index + 1}`,
-  }));
+  }]);
+  const titles = plan.scenes.flatMap((scene, index) => {
+    const text = scene.title || (index === 0 && !hook ? title : "");
+    return text ? [{ id: scene.id, from: scene.from, to: scene.from + scene.duration, title: text }] : [];
+  });
   const lanes = [
-    { label: "Сцены", segments: scenes },
-    { label: "Переходы", segments: plan.scenes.filter((scene) => scene.overlap).map((scene) => ({
+    { id: "scenes", label: "Сцены", segments: [...(hook ? [{ id: "hook", from: 0, to: hook, title: "Тизер" }] : []), ...scenes] },
+    { id: "transitions", label: "Переходы", segments: plan.scenes.filter((scene) => scene.overlap).map((scene) => ({
       id: scene.id, from: scene.from, to: scene.from + scene.overlap, title: "Растворение",
     })) },
-    { label: "Титры", segments: [
-      ...(plan.hookUntil && plan.title ? [{ id: "hook", from: 0, to: plan.hookUntil, title: plan.title }] : []),
-      ...scenes.filter((_, index) => plan.scenes[index].title || !plan.hookUntil && index === 0 && plan.title),
-    ] },
-    { label: "Субтитры", segments: plan.captions.map((caption, index) => ({ ...caption, id: index, title: caption.text })) },
+    { id: "titles", label: "Титры", segments: [...(hook && title ? [{ id: "hook", from: 0, to: hook, title }] : []), ...titles] },
+    { id: "captions", label: "Субтитры", segments: plan.captions.map((caption, index) => ({ ...caption, id: index, title: caption.text })) },
     ...(["narration", "music"] as const).map((role) => ({
-      label: role === "narration" ? "Озвучка" : "Музыка", segments: plan.audio.filter((track) => track.role === role)
+      id: role, label: role === "narration" ? "Озвучка" : "Музыка", segments: plan.audio.filter((track) => track.role === role)
         .map((track) => ({ id: role, from: track.from, to: track.from + track.duration, title: role === "music" ? "Музыка" : "Озвучка" })),
     })),
   ];
 
-  return <section className="work-section" aria-labelledby="video-timeline">
-    <div className="section-heading"><h2 id="video-timeline">Таймлайн</h2><span>{(plan.duration / plan.fps).toFixed(1)} с</span></div>
-    {lanes.filter(({ segments }) => segments.length).map(({ label, segments }) => (
-      <div className="montage-lane" key={label}>
-        <span>{label}</span>
-        <div aria-label={label} className="montage-track">
-          {segments.map(({ id, from, to, title }) => (
-            <span key={id} style={{ left: `${from / plan.duration * 100}%`, width: `${(to - from) / plan.duration * 100}%` }}
-              title={`${title}: ${from}–${to - 1} кадр`}>{title}</span>
-          ))}
+  return <section className="work-section montage-timeline" aria-labelledby="video-timeline">
+    <div className="section-heading"><h2 id="video-timeline">Таймлайн</h2><span>{seconds.format(duration)} с</span></div>
+    <div className="montage-timeline-scroll" role="region" aria-label="Шкала и дорожки" tabIndex={0}>
+      <div className="montage-timeline-grid">
+        <div className="montage-lane" aria-hidden="true">
+          <div className="montage-ruler">
+            {ticks.map((tick) => <span key={tick} style={{ left: percent(tick * plan.fps) }}>{tick} с</span>)}
+          </div>
         </div>
+        {lanes.filter(({ segments }) => segments.length).map(({ id, label, segments }) => (
+          <div className="montage-lane" key={id}>
+            <span>{label}</span>
+            <div role="group" aria-label={label} className="montage-track" data-lane={id}>
+              {segments.map((segment) => {
+                const key = `${id}-${segment.id}`;
+                const description = `${segment.title}, ${timeRange(segment.from, segment.to)}`;
+                return <button type="button" key={key} aria-pressed={selection?.id === key} aria-label={description} title={description}
+                  className="montage-segment" style={{ left: percent(segment.from), width: percent(segment.to - segment.from) }}
+                  onClick={() => { setSelected({ plan, id: key, segment }); onSeek?.(segment.from); }}>
+                  <span>{segment.title}</span>
+                </button>;
+              })}
+            </div>
+          </div>
+        ))}
       </div>
-    ))}
+    </div>
+    {selection && <p className="montage-timeline-selection" role="status">
+      <strong>{selection.segment.title}</strong> <span className="muted">{timeRange(selection.segment.from, selection.segment.to)}</span>
+    </p>}
   </section>;
 }

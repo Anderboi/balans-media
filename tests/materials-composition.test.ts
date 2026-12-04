@@ -97,3 +97,14 @@ test("старые имена файлов скрыты, введённые по
   assert.equal(materialCaption({ ...samples[2], title: "Светлый " }, files[2].name), "Светлый ");
   assert.equal(videoProjectSchema.parse(project).materials?.samples[2].customTitle, true);
 });
+
+test("шрифты вступления и образцов независимо сохраняются в проекте и плане", () => {
+  const project = fixture();
+  assert.deepEqual(buildEditPlan(project).fonts, { intro: "pt-serif", labels: "golos" });
+  project.materials!.fonts = { intro: "cormorant", labels: "pt-sans" };
+  const plan = buildEditPlan(project);
+  assert.deepEqual(plan.fonts, { intro: "cormorant", labels: "pt-sans" });
+  const saved = { project, output: { path: "videos/demo.mp4", project, editPlan: plan } };
+  assert.deepEqual(montageSchema.parse(JSON.parse(JSON.stringify(saved))), saved);
+  assert.equal(videoProjectSchema.safeParse({ ...project, materials: { ...project.materials, fonts: { intro: "unknown", labels: "golos" } } }).success, false);
+});

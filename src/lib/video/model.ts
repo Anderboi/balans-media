@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { relativeSegments } from "../file-layout.ts";
+import { videoFonts, type VideoFont } from "./fonts.ts";
 
 export const exportPresets = {
   vertical: { label: "9:16 · 1080 × 1920", width: 1080, height: 1920, fps: 30, codec: "h264", audioCodec: "aac" },
@@ -43,12 +44,15 @@ const captionSchema = z.object({
   text: z.string().min(1).max(500), startMs: z.number().int().nonnegative(), endMs: duration,
 }).refine((value) => value.endMs > value.startMs);
 
+const videoFontSchema = z.enum(Object.keys(videoFonts) as VideoFont[]);
+
 const materialsSchema = z.object({
   interior: id.optional(), moodboard: id.optional(),
   samples: z.array(z.object({ assetId: id, title: z.string().max(80), customTitle: z.boolean().optional() })).max(7)
     .refine((samples) => new Set(samples.map(({ assetId }) => assetId)).size === samples.length),
   bpm: z.number().int().min(50).max(180), firstBeatMs: z.number().int().min(0).max(86_400_000),
   finale: z.enum(["none", "interior", "moodboard"]), tone: z.enum(["light", "dark"]),
+  fonts: z.object({ intro: videoFontSchema, labels: videoFontSchema }).optional(),
 });
 
 export const videoProjectSchema = z.object({

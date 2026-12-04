@@ -1,5 +1,6 @@
 import { exportPresets, type ProjectScene, type VideoProject } from "./model.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
+import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
 
 export type PlanIssue = { level: "warning" | "error"; message: string };
 export type EditScene = {
@@ -19,7 +20,7 @@ export type EditPlan = {
   title: string; brandingProfileId: "balans";
   scenes: EditScene[]; audio: EditAudio[]; captions: { text: string; from: number; to: number }[];
   issues: PlanIssue[];
-  hookUntil?: number; titleTone?: "light" | "dark";
+  hookUntil?: number; titleTone?: "light" | "dark"; fonts?: MaterialsFonts;
 };
 
 export const maxEditSeconds = 180;
@@ -114,7 +115,7 @@ export function buildEditPlan(project: VideoProject): EditPlan {
     schemaVersion: 1, template: { id: project.motionTemplateId, version: project.motionTemplateVersion },
     width, height, fps, duration: Math.max(1, end), title: project.title,
     brandingProfileId: project.brandingProfileId, scenes, audio, captions, issues,
-    ...(sequence ? { hookUntil: sequence.hookUntil, titleTone: materials?.tone ?? "light" } : {}),
+    ...(sequence ? { hookUntil: sequence.hookUntil, titleTone: materials?.tone ?? "light", fonts: materials?.fonts ?? defaultMaterialsFonts } : {}),
   };
 }
 

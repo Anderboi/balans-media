@@ -168,9 +168,24 @@ video.montage-player { max-height: 56vh; }
 .montage-scene small { display: block; }
 .montage-controls { margin-block: 12px; }
 .montage-grid progress { width: 100%; accent-color: var(--ring); }
-.montage-lane { display: grid; grid-template-columns: minmax(76px, 0.18fr) minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 4px; font-size: 0.875rem; }
-.montage-track { position: relative; height: 30px; background: var(--muted); }
-.montage-track span { position: absolute; top: 2px; bottom: 2px; padding-inline: 4px; overflow: hidden; white-space: nowrap; background: var(--accent); }
+.montage-timeline { min-width: 0; }
+.montage-timeline-scroll { overflow-x: auto; padding-bottom: 4px; }
+.montage-timeline-grid { min-width: 33rem; }
+.montage-lane { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: center; gap: 8px; margin-bottom: 6px; font-size: 0.875rem; }
+.montage-ruler { grid-column: 2; position: relative; height: 24px; border-bottom: 1px solid var(--border); color: var(--muted-foreground); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.montage-ruler span { position: absolute; padding-inline-start: 4px; white-space: nowrap; }
+.montage-ruler span::before { content: ""; position: absolute; bottom: -5px; left: 0; width: 1px; height: 5px; background: var(--input); }
+.montage-track { position: relative; height: 30px; border-radius: 4px; background: var(--muted); --segment-bg: var(--accent); }
+.montage-track[data-lane="transitions"] { --segment-bg: color-mix(in srgb, var(--warning) 27%, var(--card)); }
+.montage-track[data-lane="titles"], .montage-track[data-lane="captions"] { --segment-bg: color-mix(in srgb, var(--info) 21%, var(--card)); }
+.montage-track[data-lane="music"], .montage-track[data-lane="narration"] { --segment-bg: color-mix(in srgb, var(--success) 22%, var(--card)); }
+.montage-segment { position: absolute; inset-block: 2px; display: grid; align-items: center; min-width: 0; overflow: hidden; container-type: inline-size; border-inline: 1px solid var(--card); border-radius: 4px; background: var(--segment-bg); cursor: pointer; text-align: left; }
+.montage-segment span { min-width: 0; margin-inline: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.montage-segment:hover, .montage-segment[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--ring); }
+.montage-segment:focus-visible { z-index: 1; outline-offset: 0; }
+@container (max-width: 43px) { .montage-segment span { display: none; } }
+.montage-timeline-selection { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-block: 6px 12px; overflow-wrap: anywhere; font-size: 0.875rem; }
+.montage-settings > .montage-caption-field { margin-top: 12px; }
 @media (max-width: 1050px) {
   .montage-grid { grid-template-columns: minmax(0, 1fr); }
 }

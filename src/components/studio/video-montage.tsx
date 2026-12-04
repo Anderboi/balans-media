@@ -1,7 +1,7 @@
 "use client";
 
 import { parseSrt } from "@remotion/captions";
-import { Player } from "@remotion/player";
+import { Player, type PlayerRef } from "@remotion/player";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
@@ -15,6 +15,7 @@ import { ensurePackageFolders, openRootFile, resolveMediaRoot, saveRootFile } fr
 import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
+import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
 import { exportPresets, materialCaption, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates } from "@/video/registry";
@@ -62,12 +63,14 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const [resultPreview, setResultPreview] = useState<string>();
   const [plainPicker, setPlainPicker] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const playerRef = useRef<PlayerRef>(null);
   const pickMode = useRef<PickMode>({ role: "scenes" });
   const pending = useRef(false);
   const abort = useRef<AbortController>(null);
   const urls = useFileUrls(files);
   const template = motionTemplates[draft.motionTemplateId];
   const materials = draft.motionTemplateId === "materials-composition" ? draft.materials : undefined;
+  const fonts = materials?.fonts ?? defaultMaterialsFonts;
   const active = draft.scenes.find((scene) => scene.id === selected);
   const activeAsset = draft.assets.find((asset) => asset.id === active?.assetId);
   const missing = assembly && urls ? missingAssets(assembly.plan, urls) : [];
@@ -284,7 +287,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
       </section>
       <section className="work-section">
         <div className="section-heading"><h2>Предпросмотр</h2></div>
-        {preview && urls && <Player component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls }}
+        {preview && urls && <Player ref={playerRef} component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls }}
           durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
           compositionHeight={preview.height} controls className="montage-player"
           style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
@@ -336,7 +339,15 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
           {materials && <>
             <label htmlFor="motion-title">Надпись в начале</label>
             <textarea id="motion-title" rows={2} value={draft.title} maxLength={160} placeholder="Из чего собрана эта гостиная"
+              style={{ fontFamily: `"${videoFonts[fonts.intro].family}"` }}
               onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
+            {(["intro", "labels"] as const).map((role) => <div key={role} className="montage-caption-field">
+              <label htmlFor={`material-font-${role}`}>{role === "intro" ? "Шрифт вступления" : "Шрифт подписей материалов"}</label>
+              <select id={`material-font-${role}`} value={fonts[role]} style={{ fontFamily: `"${videoFonts[fonts[role]].family}"` }}
+                onChange={(event) => changeMaterials({ ...materials, fonts: { ...fonts, [role]: event.target.value as VideoFont } })}>
+                {Object.entries(videoFonts).map(([id, font]) => <option key={id} value={id}>{font.label}</option>)}
+              </select>
+            </div>)}
             <label htmlFor="material-bpm">Темп музыки, BPM</label>
             <input id="material-bpm" type="number" min="50" max="180" step="1" value={materials.bpm || ""}
               onChange={(event) => changeMaterials({ ...materials, bpm: event.target.valueAsNumber || 0 })} />
@@ -427,6 +438,6 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         </fieldset>
       </section>
     </div>
-    {assembly && <VideoTimeline plan={assembly.plan} />}
+    {assembly && <VideoTimeline plan={assembly.plan} onSeek={(frame) => playerRef.current?.seekTo(frame)} />}
   </>;
 }
