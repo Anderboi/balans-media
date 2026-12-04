@@ -1,15 +1,17 @@
 import { redirect } from "next/navigation";
 import { Workspace } from "@/components/workspace";
 import { LocalFolderSettings } from "@/components/local-folder-settings";
-import { ArchiveView, ScheduleView } from "@/components/publication-views";
+import { ArchiveView } from "@/components/publication-views";
+import { ScheduleView } from "@/components/schedule/schedule-view";
 import type { Idea } from "@/lib/ideas";
 import type { Section } from "@/lib/sections";
 import { findWorkspace, listCloudIdeas } from "@/lib/supabase/ideas";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
-import { listRecentDrafts } from "@/lib/supabase/studio";
-import type { StudioItemSummary } from "@/lib/studio";
+import { listRecentDrafts, readPlatforms } from "@/lib/supabase/studio";
+import type { Platform, StudioItemSummary } from "@/lib/studio";
+import { defaultSchedule } from "@/lib/schedule-template";
 import { calendarDate, dateInZone, shiftDate, weekStart, type PublicationEntry } from "@/lib/publications";
-import { publicationWorkspace, readPublicationEntries, readTodayPublications } from "@/lib/supabase/publications";
+import { publicationWorkspace, readPublicationEntries, readScheduleTemplate, readTodayPublications } from "@/lib/supabase/publications";
 
 export async function WorkspacePage({ section, week }: { section: Section; week?: string }) {
   const supabase = await createSupabase("read");
@@ -47,17 +49,23 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
     let today = dateInZone("Europe/Moscow");
     let start = weekStart(calendarDate.safeParse(week).data ?? today);
     let loadFailed = false;
+    let template = { slots: defaultSchedule, revision: 0 };
+    let platforms: Platform[] = [];
     try {
       const context = await publicationWorkspace(supabase, identity.id);
       today = context.today;
       start = weekStart(calendarDate.safeParse(week).data ?? today);
-      if (context.id) entries = await readPublicationEntries(supabase, context.id, section === "schedule"
-        ? { kind: "schedule", from: start, to: shiftDate(start, 6) } : { kind: "archive" });
+      if (context.id && section === "schedule") [entries, template, platforms] = await Promise.all([
+        readPublicationEntries(supabase, context.id, { kind: "schedule", from: start, to: shiftDate(start, 6) }),
+        readScheduleTemplate(supabase, context.id), readPlatforms(supabase),
+      ]);
+      else if (context.id) entries = await readPublicationEntries(supabase, context.id, { kind: "archive" });
     } catch {
       loadFailed = true;
     }
     return <Workspace key={identity.id} section={section} cloud={cloud}>
-      {section === "schedule" ? <ScheduleView entries={entries} start={start} today={today} failed={loadFailed} />
+      {section === "schedule" ? <ScheduleView key={start} userId={identity.id} entries={entries} start={start} today={today}
+        template={template} platforms={platforms} failed={loadFailed} />
         : <ArchiveView entries={entries} failed={loadFailed} />}
     </Workspace>;
   }

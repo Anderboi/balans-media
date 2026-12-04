@@ -28,6 +28,7 @@ export type Publication = {
   id: string; item_id: string; platform_key: string; revision: number;
   status: "reserve" | "scheduled" | "published";
   scheduled_on: string | null; published_on: string | null; published_url: string | null;
+  schedule_slot?: string | null; scheduled_time?: string | null;
 };
 export type PublicationEntry = Publication & { material: { title: string; format: Format }; platform: { label: string } };
 

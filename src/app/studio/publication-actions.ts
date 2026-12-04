@@ -34,7 +34,8 @@ export async function savePublication(userId: string, input: unknown): Promise<{
         id: request.id, workspace_id: workspace, item_id: request.itemId, platform_key: request.platformKey, ...fields,
       }).select(publicationFields).maybeSingle<Publication>()
       : await supabase.from("publications").update({
-        ...fields, revision: request.revision + 1, updated_at: new Date().toISOString(),
+        ...fields, ...(request.kind === "plan" ? { schedule_slot: null, scheduled_time: null } : {}),
+        revision: request.revision + 1, updated_at: new Date().toISOString(),
       }).eq("workspace_id", workspace).eq("id", request.id).eq("item_id", request.itemId)
         .eq("platform_key", request.platformKey).eq("revision", request.revision).neq("status", "published")
         .select(publicationFields).maybeSingle<Publication>();

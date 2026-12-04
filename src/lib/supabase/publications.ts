@@ -1,16 +1,24 @@
 import "server-only";
 import { dateInZone, type Publication, type PublicationEntry } from "@/lib/publications";
+import { defaultSchedule, templateSchema } from "@/lib/schedule-template";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
-export const publicationFields = "id,item_id,platform_key,revision,status,scheduled_on,published_on,published_url";
-const joinedFields = publicationFields + ",material:content_items!publications_material_fk(title,format),platform:platforms(label)";
+export const publicationFields = "id,item_id,platform_key,revision,status,scheduled_on,published_on,published_url,schedule_slot,scheduled_time";
+export const joinedFields = publicationFields + ",material:content_items!publications_material_fk(title,format),platform:platforms(label)";
 
 export async function publicationWorkspace(supabase: Client, userId: string) {
   const { data, error } = await supabase.from("workspaces").select("id,time_zone")
     .eq("owner_id", userId).maybeSingle<{ id: string; time_zone: string }>();
   if (error) throw error;
   return { id: data?.id, today: dateInZone(data?.time_zone ?? "Europe/Moscow") };
+}
+
+export async function readScheduleTemplate(supabase: Client, workspaceId: string) {
+  const { data, error } = await supabase.from("workspaces").select("schedule_template,schedule_revision")
+    .eq("id", workspaceId).single<{ schedule_template: unknown; schedule_revision: number }>();
+  if (error) throw error;
+  return { slots: templateSchema.safeParse(data.schedule_template).data ?? defaultSchedule, revision: data.schedule_revision };
 }
 
 export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string) {

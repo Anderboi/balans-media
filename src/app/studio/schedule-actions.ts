@@ -1,0 +1,73 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { calendarDate, type Publication, type PublicationEntry } from "@/lib/publications";
+import { fitsSlot, slotId, templateSchema } from "@/lib/schedule-template";
+import { joinedFields, publicationFields, publicationWorkspace, readScheduleTemplate } from "@/lib/supabase/publications";
+import { clientFor } from "@/lib/supabase/server";
+import { readPlatforms } from "@/lib/supabase/studio";
+
+const revision = z.number().int().min(0).max(2_147_483_646);
+const moveSchema = z.object({
+  id: z.uuid(), revision, templateRevision: revision,
+  target: z.object({ date: calendarDate, slot: slotId }).nullable(),
+});
+const saveTemplateSchema = z.object({ revision, slots: templateSchema });
+const conflict = "Данные изменились в другой вкладке. Обновите график.";
+
+export async function saveScheduleTemplate(userId: string, input: unknown): Promise<{ revision: number } | { error: string }> {
+  const request = saveTemplateSchema.safeParse(input);
+  if (!request.success) return { error: "Укажите название, время и хотя бы одну площадку для каждого слота." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: "Войдите снова." };
+  try {
+    const { id } = await publicationWorkspace(supabase, userId);
+    if (!id) return { error: "Рабочая область недоступна." };
+    const platforms = new Set((await readPlatforms(supabase)).map(({ key }) => key));
+    if (request.data.slots.some((slot) => slot.platforms.some((key) => !platforms.has(key)))) return { error: "Площадка недоступна." };
+    const next = request.data.revision + 1;
+    const { data, error } = await supabase.from("workspaces").update({ schedule_template: request.data.slots, schedule_revision: next })
+      .eq("id", id).eq("owner_id", userId).eq("schedule_revision", request.data.revision).select("schedule_revision").maybeSingle();
+    if (error) return { error: "Не удалось сохранить шаблон." };
+    if (!data) return { error: conflict };
+    revalidatePath("/schedule");
+    return { revision: next };
+  } catch { return { error: "Не удалось сохранить шаблон." }; }
+}
+
+export async function moveScheduleEntry(userId: string, input: unknown): Promise<{ data: Publication } | { error: string }> {
+  const request = moveSchema.safeParse(input);
+  if (!request.success) return { error: "Выберите слот или резерв." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: "Войдите снова." };
+  const { id, revision, templateRevision, target } = request.data;
+  try {
+    const { id: workspace } = await publicationWorkspace(supabase, userId);
+    if (!workspace) return { error: "Рабочая область недоступна." };
+    const current = await supabase.from("publications").select(joinedFields).eq("workspace_id", workspace)
+      .eq("id", id).eq("revision", revision).in("status", ["reserve", "scheduled"]).maybeSingle<PublicationEntry>();
+    if (current.error || !current.data) return { error: conflict };
+    let time: string | null = null;
+    if (target) {
+      const template = await readScheduleTemplate(supabase, workspace);
+      if (template.revision !== templateRevision) return { error: conflict };
+      const slot = template.slots.find((candidate) => candidate.id === target.slot);
+      if (!slot || !fitsSlot(slot, target.date, current.data.material.format, current.data.platform_key)) {
+        return { error: "Слот не подходит по формату, площадке или дню недели." };
+      }
+      time = slot.time;
+    }
+    const result = await supabase.from("publications").update({
+      status: target ? "scheduled" : "reserve", scheduled_on: target?.date ?? null,
+      schedule_slot: target?.slot ?? null, scheduled_time: time, revision: revision + 1, updated_at: new Date().toISOString(),
+    }).eq("workspace_id", workspace).eq("id", id).eq("revision", revision).in("status", ["reserve", "scheduled"])
+      .select(publicationFields).maybeSingle<Publication>();
+    if (result.error?.code === "23505") return { error: "Для этой площадки слот уже занят." };
+    if (result.error || !result.data) return { error: conflict };
+    revalidatePath("/");
+    revalidatePath("/schedule");
+    revalidatePath(`/studio/${result.data.item_id}`);
+    return { data: result.data };
+  } catch { return { error: "Не удалось перенести выпуск." }; }
+}
