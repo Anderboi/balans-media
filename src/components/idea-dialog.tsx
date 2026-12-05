@@ -3,30 +3,50 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { X } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { useRef, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
-import { saveIdea } from "@/lib/idea-storage";
-import { ideaFormSchema, type IdeaInput } from "@/lib/ideas";
-import { createCloudIdea } from "@/app/idea-actions";
+import { changeLocalIdea, saveIdea } from "@/lib/idea-storage";
+import { ideaFormSchema, type Idea, type IdeaInput } from "@/lib/ideas";
+import { changeCloudIdea, createCloudIdea } from "@/app/idea-actions";
 
 export function IdeaDialog({
-  dialogRef, onSaved, cloudUserId,
+  dialogRef, onSaved, cloudUserId, editing, onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   onSaved: () => void;
   cloudUserId?: string;
+  editing?: Idea;
+  onClose: () => void;
 }) {
   const lastAttempt = useRef<{ input: IdeaInput; id: string } | null>(null);
-  const { register, handleSubmit, reset, clearErrors, setError, formState } = useForm<IdeaInput>({
+  const { register, handleSubmit, reset, clearErrors, setError, setFocus, formState } = useForm<IdeaInput>({
     resolver: zodResolver(ideaFormSchema),
     defaultValues: { title: "", note: "" },
   });
   const { errors, isSubmitting } = formState;
 
+  useEffect(() => {
+    reset({ title: editing?.title ?? "", note: editing?.note ?? "" });
+    lastAttempt.current = null;
+    if (editing) setFocus("title");
+  }, [editing, reset, setFocus]);
+
   async function submit(input: IdeaInput) {
     clearErrors("root");
     try {
-      if (cloudUserId) {
+      if (editing) {
+        if (cloudUserId) {
+          const result = await changeCloudIdea(cloudUserId, {
+            ...input, kind: "edit", id: editing.id, revision: editing.revision,
+          });
+          if (result.error) {
+            setError("root", { message: result.error });
+            return;
+          }
+        } else {
+          await changeLocalIdea(editing, input);
+        }
+      } else if (cloudUserId) {
         const previous = lastAttempt.current;
         const id = previous?.input.title === input.title && previous.input.note === input.note
           ? previous.id
@@ -40,10 +60,11 @@ export function IdeaDialog({
       } else {
         await saveIdea(input);
       }
-    } catch {
+    } catch (error) {
       setError("root", { message: cloudUserId
         ? "Не удалось сохранить идею. Попробуйте ещё раз."
-        : "Не удалось сохранить идею. Проверьте доступ браузера к локальным данным." });
+        : error instanceof Error && error.message.startsWith("Идея изменилась") ? error.message
+          : "Не удалось сохранить идею. Проверьте доступ браузера к локальным данным." });
       return;
     }
     lastAttempt.current = null;
@@ -58,9 +79,10 @@ export function IdeaDialog({
       className="idea-dialog"
       aria-labelledby="idea-dialog-title"
       onCancel={(event) => { if (isSubmitting) event.preventDefault(); }}
+      onClose={() => { reset(); clearErrors(); onClose(); }}
     >
       <div className="dialog-heading">
-        <h2 id="idea-dialog-title">Новая идея</h2>
+        <h2 id="idea-dialog-title">{editing ? "Редактировать идею" : "Новая идея"}</h2>
         <Button variant="ghost" aria-label="Закрыть" disabled={isSubmitting} onClick={() => dialogRef.current?.close()}>
           <X size={20} />
         </Button>

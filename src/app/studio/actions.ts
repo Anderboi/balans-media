@@ -46,6 +46,7 @@ export async function createStudioPackage(userId: string, input: unknown) {
   const { id, title, ideaId } = parsed.data;
   try {
     const workspaceId = await ensureWorkspace(supabase, userId);
+    if (ideaId && !await readSourceIdea(supabase, workspaceId, ideaId)) return { error: "Исходная идея недоступна." };
     const { error } = await supabase.from("content_packages").upsert({
       id, title, workspace_id: workspaceId, idea_id: ideaId, folder_name: folderName(title, id),
     }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
@@ -127,6 +128,7 @@ export async function importStudioMaterial(userId: string, input: unknown) {
 
   try {
     const workspaceId = await ensureWorkspace(supabase, userId);
+    if (material.ideaId && !await readSourceIdea(supabase, workspaceId, material.ideaId)) return { error: "Исходная идея недоступна." };
     const item = {
       id: material.id, title: material.title, status: material.status, format: material.format,
       workspace_id: workspaceId, package_id: material.packageId, idea_id: material.ideaId,

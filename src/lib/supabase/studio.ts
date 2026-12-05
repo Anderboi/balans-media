@@ -51,7 +51,7 @@ export async function readMaterial(supabase: Client, workspaceId: string, id: st
 
 export async function readSourceIdea(supabase: Client, workspaceId: string, id: string) {
   const { data, error } = await supabase.from("ideas").select("id,title,note")
-    .eq("workspace_id", workspaceId).eq("id", id).maybeSingle<{ id: string; title: string; note: string }>();
+    .eq("workspace_id", workspaceId).eq("id", id).is("deleted_at", null).maybeSingle<{ id: string; title: string; note: string }>();
   if (error) throw error;
   return data;
 }

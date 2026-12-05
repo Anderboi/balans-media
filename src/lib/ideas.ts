@@ -14,7 +14,7 @@ const ideasSchema = z.array(ideaSchema);
 export const importBatchSize = 25;
 export const importIdeasSchema = ideasSchema.min(1).max(importBatchSize);
 
-export type Idea = z.infer<typeof ideaSchema>;
+export type Idea = z.infer<typeof ideaSchema> & { revision?: number };
 export type IdeaInput = z.input<typeof ideaFormSchema>;
 
 export function readIdeas(raw: string | null): Idea[] {
@@ -24,4 +24,16 @@ export function readIdeas(raw: string | null): Idea[] {
 export function prependIdea(raw: string | null, input: IdeaInput, id: string, now: Date): string {
   const idea = ideaSchema.parse({ ...input, id, createdAt: now.toISOString() });
   return JSON.stringify([idea, ...readIdeas(raw)]);
+}
+
+export function changeStoredIdea(raw: string | null, previous: Idea, input: IdeaInput | null): string {
+  const ideas = readIdeas(raw);
+  const current = ideas.find(({ id }) => id === previous.id);
+  if (!current && input === null) return JSON.stringify(ideas);
+  if (!current || current.title !== previous.title || current.note !== previous.note) {
+    throw new Error("Идея изменилась в другой вкладке. Откройте её заново.");
+  }
+  if (input === null) return JSON.stringify(ideas.filter(({ id }) => id !== current.id));
+  const edited = ideaFormSchema.parse(input);
+  return JSON.stringify(ideas.map((idea) => idea.id === current.id ? { ...idea, ...edited } : idea));
 }

@@ -112,6 +112,11 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 .up-next-empty { padding-bottom: 14px; border-bottom: 1px solid var(--border); }
 .idea-list { margin: 0; padding: 0; list-style: none; }
 .idea-list li { border-bottom: 1px solid var(--border); }
+.idea-managed-row { display: flex; align-items: flex-start; }
+.idea-managed-row > details { flex: 1; min-width: 0; }
+.idea-row-actions { display: flex; flex: none; padding-block: 4px; }
+.idea-row-actions button { width: 44px; padding-inline: 0; color: var(--muted-foreground); }
+.idea-row-actions .studio-delete:hover, .idea-row-actions .studio-delete:focus-visible { color: var(--destructive); }
 .idea-list summary { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 10px; min-height: 52px; padding: 8px; cursor: pointer; font-size: 0.875rem; }
 .idea-list summary:hover { background: var(--muted); }
 .idea-list summary strong { font-weight: 500; overflow-wrap: anywhere; }

@@ -1,4 +1,4 @@
-import { prependIdea, type IdeaInput } from "./ideas";
+import { changeStoredIdea, prependIdea, type Idea, type IdeaInput } from "./ideas";
 
 const key = "balans-media.ideas.v1";
 const changed = "balans-media:ideas-changed";
@@ -25,10 +25,10 @@ export function subscribeIdeas(onChange: () => void) {
   };
 }
 
-export async function saveIdea(input: IdeaInput) {
+async function updateIdeas(change: (raw: string | null) => string) {
   function write() {
     const storage = window.localStorage;
-    storage.setItem(key, prependIdea(storage.getItem(key), input, crypto.randomUUID(), new Date()));
+    storage.setItem(key, change(storage.getItem(key)));
   }
 
   if (navigator.locks) {
@@ -37,4 +37,12 @@ export async function saveIdea(input: IdeaInput) {
     write();
   }
   window.dispatchEvent(new Event(changed));
+}
+
+export function saveIdea(input: IdeaInput) {
+  return updateIdeas((raw) => prependIdea(raw, input, crypto.randomUUID(), new Date()));
+}
+
+export function changeLocalIdea(previous: Idea, input: IdeaInput | null) {
+  return updateIdeas((raw) => changeStoredIdea(raw, previous, input));
 }

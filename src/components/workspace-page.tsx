@@ -21,6 +21,7 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
   if (!identity) redirect("/login");
 
   let ideas: Idea[] = [];
+  let knownIdeaIds: string[] | undefined;
   let drafts: StudioItemSummary[] | null | undefined;
   let releases: Awaited<ReturnType<typeof readTodayPublications>> | null | undefined;
   let failed = false;
@@ -37,13 +38,15 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
     releases = publicationResult.status === "fulfilled" ? publicationResult.value : null;
   } else if (section === "ideas") {
     try {
-      ideas = await listCloudIdeas(supabase, identity.id, false);
+      const entries = await listCloudIdeas(supabase, identity.id, false);
+      ideas = entries.filter(({ deleted }) => !deleted);
+      knownIdeaIds = entries.map(({ id }) => id);
     } catch {
       failed = true;
     }
   }
 
-  const cloud = { userId: identity.id, ideas, failed };
+  const cloud = { userId: identity.id, ideas, failed, knownIdeaIds };
   if (section === "schedule" || section === "archive") {
     let entries: PublicationEntry[] = [];
     let today = dateInZone("Europe/Moscow");

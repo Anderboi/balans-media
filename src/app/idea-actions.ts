@@ -1,12 +1,50 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { ideaFormSchema, importIdeasSchema } from "@/lib/ideas";
-import { insertCloudIdeas } from "@/lib/supabase/ideas";
+import { findWorkspace, insertCloudIdeas } from "@/lib/supabase/ideas";
 import { clientFor } from "@/lib/supabase/server";
 
 const sessionMissing = "Сеанс изменился. Обновите страницу и войдите снова.";
 const saveFailed = "Не удалось сохранить идеи в Supabase. Попробуйте ещё раз.";
+const ideaVersion = z.object({ id: z.uuid(), revision: z.number().int().min(0).max(2_147_483_646) });
+const changeIdeaSchema = z.discriminatedUnion("kind", [
+  ideaFormSchema.extend({ ...ideaVersion.shape, kind: z.literal("edit") }),
+  ideaVersion.extend({ kind: z.literal("delete"), confirmed: z.literal(true) }),
+]);
+
+export async function changeCloudIdea(userId: string, input: unknown) {
+  const parsed = changeIdeaSchema.safeParse(input);
+  if (!parsed.success) return { error: "Проверьте данные идеи." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionMissing };
+  const request = parsed.data;
+  try {
+    const workspaceId = await findWorkspace(supabase, userId);
+    if (!workspaceId) return { error: sessionMissing };
+    const fields = request.kind === "delete"
+      ? { title: "Удалённая идея", note: "", deleted_at: new Date().toISOString() }
+      : { title: request.title, note: request.note };
+    const { data, error } = await supabase.from("ideas").update({ ...fields, revision: request.revision + 1 })
+      .eq("workspace_id", workspaceId).eq("id", request.id).eq("revision", request.revision)
+      .is("deleted_at", null).select("id").maybeSingle();
+    if (error) return { error: saveFailed };
+    if (!data) {
+      const current = await supabase.from("ideas").select("title,note,deleted_at")
+        .eq("workspace_id", workspaceId).eq("id", request.id).maybeSingle();
+      if (current.error) return { error: saveFailed };
+      const alreadySaved = request.kind === "delete" ? Boolean(current.data?.deleted_at)
+        : current.data && !current.data.deleted_at && current.data.title === request.title && current.data.note === request.note;
+      if (!alreadySaved) return { error: "Идея изменилась в другой вкладке. Обновите страницу." };
+    }
+    for (const path of ["/", "/ideas", "/studio"]) revalidatePath(path);
+    revalidatePath("/studio/[id]", "page");
+    return { error: null };
+  } catch {
+    return { error: saveFailed };
+  }
+}
 
 export async function createCloudIdea(userId: string, id: string, input: unknown) {
   const idea = ideaFormSchema.safeParse(input);
