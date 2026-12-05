@@ -1,4 +1,5 @@
 import { videoFonts } from "../lib/video/fonts";
+import { prepareEditorialTypography } from "./editorial-typography";
 import type { VideoProps } from "./clay-story";
 import { calculateVideoMetadata, motionTemplates, videoDimensions } from "./registry";
 
@@ -8,9 +9,16 @@ export type RenderProvider<Output> = {
 
 export const browserRenderProvider: RenderProvider<Blob> = {
   async render(input, signal, onProgress) {
+    if (input.plan.editorial && !input.plan.editorial.layout) {
+      input = { ...input, plan: await prepareEditorialTypography(input.plan) };
+    }
+    const issue = input.plan.issues.find(({ level }) => level === "error");
+    if (issue) throw new Error(issue.message);
+    signal.throwIfAborted();
     const { canRenderMediaOnWeb, renderMediaOnWeb } = await import("@remotion/web-renderer");
     const { width, height } = input.plan;
-    const encoding = { container: "mp4", videoCodec: "h264", audioCodec: "aac", muted: !input.plan.audio.length } as const;
+    const hasAudio = input.plan.audio.length > 0 || input.plan.scenes.some(({ kind, volume }) => kind === "video" && (volume ?? 0) > 0);
+    const encoding = { container: "mp4", videoCodec: "h264", audioCodec: "aac", muted: !hasAudio } as const;
     const check = await canRenderMediaOnWeb({ ...encoding, width, height });
     if (!check.canRender) throw new Error("Браузер не поддерживает MP4 с этими параметрами. Нужна поддержка H.264 и AAC в WebCodecs.");
     const fonts = input.plan.fonts;

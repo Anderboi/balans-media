@@ -1,0 +1,61 @@
+import "@fontsource/lora/400.css";
+import "@fontsource/lora/400-italic.css";
+import "@fontsource/inter/400.css";
+import "@fontsource/ibm-plex-mono/400.css";
+import type { EditPlan } from "../lib/video/edit-plan";
+import { editorialTheme as theme, type FittedText } from "../lib/video/editorial-plan";
+
+export async function prepareEditorialTypography(plan: EditPlan): Promise<EditPlan> {
+  if (!plan.editorial || plan.issues.some(({ level }) => level === "error")) return plan;
+  const data = plan.editorial;
+  const allText = [plan.title, data.subtitle, data.boardCaption, data.cta, ...plan.scenes.map(({ title }) => title),
+    ...Object.values(data.descriptions)].join(" ");
+  await Promise.all([
+    document.fonts.load('400 120px Lora', allText),
+    document.fonts.load('italic 400 120px Lora', "подборку"),
+    document.fonts.load('400 38px Inter', allText),
+    document.fonts.load('400 28px "IBM Plex Mono"', "BALANS 01 / 20"),
+  ]);
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context) throw new Error("Браузер не смог проверить размеры текста.");
+  const issues = [...plan.issues];
+  const layout: Record<string, FittedText> = {};
+
+  function fit(key: string, text: string, field: string, family: string, max: number, min: number, lines: number, height: number, width: number = theme.width) {
+    const paragraphs = text.trim().split(/\r?\n/).filter((line) => line.trim());
+    for (let size = max; size >= min; size -= 2) {
+      context!.font = `400 ${size}px ${family}`;
+      const wrapped: string[] = [];
+      for (const paragraph of paragraphs) {
+        let line = "";
+        for (const word of paragraph.trim().split(/\s+/)) {
+          const joined = line ? `${line} ${word}` : word;
+          if (line && context!.measureText(joined).width > width - 8) {
+            wrapped.push(line);
+            line = word;
+          } else line = joined;
+        }
+        wrapped.push(line);
+      }
+      const lineHeight = family === "Inter" && size === theme.body ? 52 : Math.ceil(size * 1.1);
+      if (wrapped.length <= lines && wrapped.length * lineHeight <= height && wrapped.every((line) => context!.measureText(line).width <= width - 8)) {
+        layout[key] = { lines: wrapped, size, lineHeight };
+        return;
+      }
+    }
+    issues.push({ level: "error", message: `${field} — сократите текст, он выходит за пределы кадра.` });
+  }
+
+  fit("intro-title", plan.title, "Обложка · заголовок", "Lora", theme.heading, 60, 2, 225);
+  fit("intro-subtitle", data.subtitle, "Обложка · подзаголовок", "Inter", 38, 32, 2, 104);
+  fit("board-title", data.boardTitle, "Общая композиция · заголовок", "Lora", 112, 60, 2, 200);
+  fit("board-caption", data.boardCaption, "Общая композиция · подпись", "Inter", 38, 32, 2, 104);
+  for (const scene of plan.scenes.slice(2, -1)) {
+    fit(scene.id, scene.title, `${scene.label} · название`, "Lora", 120, 56, 2, 132);
+    fit(`description-${scene.id}`, data.descriptions[scene.id], `${scene.label} · описание`, "Inter", 38, 32, 2, 104);
+    fit(`index-${scene.id}`, scene.title, `${scene.label} · название в финале`, "Inter", 34, 20, 2, 44, 420);
+  }
+  fit("outro-title", plan.scenes.at(-1)?.title ?? "", "Финал · заголовок", "Lora", 112, 56, 2, 204);
+  fit("outro-cta", data.cta, "Финал · призыв", "Inter", 38, 32, 2, 84);
+  return { ...plan, issues, editorial: { ...data, layout } };
+}

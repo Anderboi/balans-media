@@ -24,8 +24,9 @@ export function VideoTimeline({ plan, onSeek }: { plan: EditPlan; onSeek?: (fram
   });
   const lanes = [
     { id: "scenes", label: "Сцены", segments: [...(hook ? [{ id: "hook", from: 0, to: hook, title: plan.materialsV2 ? "Интерьер и хук" : "Тизер" }] : []), ...scenes] },
-    { id: "transitions", label: "Переходы", segments: plan.scenes.filter((scene) => scene.overlap).map((scene) => ({
-      id: scene.id, from: scene.transitionFrom ?? scene.from, to: (scene.transitionFrom ?? scene.from) + scene.overlap, title: "Растворение",
+    { id: "transitions", label: "Переходы", segments: plan.scenes.filter((scene) => scene.overlap || scene.revealFrames).map((scene) => ({
+      id: scene.id, from: scene.transitionFrom ?? scene.from, to: (scene.transitionFrom ?? scene.from) + (scene.revealFrames ?? scene.overlap),
+      title: scene.revealFrames ? "Шторка" : "Растворение",
     })) },
     { id: "titles", label: "Титры", segments: [...(hook && title ? [{ id: "hook", from: 0, to: hook, title }] : []), ...titles] },
     { id: "captions", label: "Субтитры", segments: plan.captions.map((caption, index) => ({ ...caption, id: index, title: caption.text })) },

@@ -1,4 +1,5 @@
-import { exportPresets, materialsV2Template, type ProjectScene, type VideoProject } from "./model.ts";
+import { editorialTemplate, exportPresets, materialsV2Template, type ProjectScene, type VideoProject } from "./model.ts";
+import { buildEditorialPlan, type EditorialPlan } from "./editorial-plan.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
 import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
 import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
@@ -8,7 +9,7 @@ export type EditScene = {
   id: string; assetId: string | null; kind: "video" | "image" | "outro"; title: string;
   from: number; duration: number; trim: number; mediaFrames: number; overlap: number;
   fit: ProjectScene["fit"]; focusX: number; focusY: number; zoom: boolean; loop: boolean;
-  label?: string; scale?: readonly [number, number]; transitionFrom?: number;
+  label?: string; scale?: readonly [number, number]; transitionFrom?: number; volume?: number; revealFrames?: number;
 };
 export type EditAudio = {
   role: "narration" | "music" | "sfx"; assetId: string; from: number; duration: number; fade: number; gain: number; label?: string;
@@ -23,6 +24,7 @@ export type EditPlan = {
   issues: PlanIssue[];
   hookUntil?: number; titleTone?: "light" | "dark"; fonts?: MaterialsFonts;
   materialsV2?: MaterialsV2Plan;
+  editorial?: EditorialPlan;
 };
 
 export const maxEditSeconds = 180;
@@ -71,6 +73,7 @@ function buildClaySequence(project: VideoProject, fps: number, assets: Map<strin
 }
 
 export function buildEditPlan(project: VideoProject): EditPlan {
+  if (project.motionTemplateId === editorialTemplate) return buildEditorialPlan(project);
   const { width, height, fps } = exportPresets[project.preset];
   const frames = (ms: number) => Math.round(ms * fps / 1000);
   const issues: PlanIssue[] = [];

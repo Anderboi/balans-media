@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
+import { EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
@@ -16,12 +17,13 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
-import { defaultMaterialsV2, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
+import { defaultMaterialsV2, editorialTemplate, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates } from "@/video/registry";
+import { prepareEditorialTypography } from "@/video/editorial-typography";
 
 type FileMap = Record<string, File>;
-type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot; sound?: string };
+type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot; sound?: string; editorial?: EditorialSlot };
 type Assembly = { project: VideoProject; plan: EditPlan };
 
 function useFileUrls(files: FileMap) {
@@ -43,8 +45,25 @@ function withoutUnusedAssets(project: VideoProject): VideoProject {
   used.add(project.materials?.interior);
   used.add(project.materials?.moodboard);
   used.add(project.materials?.version2?.whoosh);
+  used.add(project.editorial?.intro.assetId);
+  used.add(project.editorial?.board.assetId);
+  project.editorial?.items.forEach(({ media }) => used.add(media.assetId));
   project.materials?.samples.forEach(({ assetId, sfx }) => { used.add(assetId); used.add(sfx); });
   return { ...project, assets: project.assets.filter((asset) => used.has(asset.id)) };
+}
+
+async function sameFile(a: File, b: File) {
+  if (a.name !== b.name || a.size !== b.size || a.lastModified !== b.lastModified) return false;
+  const chunkSize = 1024 * 1024;
+  for (let offset = 0; offset < a.size; offset += chunkSize) {
+    const [left, right] = await Promise.all([
+      a.slice(offset, offset + chunkSize).arrayBuffer(),
+      b.slice(offset, offset + chunkSize).arrayBuffer(),
+    ]);
+    const expected = new Uint8Array(right);
+    if (new Uint8Array(left).some((byte, index) => byte !== expected[index])) return false;
+  }
+  return true;
 }
 
 export function VideoMontage({ userId, itemId, title, revision, project, outputPath, packageFolder }: {
@@ -72,7 +91,8 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const urls = useFileUrls(files);
   const template = motionTemplates[draft.motionTemplateId];
   const version2 = draft.motionTemplateId === materialsV2Template;
-  const materials = draft.motionTemplateId === "clay-story" ? undefined : draft.materials;
+  const editorial = draft.motionTemplateId === editorialTemplate ? draft.editorial : undefined;
+  const materials = draft.motionTemplateId === "clay-story" || draft.motionTemplateId === editorialTemplate ? undefined : draft.materials;
   const settingsV2 = materials?.version2 ?? defaultMaterialsV2;
   const whoosh = draft.assets.find(({ id }) => id === materials?.version2?.whoosh);
   const fonts = materials?.fonts ?? defaultMaterialsFonts;
@@ -120,15 +140,32 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     if (mode.slot === "samples" && !mode.replace && (materials?.samples.length ?? 0) + sources.length > 7) {
       throw new Error("Выберите до семи фотографий образцов.");
     }
-    if (!mode.slot && mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
+    if (!mode.editorial && !mode.slot && mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
       throw new Error("В одном монтаже может быть до 100 сцен.");
     }
-    const entries = await importVideoAssets(userId, itemId, mode.role, sources);
-    setFiles((current) => ({
+    let reusable: VideoAsset | undefined;
+    if (mode.editorial || (editorial && mode.role === "music")) {
+      for (const asset of draft.assets) {
+        if (mode.role === "images" && asset.kind !== "image") continue;
+        if ((mode.role === "music") !== (asset.kind === "audio")) continue;
+        const existing = files[asset.id];
+        if (existing && await sameFile(existing, sources[0].file)) { reusable = asset; break; }
+      }
+    }
+    const entries = reusable ? [{ asset: reusable, source: sources[0] }] : await importVideoAssets(userId, itemId, mode.role, sources);
+    if (!reusable) setFiles((current) => ({
       ...current, ...Object.fromEntries(entries.map(({ asset, source }) => [asset.id, source.file])),
     }));
     setDraft((current) => {
-      const assets = [...current.assets, ...entries.map(({ asset }) => asset)];
+      const assets = reusable ? current.assets : [...current.assets, ...entries.map(({ asset }) => asset)];
+      if (mode.editorial) {
+        const settings = current.editorial ?? newEditorialSettings();
+        const slot = mode.editorial;
+        const media = slot === "intro" || slot === "board" ? settings[slot]
+          : settings.items.find(({ id }) => `item:${id}` === slot)?.media;
+        if (!media) return current;
+        return withoutUnusedAssets({ ...current, assets, editorial: setEditorialMedia(settings, slot, editorialAssetFields(entries[0].asset, media)) });
+      }
       if (mode.role === "sfx") {
         const settings = current.materials ?? newMaterialsSettings();
         const assetId = entries[0].asset.id;
@@ -155,12 +192,12 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         : [...current.scenes, ...entries.map(({ asset }) => sceneFromAsset(asset, asset.id))];
       return withoutUnusedAssets({ ...current, assets, scenes });
     });
-    if (mode.role === "scenes" && !mode.slot) setSelected(mode.replace ?? entries[0].asset.id);
+    if (mode.role === "scenes" && !mode.slot && !mode.editorial) setSelected(mode.replace ?? entries[0].asset.id);
   }
 
   function pick(mode: PickMode) {
     pickMode.current = mode;
-    const multiple = !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
+    const multiple = !mode.editorial && !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
     if (plainPicker || !hasVideoPicker()) {
       const input = inputRef.current;
       if (input) {
@@ -191,14 +228,21 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     setDraft((current) => withoutUnusedAssets({ ...current, materials: value }));
   }
 
-  function assemble() {
+  function changeEditorial(value: EditorialSettings) {
+    setDraft((current) => withoutUnusedAssets({ ...current, editorial: value }));
+  }
+
+  async function assemble() {
     setNotice(undefined);
     const validation = videoProjectSchema.safeParse(draft);
     if (!validation.success) {
-      report(materials ? "Проверьте названия, BPM (50–180) и время первой доли." : "Проверьте настройки сцен и размер проекта.", true);
+      const field = validation.error.issues[0]?.path.join(" › ");
+      report(editorial ? `Проверьте длительность, обрезку и длину текста${field ? ` (${field})` : ""}.`
+        : materials ? "Проверьте названия, BPM (50–180) и время первой доли." : "Проверьте настройки сцен и размер проекта.", true);
       return;
     }
-    setAssembly({ project: draft, plan: template.build(validation.data) });
+    const plan = template.build(validation.data);
+    setAssembly({ project: draft, plan: editorial ? await prepareEditorialTypography(plan) : plan });
   }
 
   async function persist(next: VideoProject, path?: string) {
@@ -266,8 +310,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     }} />
     <div className="montage-grid">
       <section className="work-section">
-        <div className="section-heading"><h2>{materials ? "Исходники" : "Сцены"}</h2></div>
-        {materials ? <MaterialsInputs value={materials} assets={draft.assets} urls={urls} disabled={working}
+        <div className="section-heading"><h2>{materials || editorial ? "Исходники" : "Сцены"}</h2></div>
+        {editorial ? <EditorialInputs settings={editorial} assets={draft.assets} urls={urls} busy={working}
+          update={changeEditorial} pick={(slot) => pick({ editorial: slot, role: slot === "board" ? "images" : "scenes" })} />
+          : materials ? <MaterialsInputs value={materials} assets={draft.assets} urls={urls} disabled={working}
           pick={(slot, replace) => pick({ role: slot === "interior" ? "scenes" : "images", slot, replace })}
           version2={version2} pickSound={(sampleId) => pick({ role: "sfx", sound: sampleId })}
           update={changeMaterials} /> : <>
@@ -310,7 +356,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         {missing.length > 0 && <p className="form-error" role="status">Подключите недостающие исходники через «Заменить» или восстановите доступ к рабочей папке.</p>}
         {assembly?.plan.issues.map((issue, index) => <p key={index} className={issue.level === "error" ? "form-error" : "muted"}>{issue.message}</p>)}
         <div className="studio-actions montage-controls">
-          <Button disabled={working} onClick={assemble}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>
+          <Button disabled={working} onClick={() => perform(assemble)}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>
           <Button variant="outline" disabled={working || draft === saved} onClick={() => perform(async () => { await persist(draft); report("Монтаж сохранён."); })}>Сохранить проект</Button>
           <Button variant="outline" disabled={working || !preview || assembly?.project !== draft} onClick={() => perform(render)}>Экспортировать MP4</Button>
           {progress !== undefined && <Button variant="ghost" onClick={() => abort.current?.abort()}>Отменить рендер</Button>}
@@ -343,7 +389,8 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
               ...value, motionTemplateId, motionTemplateVersion: next.version,
               videoTemplateId: next.defaults.videoTemplateId, preset: formats.includes(value.preset) ? value.preset : "vertical",
               materials: value.materials ?? next.defaults.materials,
-              title: motionTemplateId !== "clay-story" && (
+              editorial: value.editorial ?? next.defaults.editorial,
+              title: motionTemplateId !== "clay-story" && motionTemplateId !== editorialTemplate && (
                 value.title === motionTemplates[value.motionTemplateId].defaults.title || !value.materials && value.title === title
               ) ? next.defaults.title : value.title,
             }));
@@ -412,11 +459,29 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             <label htmlFor="motion-title">Заголовок</label>
             <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           </>}
-          {(!materials || version2 || materials.finale !== "none") && <>
+          {editorial && <>
+            <label htmlFor="editorial-subtitle">Подзаголовок обложки</label>
+            <textarea id="editorial-subtitle" rows={2} maxLength={160} value={editorial.subtitle}
+              onChange={(event) => changeEditorial({ ...editorial, subtitle: event.target.value })} />
+            <fieldset className="idea-form montage-scene-settings">
+              <legend>Финал</legend>
+              <label htmlFor="editorial-outro-title">Заголовок финала</label>
+              <input id="editorial-outro-title" maxLength={100} value={editorial.outro.title}
+                onChange={(event) => changeEditorial({ ...editorial, outro: { ...editorial.outro, title: event.target.value } })} />
+              <label htmlFor="editorial-cta">Призыв</label>
+              <textarea id="editorial-cta" rows={2} maxLength={160} value={editorial.outro.cta}
+                onChange={(event) => changeEditorial({ ...editorial, outro: { ...editorial.outro, cta: event.target.value } })} />
+              <SecondsField label="Длительность финала, с" value={editorial.outro.durationMs} min={minEditorialSceneMs} max={60_000}
+                onChange={(value) => changeEditorial({ ...editorial, outro: { ...editorial.outro, durationMs: value ?? 0 } })} />
+              {editorial.items.length > 0 && <ol>{editorial.items.map(({ id, name }, index) =>
+                <li key={id}>{name || `Материал ${index + 1}`}</li>)}</ol>}
+            </fieldset>
+          </>}
+          {!editorial && (!materials || version2 || materials.finale !== "none") && <>
             <label htmlFor="motion-outro">{version2 ? "Подпись студии на карточке" : materials ? "Название проекта в финале" : "Финальная заставка"}</label>
             <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />
           </>}
-          {!materials && active && <fieldset className="idea-form montage-scene-settings">
+          {!materials && !editorial && active && <fieldset className="idea-form montage-scene-settings">
             <legend>Выбранная сцена</legend>
             <label htmlFor="scene-title">Титр сцены</label>
             <input id="scene-title" value={active.title} maxLength={180} onChange={(event) => changeScene({ title: event.target.value })} />
@@ -450,7 +515,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             {activeAsset && <Button variant="ghost" onClick={() => changeScene(sceneFromAsset(activeAsset, active.id))}>Сбросить настройки сцены</Button>}
           </fieldset>}
           {(["narration", "music"] as const).map((role) => {
-            if (version2 && role === "narration") return null;
+            if ((version2 || editorial) && role === "narration") return null;
             const track = draft[role];
             const name = role === "narration" ? "Озвучка" : "Музыка";
             return <div className="montage-audio" key={role}>
@@ -460,11 +525,15 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
                 <label htmlFor={`volume-${role}`}>Громкость · {name.toLowerCase()}</label>
                 <input id={`volume-${role}`} type="range" min="0" max="1" step="0.05" value={track.gain}
                   onChange={(event) => setDraft({ ...draft, [role]: { ...track, gain: event.target.valueAsNumber } })} />
+                {editorial && ([["startMs", "Начало музыки, с"], ["fadeInMs", "Нарастание, с"], ["fadeOutMs", "Затухание, с"]] as const)
+                  .map(([field, label]) => <SecondsField key={field} label={label} value={editorial.music[field]}
+                    max={field === "startMs" ? draft.assets.find(({ id }) => id === track.assetId)?.durationMs ?? undefined : 60_000}
+                    onChange={(value) => changeEditorial({ ...editorial, music: { ...editorial.music, [field]: value ?? 0 } })} />)}
                 <Button variant="ghost" onClick={() => setDraft(withoutUnusedAssets({ ...draft, [role]: null }))}>Убрать дорожку</Button>
               </>}
             </div>;
           })}
-          {!version2 && <><label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
+          {!version2 && !editorial && <><label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
           <input id="motion-captions" type="file" accept=".srt" onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";

@@ -1,11 +1,20 @@
 import type { CalculateMetadataFunction } from "remotion";
 import { buildEditPlan, type EditPlan } from "../lib/video/edit-plan";
-import { defaultMaterialsV2, materialsV2Bpm, materialsV2Template, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
+import { defaultMaterialsV2, editorialTemplate, materialsV2Bpm, materialsV2Template, newEditorialSettings, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
+import { MaterialEditorial } from "./material-editorial";
 import { ClayStory, type VideoProps } from "./clay-story";
 import { MaterialsComposition } from "./materials-composition";
 import { MaterialsComposition2 } from "./materials-composition-2";
 
 export const motionTemplates = {
+  [editorialTemplate]: {
+    id: "MaterialCompositionEditorial", version: 1, title: "Material Composition",
+    description: "Обложка, интерьер, материалы и финальный индекс.", cover: "/motion-materials-composition.png",
+    schema: videoProjectSchema, defaults: { ...newProject(), motionTemplateId: editorialTemplate,
+      videoTemplateId: editorialTemplate, editorial: newEditorialSettings() },
+    formats: ["vertical"], requirements: ["Обложка", "Изображение общей композиции", "Хотя бы один материал"],
+    build: buildEditPlan, component: MaterialEditorial,
+  },
   "clay-story": {
     id: "ClayStoryV1", version: 1, title: "Clay Story", description: "Короткая история из клипов или фотографий с титрами.",
     cover: "/motion-clay-story.png", schema: videoProjectSchema, defaults: newProject(),
