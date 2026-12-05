@@ -1,8 +1,9 @@
 import type { CalculateMetadataFunction } from "remotion";
 import { buildEditPlan, type EditPlan } from "../lib/video/edit-plan";
-import { newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
+import { defaultMaterialsV2, materialsV2Bpm, materialsV2Template, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
 import { ClayStory, type VideoProps } from "./clay-story";
 import { MaterialsComposition } from "./materials-composition";
+import { MaterialsComposition2 } from "./materials-composition-2";
 
 export const motionTemplates = {
   "clay-story": {
@@ -19,6 +20,15 @@ export const motionTemplates = {
       videoTemplateId: "materials-composition", materials: newMaterialsSettings() },
     formats: ["vertical", "vertical60"], requirements: ["Фото или видео интерьера", "Фото мудборда", "От 5 до 7 фотографий образцов"],
     build: buildEditPlan, component: MaterialsComposition,
+  },
+  [materialsV2Template]: {
+    id: "MaterialsCompositionV2", version: 1, title: "Композиция материалов 2",
+    description: "Интерьер, детали материалов, палитра и возврат к первому кадру.", cover: "/motion-materials-composition.png",
+    schema: videoProjectSchema,
+    defaults: { ...newProject("6 материалов\nмягкого\nминимализма"), motionTemplateId: materialsV2Template,
+      videoTemplateId: materialsV2Template, materials: { ...newMaterialsSettings(), bpm: materialsV2Bpm, version2: defaultMaterialsV2 } },
+    formats: ["vertical"], requirements: ["Фото или видео интерьера", "Фото мудборда", "От 5 до 7 фотографий образцов"],
+    build: buildEditPlan, component: MaterialsComposition2,
   },
 } as const;
 

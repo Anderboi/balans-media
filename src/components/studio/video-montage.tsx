@@ -16,12 +16,12 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
-import { exportPresets, materialCaption, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
+import { defaultMaterialsV2, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type MaterialsSettings, type ProjectScene, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates } from "@/video/registry";
 
 type FileMap = Record<string, File>;
-type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot };
+type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot; sound?: string };
 type Assembly = { project: VideoProject; plan: EditPlan };
 
 function useFileUrls(files: FileMap) {
@@ -42,7 +42,8 @@ function withoutUnusedAssets(project: VideoProject): VideoProject {
   const used = new Set([...project.scenes.map((scene) => scene.assetId), project.narration?.assetId, project.music?.assetId]);
   used.add(project.materials?.interior);
   used.add(project.materials?.moodboard);
-  project.materials?.samples.forEach(({ assetId }) => used.add(assetId));
+  used.add(project.materials?.version2?.whoosh);
+  project.materials?.samples.forEach(({ assetId, sfx }) => { used.add(assetId); used.add(sfx); });
   return { ...project, assets: project.assets.filter((asset) => used.has(asset.id)) };
 }
 
@@ -62,6 +63,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const [finished, setFinished] = useState<{ blob: Blob; project: VideoProject }>();
   const [resultPreview, setResultPreview] = useState<string>();
   const [plainPicker, setPlainPicker] = useState(false);
+  const [safeZone, setSafeZone] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const playerRef = useRef<PlayerRef>(null);
   const pickMode = useRef<PickMode>({ role: "scenes" });
@@ -69,7 +71,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const abort = useRef<AbortController>(null);
   const urls = useFileUrls(files);
   const template = motionTemplates[draft.motionTemplateId];
-  const materials = draft.motionTemplateId === "materials-composition" ? draft.materials : undefined;
+  const version2 = draft.motionTemplateId === materialsV2Template;
+  const materials = draft.motionTemplateId === "clay-story" ? undefined : draft.materials;
+  const settingsV2 = materials?.version2 ?? defaultMaterialsV2;
+  const whoosh = draft.assets.find(({ id }) => id === materials?.version2?.whoosh);
   const fonts = materials?.fonts ?? defaultMaterialsFonts;
   const active = draft.scenes.find((scene) => scene.id === selected);
   const activeAsset = draft.assets.find((asset) => asset.id === active?.assetId);
@@ -124,12 +129,20 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     }));
     setDraft((current) => {
       const assets = [...current.assets, ...entries.map(({ asset }) => asset)];
+      if (mode.role === "sfx") {
+        const settings = current.materials ?? newMaterialsSettings();
+        const assetId = entries[0].asset.id;
+        const updated = mode.sound ? { ...settings, samples: settings.samples.map((sample) =>
+          sample.assetId === mode.sound ? { ...sample, sfx: assetId } : sample) }
+          : { ...settings, version2: { ...defaultMaterialsV2, ...settings.version2, whoosh: assetId } };
+        return withoutUnusedAssets({ ...current, assets, materials: updated });
+      }
       if (mode.slot) {
         const settings = current.materials ?? newMaterialsSettings();
         const assetId = entries[0].asset.id;
         if (mode.slot !== "samples") return withoutUnusedAssets({ ...current, assets, materials: { ...settings, [mode.slot]: assetId } });
         const samples = mode.replace ? settings.samples.map((sample) => sample.assetId === mode.replace
-          ? { assetId, title: materialCaption(sample, current.assets.find((asset) => asset.id === sample.assetId)?.name), customTitle: true }
+          ? { ...sample, assetId, title: materialCaption(sample, current.assets.find((asset) => asset.id === sample.assetId)?.name), customTitle: true }
           : sample) : [...settings.samples, ...entries.map(({ asset }) => ({ assetId: asset.id, title: "" }))];
         return withoutUnusedAssets({ ...current, assets, materials: { ...settings, samples } });
       }
@@ -256,6 +269,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         <div className="section-heading"><h2>{materials ? "Исходники" : "Сцены"}</h2></div>
         {materials ? <MaterialsInputs value={materials} assets={draft.assets} urls={urls} disabled={working}
           pick={(slot, replace) => pick({ role: slot === "interior" ? "scenes" : "images", slot, replace })}
+          version2={version2} pickSound={(sampleId) => pick({ role: "sfx", sound: sampleId })}
           update={changeMaterials} /> : <>
           <Button variant="outline" disabled={working} onClick={() => pick({ role: "scenes" })}>Добавить исходники</Button>
           {draft.scenes.length === 0 && <p className="studio-empty">Выберите клипы или фотографии.</p>}
@@ -287,9 +301,9 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
       </section>
       <section className="work-section">
         <div className="section-heading"><h2>Предпросмотр</h2></div>
-        {preview && urls && <Player ref={playerRef} component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls }}
+        {preview && urls && <Player ref={playerRef} component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls, showSafeZone: safeZone }}
           durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
-          compositionHeight={preview.height} controls className="montage-player"
+          compositionHeight={preview.height} controls loop={Boolean(preview.materialsV2)} className="montage-player"
           style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
         {!assembly && <p className="studio-empty">Соберите монтаж, чтобы увидеть ролик.</p>}
         {assembly && assembly.project !== draft && <p className="muted">Обновите монтаж для предпросмотра новых настроек.</p>}
@@ -325,10 +339,13 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             const motionTemplateId = event.target.value as VideoProject["motionTemplateId"];
             const next = motionTemplates[motionTemplateId];
             const formats: readonly VideoProject["preset"][] = next.formats;
-            setDraft((value) => ({ ...value, motionTemplateId, motionTemplateVersion: next.version,
+            setDraft((value) => ({
+              ...value, motionTemplateId, motionTemplateVersion: next.version,
               videoTemplateId: next.defaults.videoTemplateId, preset: formats.includes(value.preset) ? value.preset : "vertical",
-              materials: motionTemplateId === "materials-composition" ? value.materials ?? newMaterialsSettings() : value.materials,
-              title: motionTemplateId === "materials-composition" && !value.materials && value.title === title ? next.defaults.title : value.title,
+              materials: value.materials ?? next.defaults.materials,
+              title: motionTemplateId !== "clay-story" && (
+                value.title === motionTemplates[value.motionTemplateId].defaults.title || !value.materials && value.title === title
+              ) ? next.defaults.title : value.title,
             }));
             setAssembly(undefined);
           }}>{Object.entries(motionTemplates).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}</select>
@@ -348,14 +365,37 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
                 {Object.entries(videoFonts).map(([id, font]) => <option key={id} value={id}>{font.label}</option>)}
               </select>
             </div>)}
+            {version2 ? <p className="muted">Темп монтажа — {materialsV2Bpm} BPM. Для склеек по долям используйте трек с таким темпом.</p> : <>
             <label htmlFor="material-bpm">Темп музыки, BPM</label>
             <input id="material-bpm" type="number" min="50" max="180" step="1" value={materials.bpm || ""}
-              onChange={(event) => changeMaterials({ ...materials, bpm: event.target.valueAsNumber || 0 })} />
+              onChange={(event) => changeMaterials({ ...materials, bpm: event.target.valueAsNumber || 0 })} /></>}
             {draft.music && <>
               <label htmlFor="material-first-beat">Первая доля в файле, с</label>
               <input id="material-first-beat" type="number" min="0" max="86400" step="0.01" value={materials.firstBeatMs / 1000}
                 onChange={(event) => changeMaterials({ ...materials, firstBeatMs: Math.round(event.target.valueAsNumber * 1000) || 0 })} />
             </>}
+            {version2 ? <>
+              <label htmlFor="material-mode">Показ материалов</label>
+              <select id="material-mode" value={settingsV2.mode} onChange={(event) => changeMaterials({
+                ...materials, version2: { ...settingsV2, mode: event.target.value === "swatch-only" ? "swatch-only" : "matchcut" },
+              })}>
+                <option value="matchcut">Зум из интерьера к образцу</option>
+                <option value="swatch-only">Только образцы</option>
+              </select>
+              <label htmlFor="material-cta">Призыв на карточке</label>
+              <input id="material-cta" value={settingsV2.cta} maxLength={80} onChange={(event) => changeMaterials({
+                ...materials, version2: { ...settingsV2, cta: event.target.value },
+              })} />
+              <label className="montage-check"><input type="checkbox" checked={safeZone}
+                onChange={(event) => setSafeZone(event.target.checked)} /> Безопасная зона в предпросмотре</label>
+              <div className="montage-audio">
+                <Button variant="outline" onClick={() => pick({ role: "sfx" })}>{whoosh ? "Заменить звук перехода" : "Добавить звук перехода"}</Button>
+                {whoosh && <>
+                  <p className="muted">{whoosh.name}</p>
+                  <Button variant="ghost" onClick={() => changeMaterials({ ...materials, version2: { ...settingsV2, whoosh: undefined } })}>Убрать звук перехода</Button>
+                </>}
+              </div>
+            </> : <>
             <label htmlFor="material-tone">Цвет подписей</label>
             <select id="material-tone" value={materials.tone}
               onChange={(event) => changeMaterials({ ...materials, tone: event.target.value === "dark" ? "dark" : "light" })}>
@@ -366,13 +406,14 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
               onChange={(event) => changeMaterials({ ...materials, finale: event.target.value as MaterialsSettings["finale"] })}>
               <option value="none">Без финального кадра</option><option value="interior">Интерьер</option><option value="moodboard">Мудборд</option>
             </select>
+            </>}
           </>}
           {!materials && <>
             <label htmlFor="motion-title">Заголовок</label>
             <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           </>}
-          {(!materials || materials.finale !== "none") && <>
-            <label htmlFor="motion-outro">{materials ? "Название проекта в финале" : "Финальная заставка"}</label>
+          {(!materials || version2 || materials.finale !== "none") && <>
+            <label htmlFor="motion-outro">{version2 ? "Подпись студии на карточке" : materials ? "Название проекта в финале" : "Финальная заставка"}</label>
             <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />
           </>}
           {!materials && active && <fieldset className="idea-form montage-scene-settings">
@@ -409,6 +450,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             {activeAsset && <Button variant="ghost" onClick={() => changeScene(sceneFromAsset(activeAsset, active.id))}>Сбросить настройки сцены</Button>}
           </fieldset>}
           {(["narration", "music"] as const).map((role) => {
+            if (version2 && role === "narration") return null;
             const track = draft[role];
             const name = role === "narration" ? "Озвучка" : "Музыка";
             return <div className="montage-audio" key={role}>
@@ -422,7 +464,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
               </>}
             </div>;
           })}
-          <label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
+          {!version2 && <><label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
           <input id="motion-captions" type="file" accept=".srt" onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";
@@ -435,6 +477,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
             });
           }} />
           {draft.captions.length > 0 && <Button variant="ghost" onClick={() => setDraft({ ...draft, captions: [] })}>Убрать субтитры</Button>}
+          </>}
         </fieldset>
       </section>
     </div>

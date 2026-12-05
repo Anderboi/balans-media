@@ -23,15 +23,15 @@ export function VideoTimeline({ plan, onSeek }: { plan: EditPlan; onSeek?: (fram
     return text ? [{ id: scene.id, from: scene.from, to: scene.from + scene.duration, title: text }] : [];
   });
   const lanes = [
-    { id: "scenes", label: "Сцены", segments: [...(hook ? [{ id: "hook", from: 0, to: hook, title: "Тизер" }] : []), ...scenes] },
+    { id: "scenes", label: "Сцены", segments: [...(hook ? [{ id: "hook", from: 0, to: hook, title: plan.materialsV2 ? "Интерьер и хук" : "Тизер" }] : []), ...scenes] },
     { id: "transitions", label: "Переходы", segments: plan.scenes.filter((scene) => scene.overlap).map((scene) => ({
-      id: scene.id, from: scene.from, to: scene.from + scene.overlap, title: "Растворение",
+      id: scene.id, from: scene.transitionFrom ?? scene.from, to: (scene.transitionFrom ?? scene.from) + scene.overlap, title: "Растворение",
     })) },
     { id: "titles", label: "Титры", segments: [...(hook && title ? [{ id: "hook", from: 0, to: hook, title }] : []), ...titles] },
     { id: "captions", label: "Субтитры", segments: plan.captions.map((caption, index) => ({ ...caption, id: index, title: caption.text })) },
-    ...(["narration", "music"] as const).map((role) => ({
-      id: role, label: role === "narration" ? "Озвучка" : "Музыка", segments: plan.audio.filter((track) => track.role === role)
-        .map((track) => ({ id: role, from: track.from, to: track.from + track.duration, title: role === "music" ? "Музыка" : "Озвучка" })),
+    ...([["narration", "Озвучка"], ["music", "Музыка"], ["sfx", "Звуки"]] as const).map(([role, label]) => ({
+      id: role, label, segments: plan.audio.filter((track) => track.role === role)
+        .map((track, index) => ({ id: index, from: track.from, to: track.from + track.duration, title: track.label ?? label })),
     })),
   ];
 

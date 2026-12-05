@@ -161,6 +161,9 @@ video.montage-player { max-height: 56vh; }
 .montage-source-row { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
 .montage-caption-field { display: grid; gap: 4px; }
 .montage-caption-field label { margin: 0; }
+.sample-v2-options { margin-block: 10px; }
+.sample-v2-options summary { cursor: pointer; margin-bottom: 8px; }
+.sample-v2-options .montage-caption-field { margin-top: 8px; }
 .montage-thumbnail { display: grid; place-items: center; width: 56px; height: 56px; flex: none; overflow: hidden; color: var(--muted-foreground); background: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); }
 .montage-thumbnail img, .montage-thumbnail video { width: 100%; height: 100%; object-fit: cover; }
 .montage-scene { width: 100%; padding-block: 4px; justify-content: flex-start; text-align: left; overflow-wrap: anywhere; }

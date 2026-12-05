@@ -1,5 +1,6 @@
-import { exportPresets, type ProjectScene, type VideoProject } from "./model.ts";
+import { exportPresets, materialsV2Template, type ProjectScene, type VideoProject } from "./model.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
+import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
 import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
 
 export type PlanIssue = { level: "warning" | "error"; message: string };
@@ -7,10 +8,10 @@ export type EditScene = {
   id: string; assetId: string | null; kind: "video" | "image" | "outro"; title: string;
   from: number; duration: number; trim: number; mediaFrames: number; overlap: number;
   fit: ProjectScene["fit"]; focusX: number; focusY: number; zoom: boolean; loop: boolean;
-  label?: string; scale?: readonly [number, number];
+  label?: string; scale?: readonly [number, number]; transitionFrom?: number;
 };
-type EditAudio = {
-  role: "narration" | "music"; assetId: string; from: number; duration: number; fade: number; gain: number;
+export type EditAudio = {
+  role: "narration" | "music" | "sfx"; assetId: string; from: number; duration: number; fade: number; gain: number; label?: string;
   trim?: number; fadeIn?: number; dips?: number[]; dipFrames?: number;
 };
 export type EditPlan = {
@@ -21,6 +22,7 @@ export type EditPlan = {
   scenes: EditScene[]; audio: EditAudio[]; captions: { text: string; from: number; to: number }[];
   issues: PlanIssue[];
   hookUntil?: number; titleTone?: "light" | "dark"; fonts?: MaterialsFonts;
+  materialsV2?: MaterialsV2Plan;
 };
 
 export const maxEditSeconds = 180;
@@ -73,14 +75,17 @@ export function buildEditPlan(project: VideoProject): EditPlan {
   const frames = (ms: number) => Math.round(ms * fps / 1000);
   const issues: PlanIssue[] = [];
   const assets = new Map(project.assets.map((asset) => [asset.id, asset]));
-  const materials = project.motionTemplateId === "materials-composition" ? project.materials : undefined;
-  const sequence = project.motionTemplateId === "materials-composition" ? buildMaterialsSequence(project, fps, issues) : undefined;
+  const secondVersion = project.motionTemplateId === materialsV2Template;
+  const materials = project.motionTemplateId !== "clay-story" ? project.materials : undefined;
+  const v2 = secondVersion ? buildMaterialsV2(project, issues) : undefined;
+  const sequence = v2 ?? (project.motionTemplateId === "materials-composition" ? buildMaterialsSequence(project, fps, issues) : undefined);
   const { scenes, end } = sequence
     ? { scenes: sequence.scenes, end: Math.max(0, ...sequence.scenes.map((scene) => scene.from + scene.duration)) }
     : buildClaySequence(project, fps, assets, issues);
 
   const audio: EditAudio[] = [];
   for (const role of ["narration", "music"] as const) {
+    if (secondVersion && role === "narration") continue;
     const settings = project[role];
     if (!settings) continue;
     const asset = assets.get(settings.assetId);
@@ -99,23 +104,26 @@ export function buildEditPlan(project: VideoProject): EditPlan {
     const duration = Math.min(end, available);
     if (duration > 0) audio.push({
       role, assetId: asset.id, from: 0, duration, gain: settings.gain,
-      fade: Math.min(Math.floor(duration / 2), Math.round(fps * (rhythmic && materials.finale !== "none" ? 0.75 : 0.25))),
-      ...(rhythmic ? { trim, fadeIn: 0, dips: scenes.filter(({ id }) => id.startsWith("sample-")).map(({ from }) => from), dipFrames: Math.round(fps * 0.08) } : {}),
+      fade: Math.min(Math.floor(duration / 2), Math.round(fps * (secondVersion ? 0.6 : rhythmic && materials.finale !== "none" ? 0.75 : 0.25))),
+      ...(rhythmic ? { trim, fadeIn: secondVersion ? 3 : 0, dips: scenes.filter(({ id }) => id.startsWith("sample-"))
+        .map(({ transitionFrom, from }) => transitionFrom ?? from), dipFrames: Math.round(fps * 0.08) } : {}),
     });
   }
 
-  const captions = project.captions.flatMap((caption) => {
+  if (v2) audio.push(...v2.effects);
+  const captions = (secondVersion ? [] : project.captions).flatMap((caption) => {
     const from = frames(caption.startMs);
     const to = Math.min(end, Math.max(from + 1, frames(caption.endMs)));
     return from < to ? [{ text: caption.text, from, to }] : [];
   }).sort((a, b) => a.from - b.from || a.to - b.to);
-  if (captions.length !== project.captions.length) issues.push({ level: "warning", message: "Некоторые субтитры начинаются после конца ролика." });
+  if (!secondVersion && captions.length !== project.captions.length) issues.push({ level: "warning", message: "Некоторые субтитры начинаются после конца ролика." });
 
   return {
     schemaVersion: 1, template: { id: project.motionTemplateId, version: project.motionTemplateVersion },
     width, height, fps, duration: Math.max(1, end), title: project.title,
     brandingProfileId: project.brandingProfileId, scenes, audio, captions, issues,
     ...(sequence ? { hookUntil: sequence.hookUntil, titleTone: materials?.tone ?? "light", fonts: materials?.fonts ?? defaultMaterialsFonts } : {}),
+    ...(v2?.materialsV2 ? { materialsV2: v2.materialsV2 } : {}),
   };
 }
 

@@ -2,7 +2,7 @@ import { readSlideFile, storeSlideSources, type SlideSource } from "../carousel-
 import { openRootFile, relativeFilePath, resolveMediaRoot } from "../media-root";
 import type { VideoAsset } from "./model";
 
-export type AssetRole = "scenes" | "images" | "narration" | "music";
+export type AssetRole = "scenes" | "images" | "narration" | "music" | "sfx";
 const images = { "image/png": [".png"], "image/jpeg": [".jpg", ".jpeg"], "image/webp": [".webp"] };
 const videos = { "video/mp4": [".mp4", ".m4v"], "video/webm": [".webm"] };
 const audios = { "audio/wav": [".wav"], "audio/mpeg": [".mp3"], "audio/mp4": [".m4a"], "audio/aac": [".aac"] };
@@ -32,8 +32,8 @@ export async function pickVideoSources(role: AssetRole, multiple: boolean) {
   return Promise.all((handles ?? []).map(async (handle) => ({ handle, file: await handle.getFile() })));
 }
 
-function fileDuration(file: File, kind: "video" | "audio") {
-  return new Promise<number>((resolve, reject) => {
+function fileMetadata(file: File, kind: "video" | "audio") {
+  return new Promise<Pick<VideoAsset, "durationMs" | "dimensions">>((resolve, reject) => {
     const media = document.createElement(kind);
     const url = URL.createObjectURL(file);
     function finish() {
@@ -52,12 +52,25 @@ function fileDuration(file: File, kind: "video" | "audio") {
     media.onloadedmetadata = () => {
       const duration = Math.round(media.duration * 1000);
       if (!Number.isFinite(duration) || duration < 1 || duration > 86_400_000) return failed();
+      const dimensions = media instanceof HTMLVideoElement && media.videoWidth && media.videoHeight
+        ? { width: media.videoWidth, height: media.videoHeight } : undefined;
       finish();
-      resolve(duration);
+      resolve({ durationMs: duration, dimensions });
     };
     media.onerror = failed;
     media.src = url;
   });
+}
+
+async function imageMetadata(file: File): Promise<Pick<VideoAsset, "durationMs" | "dimensions">> {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const dimensions = { width: bitmap.width, height: bitmap.height };
+    bitmap.close();
+    return { durationMs: null, dimensions };
+  } catch {
+    return { durationMs: null };
+  }
 }
 
 export async function importVideoAssets(userId: string, itemId: string, role: AssetRole, inputs: SlideSource[]) {
@@ -67,11 +80,11 @@ export async function importVideoAssets(userId: string, itemId: string, role: As
     if (!source.file.size || !extension || !videoAccept(role).split(",").includes(extension)) {
       throw new Error("Неподдерживаемый файл " + source.file.name);
     }
-    const kind = role === "music" || role === "narration" ? "audio"
+    const kind = role === "music" || role === "narration" || role === "sfx" ? "audio"
       : Object.values(images).flat().includes(extension) ? "image" : "video";
     const asset: VideoAsset = {
       id: crypto.randomUUID(), name: source.file.name, kind,
-      durationMs: kind === "image" ? null : await fileDuration(source.file, kind),
+      ...(kind === "image" ? await imageMetadata(source.file) : await fileMetadata(source.file, kind)),
       relativePath: root && source.handle ? await relativeFilePath(root, source.handle) : undefined,
     };
     return { asset, source };

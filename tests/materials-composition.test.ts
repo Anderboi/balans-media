@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { audioVolume, buildEditPlan, missingAssets } from "../src/lib/video/edit-plan.ts";
-import { materialCaption, montageSchema, newMaterialsSettings, newProject, videoProjectSchema, type VideoAsset, type VideoProject } from "../src/lib/video/model.ts";
+import { defaultMaterialsV2, materialCaption, materialsV2Template, montageSchema, newMaterialsSettings, newProject, videoProjectSchema, type VideoAsset, type VideoProject } from "../src/lib/video/model.ts";
 
 function fixture(sampleCount = 7): VideoProject {
   const assets: VideoAsset[] = Array.from({ length: sampleCount + 2 }, (_, index) => ({
@@ -107,4 +107,38 @@ test("шрифты вступления и образцов независимо
   const saved = { project, output: { path: "videos/demo.mp4", project, editPlan: plan } };
   assert.deepEqual(montageSchema.parse(JSON.parse(JSON.stringify(saved))), saved);
   assert.equal(videoProjectSchema.safeParse({ ...project, materials: { ...project.materials, fonts: { intro: "unknown", labels: "golos" } } }).success, false);
+});
+
+test("вторая композиция собирает 378 кадров, сохраняет исходники и возвращается к интерьеру", () => {
+  const original = fixture(6);
+  const previous = buildEditPlan(original);
+  const project = videoProjectSchema.parse({ ...original, motionTemplateId: materialsV2Template, videoTemplateId: materialsV2Template });
+  const plan = buildEditPlan(project);
+  assert.deepEqual(plan.issues, []);
+  assert.deepEqual([plan.width, plan.height, plan.fps, plan.duration], [1080, 1920, 30, 378]);
+  assert.deepEqual(plan.scenes.map(({ from }) => from), [0, 36, 72, 108, 144, 180, 216, 252, 288, 360]);
+  assert.equal(plan.scenes.at(-1)?.assetId, plan.scenes[0].assetId);
+  assert.deepEqual(buildEditPlan(original), previous);
+  assert.equal(videoProjectSchema.safeParse({ ...project, preset: "vertical60" }).success, false);
+  assert.equal(montageSchema.parse(JSON.parse(JSON.stringify({ project }))).project.motionTemplateId, materialsV2Template);
+});
+
+test("вторая композиция ограничивает зум, убирает озвучку и ставит звуки на свои кадры", () => {
+  const original = fixture(6);
+  const sound: VideoAsset = { id: "a462542e-f0de-4804-841e-3c8d3316efa2", name: "wood.wav", kind: "audio", durationMs: 800 };
+  original.assets.push(sound);
+  original.assets[0].dimensions = { width: 2160, height: 3840 };
+  const settings = original.materials!;
+  settings.samples[0] = { ...settings.samples[0], use: "стены", sfx: sound.id, roomFocus: { x: 0.74, y: 0.20, zoom: 2.5 } };
+  settings.version2 = { ...defaultMaterialsV2, whoosh: sound.id };
+  const project = { ...original, motionTemplateId: materialsV2Template, narration: { assetId: sound.id, gain: 1 } } satisfies VideoProject;
+  const plan = buildEditPlan(project);
+  assert.equal(plan.materialsV2?.samples[0].focus.zoom, 2);
+  assert.deepEqual(plan.audio.map(({ role, from, duration }) => [role, from, duration]),
+    [["sfx", 36, 15], ["sfx", 81, 15], ["sfx", 288, 15]]);
+  original.assets[0].dimensions = { width: 1080, height: 1920 };
+  settings.version2.mode = "swatch-only";
+  const swatches = buildEditPlan(project);
+  assert.equal(swatches.materialsV2?.samples[0].focus.zoom, 1.4);
+  assert.ok(swatches.scenes.filter(({ id }) => id.startsWith("sample-")).every(({ overlap }) => overlap === 0));
 });

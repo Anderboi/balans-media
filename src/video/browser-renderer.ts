@@ -20,12 +20,18 @@ export const browserRenderProvider: RenderProvider<Blob> = {
       await Promise.all([
         document.fonts.load(`400 96px "${intro.family}"`, input.plan.title),
         document.fonts.load(`${labels.captionWeight} 45px "${labels.family}"`, input.plan.scenes.map(({ title }) => title).join(" ")),
+        ...(input.plan.materialsV2 ? [
+          document.fonts.load(`400 40px "${labels.family}"`, input.plan.materialsV2.samples.map(({ use }) => use).join(" ")),
+          document.fonts.load(`${labels.captionWeight} 36px "${labels.family}"`, input.plan.materialsV2.studio),
+          document.fonts.load('400 30px "IBM Plex Mono"', "01/06"),
+        ] : []),
       ]);
       signal.throwIfAborted();
     }
     const template = motionTemplates[input.plan.template.id];
     const result = await renderMediaOnWeb({
       ...encoding, signal, onProgress: ({ progress }) => onProgress(progress), inputProps: input,
+      ...(input.plan.materialsV2 ? { sampleRate: 48000, audioBitrate: 192_000, videoBitrate: 12_000_000 } : {}),
       composition: {
         id: template.id, component: template.component, defaultProps: input,
         ...videoDimensions(input.plan), calculateMetadata: calculateVideoMetadata,
