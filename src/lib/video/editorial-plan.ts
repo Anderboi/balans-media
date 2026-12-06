@@ -3,11 +3,7 @@ import type { EditAudio, EditPlan, EditScene, PlanIssue } from "./edit-plan.ts";
 
 export const editorialWipeFrames = 12;
 export type FittedText = { lines: string[]; size: number; lineHeight: number };
-export const editorialTheme = {
-  canvas: "#F3F0E8", text: "#201F1B", muted: "#706A60", lines: "#D6CFC2", accent: "#9B4D35",
-  margin: 108, width: 864, top: 268, progressY: 662, mediaY: 720,
-  heading: 120, body: 38, mono: 28,
-} as const;
+export { editorialTheme } from "./motion-design.ts";
 
 export type EditorialPlan = {
   subtitle: string; boardTitle: string; boardCaption: string; cta: string;

@@ -73,20 +73,24 @@ async function imageMetadata(file: File): Promise<Pick<VideoAsset, "durationMs" 
   }
 }
 
+export async function inspectVideoAsset(file: File, role: AssetRole): Promise<VideoAsset> {
+  const extension = file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
+  if (!file.size || !extension || !videoAccept(role).split(",").includes(extension)) {
+    throw new Error("Неподдерживаемый файл " + file.name);
+  }
+  const kind = role === "music" || role === "narration" || role === "sfx" ? "audio"
+    : Object.values(images).flat().includes(extension) ? "image" : "video";
+  return {
+    id: crypto.randomUUID(), name: file.name, kind,
+    ...(kind === "image" ? await imageMetadata(file) : await fileMetadata(file, kind)),
+  };
+}
+
 export async function importVideoAssets(userId: string, itemId: string, role: AssetRole, inputs: SlideSource[]) {
   const root = await resolveMediaRoot(userId, "read").catch(() => null);
   const entries = await Promise.all(inputs.map(async (source) => {
-    const extension = source.file.name.match(/\.[^.]+$/)?.[0].toLowerCase();
-    if (!source.file.size || !extension || !videoAccept(role).split(",").includes(extension)) {
-      throw new Error("Неподдерживаемый файл " + source.file.name);
-    }
-    const kind = role === "music" || role === "narration" || role === "sfx" ? "audio"
-      : Object.values(images).flat().includes(extension) ? "image" : "video";
-    const asset: VideoAsset = {
-      id: crypto.randomUUID(), name: source.file.name, kind,
-      ...(kind === "image" ? await imageMetadata(source.file) : await fileMetadata(source.file, kind)),
-      relativePath: root && source.handle ? await relativeFilePath(root, source.handle) : undefined,
-    };
+    const asset = await inspectVideoAsset(source.file, role);
+    if (root && source.handle) asset.relativePath = await relativeFilePath(root, source.handle);
     return { asset, source };
   }));
   const localEntries = entries.filter(({ asset }) => !asset.relativePath);

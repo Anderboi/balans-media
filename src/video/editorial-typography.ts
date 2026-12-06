@@ -4,12 +4,9 @@ import "@fontsource/inter/400.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import type { EditPlan } from "../lib/video/edit-plan";
 import { editorialTheme as theme, type FittedText } from "../lib/video/editorial-plan";
+import { motionDesign as design } from "../lib/video/motion-design";
 
-export async function prepareEditorialTypography(plan: EditPlan): Promise<EditPlan> {
-  if (!plan.editorial || plan.issues.some(({ level }) => level === "error")) return plan;
-  const data = plan.editorial;
-  const allText = [plan.title, data.subtitle, data.boardCaption, data.cta, ...plan.scenes.map(({ title }) => title),
-    ...Object.values(data.descriptions)].join(" ");
+export async function editorialTextFitter(allText: string) {
   await Promise.all([
     document.fonts.load('400 120px Lora', allText),
     document.fonts.load('italic 400 120px Lora', "подборку"),
@@ -18,10 +15,7 @@ export async function prepareEditorialTypography(plan: EditPlan): Promise<EditPl
   ]);
   const context = document.createElement("canvas").getContext("2d");
   if (!context) throw new Error("Браузер не смог проверить размеры текста.");
-  const issues = [...plan.issues];
-  const layout: Record<string, FittedText> = {};
-
-  function fit(key: string, text: string, field: string, family: string, max: number, min: number, lines: number, height: number, width: number = theme.width) {
+  return function fit(text: string, family: string, max: number, min: number, lines: number, height: number, width: number = theme.width): FittedText | undefined {
     const paragraphs = text.trim().split(/\r?\n/).filter((line) => line.trim());
     for (let size = max; size >= min; size -= 2) {
       context!.font = `400 ${size}px ${family}`;
@@ -37,13 +31,26 @@ export async function prepareEditorialTypography(plan: EditPlan): Promise<EditPl
         }
         wrapped.push(line);
       }
-      const lineHeight = family === "Inter" && size === theme.body ? 52 : Math.ceil(size * 1.1);
+      const lineHeight = family === design.fonts.body && size === theme.body ? design.text.bodyLine : Math.ceil(size * 1.1);
       if (wrapped.length <= lines && wrapped.length * lineHeight <= height && wrapped.every((line) => context!.measureText(line).width <= width - 8)) {
-        layout[key] = { lines: wrapped, size, lineHeight };
-        return;
+        return { lines: wrapped, size, lineHeight };
       }
     }
-    issues.push({ level: "error", message: `${field} — сократите текст, он выходит за пределы кадра.` });
+  };
+}
+
+export async function prepareEditorialTypography(plan: EditPlan): Promise<EditPlan> {
+  if (!plan.editorial || plan.issues.some(({ level }) => level === "error")) return plan;
+  const data = plan.editorial;
+  const allText = [plan.title, data.subtitle, data.boardCaption, data.cta, ...plan.scenes.map(({ title }) => title),
+    ...Object.values(data.descriptions)].join(" ");
+  const measure = await editorialTextFitter(allText);
+  const issues = [...plan.issues];
+  const layout: Record<string, FittedText> = {};
+  function fit(key: string, text: string, field: string, ...args: Parameters<typeof measure> extends [string, ...infer Rest] ? Rest : never) {
+    const fitted = measure(text, ...args);
+    if (fitted) layout[key] = fitted;
+    else issues.push({ level: "error", message: `${field} — сократите текст, он выходит за пределы кадра.` });
   }
 
   fit("intro-title", plan.title, "Обложка · заголовок", "Lora", theme.heading, 60, 2, 225);

@@ -1,12 +1,15 @@
 import { Video } from "@remotion/media";
 import { AbsoluteFill, Easing, Img, Sequence, interpolate, useCurrentFrame } from "remotion";
+import type { ReactNode } from "react";
 import { editorialTheme as theme, editorialWipeFrames, type FittedText } from "../lib/video/editorial-plan";
+import { motionDesign as design } from "../lib/video/motion-design";
 import type { EditScene } from "../lib/video/edit-plan";
 import type { VideoProps } from "./clay-story";
 import { VideoAudio } from "./video-audio";
 
 const motion = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) } as const;
-const mono = { fontFamily: "IBM Plex Mono", fontSize: theme.mono, lineHeight: "32px", letterSpacing: "0.08em" };
+const { heading, body, metadata } = design.fonts;
+const mono = { fontFamily: metadata, fontSize: theme.mono, lineHeight: `${design.text.monoLine}px`, letterSpacing: design.text.monoSpacing };
 const number = (value: number) => String(value).padStart(2, "0");
 
 function Text({ text, top, family, delay = 0, accent = false }: {
@@ -15,7 +18,7 @@ function Text({ text, top, family, delay = 0, accent = false }: {
   const frame = useCurrentFrame();
   if (!text?.lines.length) return null;
   return <div style={{ position: "absolute", top, left: theme.margin, width: theme.width, fontFamily: family,
-    fontWeight: 400, fontSize: text.size, lineHeight: `${text.lineHeight}px`, color: family === "Inter" ? theme.muted : theme.text }}>
+    fontWeight: 400, fontSize: text.size, lineHeight: `${text.lineHeight}px`, color: family === body ? theme.muted : theme.text }}>
     {text.lines.map((line, index) => {
       const start = delay + 4 * index;
       const reveal = interpolate(frame, [start, start + 8], [1, 0], motion);
@@ -32,10 +35,10 @@ function Text({ text, top, family, delay = 0, accent = false }: {
 
 function Progress({ count, index, duration, top = theme.progressY }: { count: number; index: number; duration: number; top?: number }) {
   const frame = useCurrentFrame();
-  return <div style={{ position: "absolute", top, left: theme.margin, width: theme.width, display: "flex", gap: 12 }}>
-    {Array.from({ length: count }, (_, step) => <div key={step} style={{ flex: 1, height: 3,
+  return <div style={{ position: "absolute", top, left: theme.margin, width: theme.width, display: "flex", gap: design.progress.gap }}>
+    {Array.from({ length: count }, (_, step) => <div key={step} style={{ flex: 1, height: design.progress.height,
       background: step < index ? theme.text : theme.lines }}>
-      {step === index && <div style={{ width: `${100 * Math.min(1, (frame + 1) / duration)}%`, height: 3, background: theme.accent }} />}
+      {step === index && <div style={{ width: `${100 * Math.min(1, (frame + 1) / duration)}%`, height: design.progress.height, background: theme.accent }} />}
     </div>)}
   </div>;
 }
@@ -64,8 +67,8 @@ type SceneProps = { scene: EditScene; source?: string; layout: Record<string, Fi
 
 function IntroScene({ scene, source, layout, count }: SceneProps) {
   return <>
-    <Text text={layout["intro-title"]} top={theme.top} family="Lora" />
-    <Text text={layout["intro-subtitle"]} top={520} family="Inter" delay={8} />
+    <Text text={layout["intro-title"]} top={theme.top} family={heading} />
+    <Text text={layout["intro-subtitle"]} top={design.text.subtitleY} family={body} delay={8} />
     <Progress count={count} index={-1} duration={scene.duration} />
     <SceneMedia scene={scene} source={source} />
   </>;
@@ -73,43 +76,51 @@ function IntroScene({ scene, source, layout, count }: SceneProps) {
 
 function MaterialBoardScene({ scene, source, layout, count }: SceneProps) {
   return <>
-    <Text text={layout["board-title"]} top={theme.top} family="Lora" />
-    <Text text={layout["board-caption"]} top={520} family="Inter" delay={8} />
+    <Text text={layout["board-title"]} top={theme.top} family={heading} />
+    <Text text={layout["board-caption"]} top={design.text.subtitleY} family={body} delay={8} />
     <Progress count={count} index={-1} duration={scene.duration} />
     <SceneMedia scene={scene} source={source} />
   </>;
 }
 
-function MaterialScene({ scene, source, layout, count, index }: SceneProps & { index: number }) {
+export function MaterialEditorialLayout({ title, description, media, count, index, duration }: {
+  title?: FittedText; description?: FittedText; media: ReactNode; count: number; index: number; duration: number;
+}) {
   const frame = useCurrentFrame();
   return <>
     <div style={{ ...mono, position: "absolute", top: theme.top, left: theme.margin, color: theme.muted,
       opacity: interpolate(frame, [4, 12], [0, 1], motion) }}>{number(index + 1)} / {number(count)}</div>
-    <Text text={layout[scene.id]} top={316} family="Lora" delay={8} />
-    <Text text={layout[`description-${scene.id}`]} top={456} family="Inter" delay={12} />
-    <Progress count={count} index={index} duration={scene.duration} />
-    <SceneMedia scene={scene} source={source} />
+    <Text text={title} top={design.text.materialTitleY} family={heading} delay={8} />
+    <Text text={description} top={design.text.materialDescriptionY} family={body} delay={12} />
+    <Progress count={count} index={index} duration={duration} />
+    {media}
   </>;
+}
+
+function MaterialScene({ scene, source, layout, count, index }: SceneProps & { index: number }) {
+  return <MaterialEditorialLayout title={layout[scene.id]} description={layout[`description-${scene.id}`]}
+    count={count} index={index} duration={scene.duration} media={<SceneMedia scene={scene} source={source} />} />;
 }
 
 function OutroScene({ scene, source, layout, items }: Omit<SceneProps, "count"> & { items: EditScene[] }) {
   return <>
-    <Text text={layout["outro-title"]} top={theme.top} family="Lora" accent />
-    <Text text={layout["outro-cta"]} top={478} family="Inter" delay={8} />
-    <Progress count={items.length} index={items.length} duration={scene.duration} top={576} />
-    <div style={{ position: "absolute", top: 600, left: theme.margin, width: 490 }}>
+    <Text text={layout["outro-title"]} top={theme.top} family={heading} accent />
+    <Text text={layout["outro-cta"]} top={design.outro.ctaY} family={body} delay={8} />
+    <Progress count={items.length} index={items.length} duration={scene.duration} top={design.outro.progressY} />
+    <div style={{ position: "absolute", top: design.outro.indexY, left: theme.margin, width: design.outro.indexWidth }}>
       {items.map((item, index) => {
         const fitted = layout[`index-${item.id}`];
-        return <div key={item.id} style={{ borderTop: `1px solid ${theme.lines}`, height: 44, display: "flex", alignItems: "center", gap: 12 }}>
-          <span style={{ ...mono, fontSize: 22, color: theme.muted }}>{number(index + 1)}</span>
-          <span style={{ whiteSpace: "pre", fontFamily: "Inter", fontSize: fitted?.size, lineHeight: `${fitted?.lineHeight ?? 24}px` }}>
+        return <div key={item.id} style={{ borderTop: `1px solid ${theme.lines}`, height: design.outro.row, display: "flex", alignItems: "center", gap: design.outro.rowGap }}>
+          <span style={{ ...mono, fontSize: design.outro.number, color: theme.muted }}>{number(index + 1)}</span>
+          <span style={{ whiteSpace: "pre", fontFamily: body, fontSize: fitted?.size, lineHeight: `${fitted?.lineHeight ?? 24}px` }}>
             {fitted?.lines.join("\n")}
           </span>
         </div>;
       })}
     </div>
-    {source && <Img src={source} style={{ position: "absolute", left: 642, top: 600, width: 330, height: 550, objectFit: "contain", objectPosition: "top" }} />}
-    <div style={{ position: "absolute", top: 1512, right: theme.margin, ...mono, color: theme.text }}>BALANS</div>
+    {source && <Img src={source} style={{ position: "absolute", left: design.outro.thumbnailX, top: design.outro.indexY, width: design.outro.thumbnailWidth,
+      height: design.outro.thumbnailHeight, objectFit: "contain", objectPosition: "top" }} />}
+    <div style={{ position: "absolute", top: design.outro.markY, right: theme.margin, ...mono, color: theme.text }}>BALANS</div>
   </>;
 }
 

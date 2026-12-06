@@ -7,7 +7,7 @@ import type { EditPlan, EditScene } from "../lib/video/edit-plan";
 import { brandingProfiles } from "../lib/video/model";
 import { VideoAudio } from "./video-audio";
 
-export type VideoProps = { plan: EditPlan; urls: Record<string, string>; showSafeZone?: boolean };
+export type VideoProps = { plan: EditPlan; urls: Record<string, string>; showSafeZone?: boolean; sceneGuides?: { safe: boolean; slots: boolean } };
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 function SceneFrame({ scene, source, plan }: { scene: EditScene; source?: string; plan: EditPlan }) {

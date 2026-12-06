@@ -3,6 +3,7 @@ import { buildEditorialPlan, type EditorialPlan } from "./editorial-plan.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
 import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
 import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
+import type { CompiledScene, universalTemplate } from "./scene-plan.ts";
 
 export type PlanIssue = { level: "warning" | "error"; message: string };
 export type EditScene = {
@@ -17,7 +18,7 @@ export type EditAudio = {
 };
 export type EditPlan = {
   schemaVersion: 1;
-  template: { id: VideoProject["motionTemplateId"]; version: 1 };
+  template: { id: VideoProject["motionTemplateId"] | typeof universalTemplate; version: 1 };
   width: number; height: number; fps: number; duration: number;
   title: string; brandingProfileId: "balans";
   scenes: EditScene[]; audio: EditAudio[]; captions: { text: string; from: number; to: number }[];
@@ -25,6 +26,7 @@ export type EditPlan = {
   hookUntil?: number; titleTone?: "light" | "dark"; fonts?: MaterialsFonts;
   materialsV2?: MaterialsV2Plan;
   editorial?: EditorialPlan;
+  universal?: CompiledScene[];
 };
 
 export const maxEditSeconds = 180;
@@ -131,7 +133,11 @@ export function buildEditPlan(project: VideoProject): EditPlan {
 }
 
 export function planAssetIds(plan: EditPlan) {
-  return [...new Set([...plan.scenes.flatMap((scene) => scene.assetId ? [scene.assetId] : []), ...plan.audio.map((track) => track.assetId)])];
+  return [...new Set([
+    ...plan.scenes.flatMap((scene) => scene.assetId ? [scene.assetId] : []),
+    ...(plan.universal ?? []).flatMap((scene) => Object.values(scene.mediaSlots).map(({ assetId }) => assetId)),
+    ...plan.audio.map((track) => track.assetId),
+  ])];
 }
 
 export function missingAssets(plan: EditPlan, available: Readonly<Record<string, unknown>>) {

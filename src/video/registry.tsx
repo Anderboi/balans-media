@@ -5,6 +5,8 @@ import { MaterialEditorial } from "./material-editorial";
 import { ClayStory, type VideoProps } from "./clay-story";
 import { MaterialsComposition } from "./materials-composition";
 import { MaterialsComposition2 } from "./materials-composition-2";
+import { UniversalScene } from "./universal-scene";
+import { universalTemplate } from "../lib/video/scene-plan";
 
 export const motionTemplates = {
   [editorialTemplate]: {
@@ -46,3 +48,8 @@ export function videoDimensions(plan: EditPlan) {
 }
 
 export const calculateVideoMetadata: CalculateMetadataFunction<VideoProps> = ({ props }) => videoDimensions(props.plan);
+
+export const universalComposition = { id: "UniversalSceneV1", component: UniversalScene } as const;
+export function videoComposition(plan: EditPlan) {
+  return plan.template.id === universalTemplate ? universalComposition : motionTemplates[plan.template.id];
+}

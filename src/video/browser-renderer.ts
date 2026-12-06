@@ -1,7 +1,9 @@
 import { videoFonts } from "../lib/video/fonts";
 import { prepareEditorialTypography } from "./editorial-typography";
 import type { VideoProps } from "./clay-story";
-import { calculateVideoMetadata, motionTemplates, videoDimensions } from "./registry";
+import { calculateVideoMetadata, videoComposition, videoDimensions } from "./registry";
+import { prepareSceneTypography } from "./scene-typography";
+import { missingAssets } from "../lib/video/edit-plan";
 
 export type RenderProvider<Output> = {
   render: (input: VideoProps, signal: AbortSignal, onProgress: (ratio: number) => void) => Promise<Output>;
@@ -11,6 +13,10 @@ export const browserRenderProvider: RenderProvider<Blob> = {
   async render(input, signal, onProgress) {
     if (input.plan.editorial && !input.plan.editorial.layout) {
       input = { ...input, plan: await prepareEditorialTypography(input.plan) };
+    }
+    if (input.plan.universal) {
+      input = { plan: input.plan.universal.some(({ fitted }) => !fitted) ? await prepareSceneTypography(input.plan) : input.plan, urls: input.urls };
+      if (missingAssets(input.plan, input.urls).length) throw new Error("Не все исходники доступны для экспорта.");
     }
     const issue = input.plan.issues.find(({ level }) => level === "error");
     if (issue) throw new Error(issue.message);
@@ -36,7 +42,7 @@ export const browserRenderProvider: RenderProvider<Blob> = {
       ]);
       signal.throwIfAborted();
     }
-    const template = motionTemplates[input.plan.template.id];
+    const template = videoComposition(input.plan);
     const result = await renderMediaOnWeb({
       ...encoding, signal, onProgress: ({ progress }) => onProgress(progress), inputProps: input,
       ...(input.plan.materialsV2 ? { sampleRate: 48000, audioBitrate: 192_000, videoBitrate: 12_000_000 } : {}),

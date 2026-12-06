@@ -1,0 +1,23 @@
+.grid { display: grid; grid-template-columns: minmax(160px, .7fr) minmax(240px, 1.3fr) minmax(230px, 1fr); gap: 24px; margin-block: 20px 32px; }
+.grid > section { min-width: 0; }
+.grid h2 { margin-block: 0 16px; }
+.categories, .controls, .frameControls, .timeline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 12px; }
+.entry { display: grid; gap: 8px; width: 100%; padding-block: 8px; border-bottom: 1px solid var(--border); }
+.entry button[aria-pressed="true"], button.entry[aria-pressed="true"] { border-color: var(--primary); background: var(--muted); }
+.label { display: grid; gap: 4px; font-size: .875rem; }
+.label select, .label input:not([type="range"]), .label textarea { min-width: 0; width: 100%; border: 1px solid var(--input); border-radius: 6px; background: var(--card); padding: 6px 8px; }
+.label input[type="range"], .controls progress { width: 100%; accent-color: var(--ring); }
+.fields, .slot { min-width: 0; display: grid; gap: 10px; }
+.slot { border: 1px solid var(--border); border-radius: 6px; padding: 10px; }
+.slot legend { padding-inline: 5px; font-size: .875rem; }
+.slot input[type="file"] { width: 100%; font-size: .8rem; }
+.slot p { margin: 0; overflow-wrap: anywhere; }
+.player, .placeholder { max-width: min(100%, 300px); margin-inline: auto; }
+.placeholder { min-height: 200px; display: grid; place-items: center; background: var(--muted); }
+.frameControls { justify-content: center; }
+.frameControls .label { flex: 1; text-align: center; min-width: 7rem; }
+.issues { margin-top: 12px; font-size: .85rem; }
+.theme { display: flex; align-items: center; gap: 8px; }
+.theme span { display: block; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--input); }
+@media (max-width: 1180px) { .grid { grid-template-columns: minmax(150px, .75fr) minmax(220px, 1.25fr); } .grid > :last-child { grid-column: 1 / -1; } }
+@media (max-width: 710px) { .grid { grid-template-columns: minmax(0, 1fr); } }

@@ -19,7 +19,7 @@ import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
 import { defaultMaterialsV2, editorialTemplate, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
-import { motionTemplates } from "@/video/registry";
+import { motionTemplates, videoComposition } from "@/video/registry";
 import { prepareEditorialTypography } from "@/video/editorial-typography";
 
 type FileMap = Record<string, File>;
@@ -347,7 +347,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
       </section>
       <section className="work-section">
         <div className="section-heading"><h2>Предпросмотр</h2></div>
-        {preview && urls && <Player ref={playerRef} component={motionTemplates[preview.template.id].component} inputProps={{ plan: preview, urls, showSafeZone: safeZone }}
+        {preview && urls && <Player ref={playerRef} component={videoComposition(preview).component} inputProps={{ plan: preview, urls, showSafeZone: safeZone }}
           durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
           compositionHeight={preview.height} controls loop={Boolean(preview.materialsV2)} className="montage-player"
           style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
