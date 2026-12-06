@@ -16,6 +16,7 @@ export const videoTemplates = {
   "materials-composition": { title: "Композиция материалов", intro: "Тизер и интерьер", middle: "Мудборд и образцы", ending: "Возврат к интерьеру или мудборду" },
   "materials-composition-2": { title: "Композиция материалов 2", intro: "Интерьер и хук", middle: "Мудборд и материалы", ending: "Палитра и петля" },
   "material-editorial": { title: "Material Composition", intro: "Обложка", middle: "Интерьер и материалы", ending: "Индекс материалов" },
+  "material-editorial-v2": { title: "Material Composition Editorial V2", intro: "Обложка", middle: "Интерьер и материалы", ending: "Индекс материалов" },
 };
 export const visualStyles = { original: { title: "Визуальный стиль исходников", instructions: "Использовать предоставленные исходники и сохранять их пропорции." } };
 export const brandingProfiles = {
@@ -45,6 +46,7 @@ const sceneSchema = z.object({
 
 const audioSchema = z.object({ assetId: id, gain });
 export const editorialTemplate = "material-editorial";
+export const editorialV2Template = "material-editorial-v2";
 export const maxEditorialMaterials = 20;
 export const minEditorialSceneMs = 800;
 const editorialMediaSchema = sceneSchema.pick({ durationMs: true, trimMs: true, fit: true, focusX: true, focusY: true, zoom: true }).extend({
@@ -72,6 +74,15 @@ export function newEditorialSettings(): EditorialSettings {
   return {
     subtitle: "", intro: newEditorialMedia(2400),
     board: { ...newEditorialMedia(2400), fit: "contain", title: "", caption: "" },
+    items: [], outro: { title: "Сохраните подборку", cta: "", durationMs: 3000 },
+    music: { startMs: 0, fadeInMs: 300, fadeOutMs: 600 },
+  };
+}
+
+export function newEditorialSettingsV2(): EditorialSettings {
+  return {
+    subtitle: "", intro: newEditorialMedia(2400),
+    board: { ...newEditorialMedia(2000), fit: "cover", title: "", caption: "" },
     items: [], outro: { title: "Сохраните подборку", cta: "", durationMs: 3000 },
     music: { startMs: 0, fadeInMs: 300, fadeOutMs: 600 },
   };
@@ -105,8 +116,8 @@ const materialsSchema = z.object({
 
 export const videoProjectSchema = z.object({
   schemaVersion: z.literal(1),
-  motionTemplateId: z.enum(["clay-story", "materials-composition", materialsV2Template, editorialTemplate]), motionTemplateVersion: z.literal(1),
-  videoTemplateId: z.enum(["educational", "materials-composition", materialsV2Template, editorialTemplate]), visualStyleId: z.literal("original"),
+  motionTemplateId: z.enum(["clay-story", "materials-composition", materialsV2Template, editorialTemplate, editorialV2Template]), motionTemplateVersion: z.literal(1),
+  videoTemplateId: z.enum(["educational", "materials-composition", materialsV2Template, editorialTemplate, editorialV2Template]), visualStyleId: z.literal("original"),
   brandingProfileId: z.literal("balans"),
   preset: z.enum(["vertical", "vertical60", "square", "portrait", "landscape"]),
   title: z.string().max(160), outro: z.string().max(180),
@@ -117,7 +128,7 @@ export const videoProjectSchema = z.object({
   editorial: editorialSchema.optional(),
   sceneProject: sceneProjectSchema.optional(),
 }).refine((value) => JSON.stringify(value).length <= 200_000)
-  .refine((value) => value.motionTemplateId === editorialTemplate
+  .refine((value) => value.motionTemplateId === editorialTemplate || value.motionTemplateId === editorialV2Template
     ? Boolean(value.editorial) && value.preset === "vertical"
     : value.motionTemplateId === materialsV2Template
     ? Boolean(value.materials) && value.preset === "vertical"

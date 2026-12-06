@@ -31,9 +31,9 @@ export function SecondsField({ label, value, onChange, min = 0, max, optional = 
   </label>;
 }
 
-function MediaSettings({ title, media, assets, urls, still, pick, change }: {
+function MediaSettings({ title, media, assets, urls, still, muteVideo = false, pick, change }: {
   title: string; media: EditorialMedia; assets: VideoAsset[]; urls: Record<string, string> | null; still?: boolean;
-  pick: () => void; change: (fields: Partial<EditorialMedia>) => void;
+  muteVideo?: boolean; pick: () => void; change: (fields: Partial<EditorialMedia>) => void;
 }) {
   const asset = assets.find(({ id }) => id === media.assetId);
   const available = assets.filter(({ kind }) => kind === "image" || (!still && kind === "video"));
@@ -81,21 +81,25 @@ function MediaSettings({ title, media, assets, urls, still, pick, change }: {
         <SecondsField label="Конец фрагмента, с" value={media.endMs} max={asset.durationMs ?? undefined} optional
           onChange={(value) => change({ endMs: value, ...(value && value > media.trimMs
             ? { durationMs: Math.max(minEditorialSceneMs, Math.min(60_000, value - media.trimMs)) } : {}) })} />
-        <label className="montage-caption-field">Громкость клипа · {Math.round(media.volume * 100)}%
-          <input type="range" min="0" max="1" step="0.05" value={media.volume} onChange={(event) => change({ volume: event.target.valueAsNumber })} />
-        </label>
-        <Button variant="ghost" disabled={!media.volume} onClick={() => change({ volume: 0 })}>Отключить звук клипа</Button>
+        {muteVideo ? <p className="muted">Звук исходного видео выключен.</p> : <>
+          <label className="montage-caption-field">Громкость клипа · {Math.round(media.volume * 100)}%
+            <input type="range" min="0" max="1" step="0.05" value={media.volume} onChange={(event) => change({ volume: event.target.valueAsNumber })} />
+          </label>
+          <Button variant="ghost" disabled={!media.volume} onClick={() => change({ volume: 0 })}>Отключить звук клипа</Button>
+        </>}
       </>}
     </details>}
   </>;
 }
 
-export function EditorialInputs({ settings, assets, urls, busy, update, pick }: {
+export function EditorialInputs({ settings, assets, urls, busy, update, pick, variant = "v1" }: {
   settings: EditorialSettings; assets: VideoAsset[]; urls: Record<string, string> | null; busy: boolean;
-  update: (settings: EditorialSettings) => void; pick: (slot: EditorialSlot) => void;
+  update: (settings: EditorialSettings) => void; pick: (slot: EditorialSlot) => void; variant?: "v1" | "v2";
 }) {
+  const v2 = variant === "v2";
   const mediaSettings = (slot: EditorialSlot, title: string, media: EditorialMedia) => <MediaSettings
-    title={title} media={media} assets={assets} urls={urls} still={slot === "board"} pick={() => pick(slot)}
+    title={title} media={media} assets={assets} urls={urls} still={slot === "board" && !v2}
+    muteVideo={slot === "board" && v2} pick={() => pick(slot)}
     change={(fields) => update(setEditorialMedia(settings, slot, fields))} />;
   return <fieldset className="idea-form montage-settings" disabled={busy}>
     <div className="montage-audio">
@@ -104,13 +108,16 @@ export function EditorialInputs({ settings, assets, urls, busy, update, pick }: 
     </div>
     <div className="montage-audio">
       <h3>Общая композиция</h3>
-      <p className="muted">Загрузите изображение материалов в интерьерном контексте.</p>
-      <label className="montage-caption-field">Заголовок композиции
-        <input maxLength={100} value={settings.board.title} onChange={(event) => update({ ...settings, board: { ...settings.board, title: event.target.value } })} />
-      </label>
-      <label className="montage-caption-field">Подпись
-        <textarea rows={2} maxLength={160} value={settings.board.caption} onChange={(event) => update({ ...settings, board: { ...settings.board, caption: event.target.value } })} />
-      </label>
+      {v2 ? <p className="muted">Полноэкранная композиция без текста и графики; фото или видео, cover или contain.</p>
+        : <p className="muted">Загрузите изображение материалов в интерьерном контексте.</p>}
+      {!v2 && <>
+        <label className="montage-caption-field">Заголовок композиции
+          <input maxLength={100} value={settings.board.title} onChange={(event) => update({ ...settings, board: { ...settings.board, title: event.target.value } })} />
+        </label>
+        <label className="montage-caption-field">Подпись
+          <textarea rows={2} maxLength={160} value={settings.board.caption} onChange={(event) => update({ ...settings, board: { ...settings.board, caption: event.target.value } })} />
+        </label>
+      </>}
       {mediaSettings("board", "Общая композиция", settings.board)}
     </div>
     <div className="section-heading"><h3>Материалы</h3><span>{settings.items.length}/{maxEditorialMaterials}</span></div>

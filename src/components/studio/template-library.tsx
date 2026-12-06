@@ -57,8 +57,8 @@ export function TemplateLibrary({ templates, userId }: { templates: TemplateReco
     })}</div>
     <section className="work-section"><h2>Системные шаблоны</h2>
       <div className={styles.cards}>{system.map(([id, template]) => card(id, template.title, template.cover,
-        id === "clay-story" || id === "material-editorial" ? "Длительность настраивается" : id === "materials-composition-2" ? "≈ 12,6 с" : "≈ 11–14 с",
-        id === "clay-story" || id === "material-editorial" ? "Количество сцен зависит от проекта" : `${systemStarter(id).length} сцен в заготовке`,
+        id === "clay-story" || id === "material-editorial" || id === "material-editorial-v2" ? "Длительность настраивается" : id === "materials-composition-2" ? "≈ 12,6 с" : "≈ 11–14 с",
+        id === "clay-story" || id === "material-editorial" || id === "material-editorial-v2" ? "Количество сцен зависит от проекта" : `${systemStarter(id).length} сцен в заготовке`,
         <Link href={`/studio/templates?copy=${id}`} className={buttonVariants({ variant: "outline" })}>Создать заготовку</Link>))}</div>
     </section>
   </>;

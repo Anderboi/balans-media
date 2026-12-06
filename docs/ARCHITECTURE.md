@@ -126,11 +126,14 @@ SceneSpec (JSON, Zod)
 | --- | --- |
 | `sceneProject` | `compileSceneTimeline` |
 | `material-editorial` | `buildEditorialPlan` |
+| `material-editorial-v2` | `buildEditorialPlanV2` |
 | `materials-composition` | `buildMaterialsSequence` |
 | `materials-composition-2` | `buildMaterialsV2` |
 | `clay-story` | `buildClaySequence` |
 
 Перед показом и экспортом сцен `prepareSceneTypography` подбирает размеры заголовка и подписи и добавляет ошибку, если текст не помещается. Результат хранится в `fitted` и используется компонентами Layout.
+
+`material-editorial-v2` — отдельный id, а не новая версия существующего шаблона: `motionTemplateVersion` остаётся `1`, `motionTemplates` выбирается по id, поэтому старые проекты `material-editorial` продолжают использовать прежний план и компонент. V2 добавляет full-bleed board (фото/видео, cover/contain, 2 с), адаптивный Outro с split на две карточки и отдельный `MaterialEditorialV2`; F01 и Universal Scene Engine не рефакторятся.
 
 ### Рендер сцены
 

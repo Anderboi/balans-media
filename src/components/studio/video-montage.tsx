@@ -22,7 +22,7 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
-import { defaultMaterialsV2, editorialTemplate, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { defaultMaterialsV2, editorialTemplate, editorialV2Template, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates, videoComposition } from "@/video/registry";
@@ -99,8 +99,9 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const urls = useFileUrls(files);
   const template = motionTemplates[draft.motionTemplateId];
   const version2 = draft.motionTemplateId === materialsV2Template;
-  const editorial = draft.motionTemplateId === editorialTemplate ? draft.editorial : undefined;
-  const materials = draft.motionTemplateId === "clay-story" || draft.motionTemplateId === editorialTemplate ? undefined : draft.materials;
+  const editorialV2 = draft.motionTemplateId === editorialV2Template;
+  const editorial = draft.motionTemplateId === editorialTemplate || editorialV2 ? draft.editorial : undefined;
+  const materials = draft.motionTemplateId === "clay-story" || draft.motionTemplateId === editorialTemplate || editorialV2 ? undefined : draft.materials;
   const settingsV2 = materials?.version2 ?? defaultMaterialsV2;
   const whoosh = draft.assets.find(({ id }) => id === materials?.version2?.whoosh);
   const fonts = materials?.fonts ?? defaultMaterialsFonts;
@@ -390,7 +391,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
       <section className="work-section">
         <div className="section-heading"><h2>{materials || editorial ? "Исходники" : "Сцены"}</h2></div>
         {editorial ? <EditorialInputs settings={editorial} assets={draft.assets} urls={urls} busy={working}
-          update={changeEditorial} pick={(slot) => pick({ editorial: slot, role: slot === "board" ? "images" : "scenes" })} />
+          variant={editorialV2 ? "v2" : "v1"}
+          update={changeEditorial} pick={(slot) => pick({ editorial: slot, role: slot === "board" && !editorialV2 ? "images" : "scenes" })} />
           : materials ? <MaterialsInputs value={materials} assets={draft.assets} urls={urls} disabled={working}
           pick={(slot, replace) => pick({ role: slot === "interior" ? "scenes" : "images", slot, replace })}
           version2={version2} pickSound={(sampleId) => pick({ role: "sfx", sound: sampleId })}
@@ -473,7 +475,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               videoTemplateId: next.defaults.videoTemplateId, preset: formats.includes(value.preset) ? value.preset : "vertical",
               materials: value.materials ?? next.defaults.materials,
               editorial: value.editorial ?? next.defaults.editorial,
-              title: motionTemplateId !== "clay-story" && motionTemplateId !== editorialTemplate && (
+              title: motionTemplateId !== "clay-story" && motionTemplateId !== editorialTemplate && motionTemplateId !== editorialV2Template && (
                 value.title === motionTemplates[value.motionTemplateId].defaults.title || !value.materials && value.title === title
               ) ? next.defaults.title : value.title,
             }));
@@ -551,11 +553,14 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               <label htmlFor="editorial-outro-title">Заголовок финала</label>
               <input id="editorial-outro-title" maxLength={100} value={editorial.outro.title}
                 onChange={(event) => changeEditorial({ ...editorial, outro: { ...editorial.outro, title: event.target.value } })} />
-              <label htmlFor="editorial-cta">Призыв</label>
-              <textarea id="editorial-cta" rows={2} maxLength={160} value={editorial.outro.cta}
-                onChange={(event) => changeEditorial({ ...editorial, outro: { ...editorial.outro, cta: event.target.value } })} />
+              {!editorialV2 && <>
+                <label htmlFor="editorial-cta">Призыв</label>
+                <textarea id="editorial-cta" rows={2} maxLength={160} value={editorial.outro.cta}
+                  onChange={(event) => changeEditorial({ ...editorial, outro: { ...editorial.outro, cta: event.target.value } })} />
+              </>}
               <SecondsField label="Длительность финала, с" value={editorial.outro.durationMs} min={minEditorialSceneMs} max={60_000}
                 onChange={(value) => changeEditorial({ ...editorial, outro: { ...editorial.outro, durationMs: value ?? 0 } })} />
+              {editorialV2 && <p className="muted">Минимальная длительность рассчитывается по количеству материалов; длинные названия автоматически делят финал на две карточки.</p>}
               {editorial.items.length > 0 && <ol>{editorial.items.map(({ id, name }, index) =>
                 <li key={id}>{name || `Материал ${index + 1}`}</li>)}</ol>}
             </fieldset>

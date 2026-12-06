@@ -17,8 +17,8 @@ function entranceFrame(frame: number, duration?: number) {
   return duration === 1 ? 24 : frame * Math.max(1, 24 / (duration - 1));
 }
 
-function Text({ text, top, family, delay = 0, accent = false, entranceDuration }: {
-  text?: FittedText; top: number; family: string; delay?: number; accent?: boolean; entranceDuration?: number;
+export function Text({ text, top, family, delay = 0, accent = false, entranceDuration, linePadding = 0 }: {
+  text?: FittedText; top: number; family: string; delay?: number; accent?: boolean; entranceDuration?: number; linePadding?: number;
 }) {
   const frame = entranceFrame(useCurrentFrame(), entranceDuration);
   if (!text?.lines.length) return null;
@@ -28,7 +28,7 @@ function Text({ text, top, family, delay = 0, accent = false, entranceDuration }
       const start = delay + 4 * index;
       const reveal = interpolate(frame, [start, start + 8], [1, 0], motion);
       const words = accent ? line.split(/(подборку)/iu) : [line];
-      return <div key={index} style={{ overflow: "hidden", height: text.lineHeight }}>
+      return <div key={index} style={{ overflow: "hidden", height: text.lineHeight + linePadding }}>
         <div style={{ transform: `translateY(${reveal * 100}%)`, whiteSpace: "pre" }}>
           {words.map((word, part) => /^подборку$/iu.test(word) && accent
             ? <em key={part} style={{ color: theme.accent }}>{word}</em> : word)}
@@ -70,7 +70,7 @@ function SceneMedia({ scene, source }: { scene: EditScene; source?: string }) {
 
 type SceneProps = { scene: EditScene; source?: string; layout: Record<string, FittedText>; count: number };
 
-function IntroScene({ scene, source, layout, count }: SceneProps) {
+export function IntroScene({ scene, source, layout, count }: SceneProps) {
   return <>
     <Text text={layout["intro-title"]} top={theme.top} family={heading} />
     <Text text={layout["intro-subtitle"]} top={design.text.subtitleY} family={body} delay={8} />
@@ -103,7 +103,7 @@ export function MaterialEditorialLayout({ title, description, media, count, inde
   </>;
 }
 
-function MaterialScene({ scene, source, layout, count, index }: SceneProps & { index: number }) {
+export function MaterialScene({ scene, source, layout, count, index }: SceneProps & { index: number }) {
   return <MaterialEditorialLayout title={layout[scene.id]} description={layout[`description-${scene.id}`]}
     count={count} index={index} duration={scene.duration} media={<SceneMedia scene={scene} source={source} />} />;
 }

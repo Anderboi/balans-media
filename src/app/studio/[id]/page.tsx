@@ -37,7 +37,7 @@ export default async function MaterialPage({ params, searchParams }: {
   const { video_montage, ...material } = item;
   const montage = material.format === "video" ? montageSchema.safeParse(video_montage).data : undefined;
   const project = montage?.project;
-  const previewAssetId = project?.sceneProject ? project.sceneProject.scenes[0]?.mediaSlots.main?.assetId : project?.motionTemplateId === "material-editorial"
+  const previewAssetId = project?.sceneProject ? project.sceneProject.scenes[0]?.mediaSlots.main?.assetId : project?.motionTemplateId === "material-editorial" || project?.motionTemplateId === "material-editorial-v2"
     ? project.editorial?.intro.assetId : project?.materials?.interior ?? project?.scenes[0]?.assetId;
   const previewAsset = project?.assets.find(({ id }) => id === previewAssetId);
   const requestedPlatform = (await searchParams).platform;

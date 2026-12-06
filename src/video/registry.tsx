@@ -1,7 +1,8 @@
 import type { CalculateMetadataFunction } from "remotion";
 import { buildEditPlan, type EditPlan } from "../lib/video/edit-plan";
-import { defaultMaterialsV2, editorialTemplate, materialsV2Bpm, materialsV2Template, newEditorialSettings, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
+import { defaultMaterialsV2, editorialTemplate, editorialV2Template, materialsV2Bpm, materialsV2Template, newEditorialSettings, newEditorialSettingsV2, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
 import { MaterialEditorial } from "./material-editorial";
+import { MaterialEditorialV2 } from "./material-editorial-v2";
 import { ClayStory, type VideoProps } from "./clay-story";
 import { MaterialsComposition } from "./materials-composition";
 import { MaterialsComposition2 } from "./materials-composition-2";
@@ -16,6 +17,15 @@ export const motionTemplates = {
       videoTemplateId: editorialTemplate, editorial: newEditorialSettings() },
     formats: ["vertical"], requirements: ["Обложка", "Изображение общей композиции", "Хотя бы один материал"],
     build: buildEditPlan, component: MaterialEditorial,
+  },
+  [editorialV2Template]: {
+    id: "MaterialCompositionEditorialV2", version: 1, title: "Material Composition Editorial V2",
+    description: "Полноэкранная общая композиция и адаптивный финал с индексом материалов.",
+    cover: "/motion-materials-composition.png", schema: videoProjectSchema,
+    defaults: { ...newProject(), motionTemplateId: editorialV2Template, videoTemplateId: editorialV2Template,
+      editorial: newEditorialSettingsV2() },
+    formats: ["vertical"], requirements: ["Обложка", "Фото или видео общей композиции", "Хотя бы один материал"],
+    build: buildEditPlan, component: MaterialEditorialV2,
   },
   "clay-story": {
     id: "ClayStoryV1", version: 1, title: "Clay Story", description: "Короткая история из клипов или фотографий с титрами.",

@@ -85,7 +85,7 @@ export function approvalBlockers(definition: TemplateDefinition, approvals: Appr
 
 export function systemStarter(id: string) {
   const recipe = id === "clay-story" ? [["F01", 90], ["F01", 90], ["E02", 60]] as const
-    : id === "material-editorial" ? [["E02", 72], ["E02", 72], ...sampleScenes(3, 60), ["E02", 90]] as const
+    : id === "material-editorial" || id === "material-editorial-v2" ? [["E02", 72], ["E02", 72], ...sampleScenes(3, 60), ["E02", 90]] as const
     : id === "materials-composition-2" ? [["F01", 36], ["E02", 36], ...sampleScenes(6, 36), ["E02", 72], ["F01", 18]] as const
     : [["F01", 45], ["F01", 90], ["E02", 75], ...sampleScenes(6, 27)] as const;
   return recipe.map(([layout, durationInFrames], index) => {

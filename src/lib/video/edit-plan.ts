@@ -1,5 +1,5 @@
-import { editorialTemplate, exportPresets, materialsV2Template, type ProjectScene, type VideoAsset, type VideoProject } from "./model.ts";
-import { buildEditorialPlan, type EditorialPlan } from "./editorial-plan.ts";
+import { editorialTemplate, editorialV2Template, exportPresets, materialsV2Template, type ProjectScene, type VideoAsset, type VideoProject } from "./model.ts";
+import { buildEditorialPlan, buildEditorialPlanV2, type EditorialPlan } from "./editorial-plan.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
 import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
 import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
@@ -78,6 +78,7 @@ function buildClaySequence(project: VideoProject, fps: number, assets: Map<strin
 export function buildEditPlan(project: VideoProject): EditPlan {
   if (project.sceneProject) return { ...compileSceneTimeline(project.sceneProject.scenes, project.assets), title: project.title };
   if (project.motionTemplateId === editorialTemplate) return buildEditorialPlan(project);
+  if (project.motionTemplateId === editorialV2Template) return buildEditorialPlanV2(project);
   const { width, height, fps } = exportPresets[project.preset];
   const frames = (ms: number) => Math.round(ms * fps / 1000);
   const issues: PlanIssue[] = [];
