@@ -11,13 +11,14 @@ import { listMaterials, listPackages, readPlatforms, readSourceIdea } from "@/li
 
 export const metadata: Metadata = { title: "Studio" };
 
-export default async function StudioPage({ searchParams }: { searchParams: Promise<{ idea?: string }> }) {
+export default async function StudioPage({ searchParams }: { searchParams: Promise<{ idea?: string; format?: string }> }) {
   const supabase = await createSupabase("read");
   if (!supabase) return <Workspace section="studio"><StudioNav current="videos" /></Workspace>;
   const identity = await getIdentity(supabase);
   if (!identity) redirect("/login");
   const cloud = { userId: identity.id, ideas: [], failed: false };
-  const source = z.uuid().safeParse((await searchParams).idea);
+  const query = await searchParams;
+  const source = z.uuid().safeParse(query.idea);
   const empty: [StudioPackage[], StudioItemSummary[], null] = [[], [], null];
 
   const studio = findWorkspace(supabase, identity.id).then((workspaceId) =>
@@ -39,7 +40,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
       {source.success && !idea && <p className="form-error" role="status">Исходная идея недоступна.</p>}
       <StudioLibrary key={idea?.id ?? "standalone"} userId={identity.id}
         platforms={platforms}
-        packages={[...packages].sort(titles)} items={[...items].sort(titles)}
+        packages={[...packages].sort(titles)} items={items.filter((item) => query.format !== "video" || item.format === "video").sort(titles)}
         idea={idea ? { id: idea.id, title: idea.title } : null} />
     </Workspace>
   );
