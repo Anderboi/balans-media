@@ -5,6 +5,7 @@ import { editorialTheme as theme, type FittedText } from "../lib/video/editorial
 import { motionDesign as design } from "../lib/video/motion-design";
 import type { EditScene } from "../lib/video/edit-plan";
 import type { EditorialOutroCard, EditorialPlan } from "../lib/video/editorial-plan";
+import { editorialBrandName, type EditorialBranding } from "../lib/video/model";
 import type { VideoProps } from "./clay-story";
 import { IntroScene, MaterialScene, Text } from "./material-editorial";
 import { VideoAudio } from "./video-audio";
@@ -43,6 +44,28 @@ function cardGeometry(card: EditorialOutroCard, items: CardItem[]) {
   return { twoColumns, imageHeight, listTop, baseRow };
 }
 
+function OutroBranding({ branding, fitted, twoCards }: {
+  branding?: EditorialBranding; fitted?: FittedText; twoCards: boolean;
+}) {
+  const frame = useCurrentFrame();
+  if (!branding) return null;
+  const name = editorialBrandName(branding);
+  if (!name) return null;
+  const opacity = interpolate(frame, [32, 40], [0, 1], motion);
+  const width = twoCards ? theme.width - design.outroV2.indicatorReserve : theme.width;
+  const size = fitted?.size ?? design.outroV2.footerSize;
+  const lineHeight = fitted?.lineHeight ?? design.outroV2.footerLine;
+  return <>
+    {branding.divider && <div style={{ position: "absolute", left: theme.margin, top: design.outroV2.footerLineY,
+      width: theme.width, height: 1, background: theme.lines, opacity }} />}
+    <div style={{ ...mono, position: "absolute", left: theme.margin, top: design.outroV2.footerY, width,
+      fontSize: size, lineHeight: `${lineHeight}px`, color: theme.text,
+      textAlign: branding.align, opacity, whiteSpace: "pre" }}>
+      {fitted?.lines[0] ?? name}
+    </div>
+  </>;
+}
+
 function OutroBoard({ scene, source }: { scene?: EditScene; source?: string }) {
   if (!source) return null;
   const style: CSSProperties = { position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "50% 45%" };
@@ -52,9 +75,9 @@ function OutroBoard({ scene, source }: { scene?: EditScene; source?: string }) {
   return <Img src={source} style={style} />;
 }
 
-function OutroCard({ card, items, source, board, layout }: {
+function OutroCard({ card, items, source, board, layout, branding }: {
   card: EditorialOutroCard; items: CardItem[]; source?: string; board?: EditScene;
-  layout: Record<string, FittedText>;
+  layout: Record<string, FittedText>; branding?: EditorialBranding;
 }) {
   const frame = useCurrentFrame();
   const { twoColumns, imageHeight, listTop, baseRow } = cardGeometry(card, items);
@@ -94,11 +117,9 @@ function OutroCard({ card, items, source, board, layout }: {
         </div>;
       }))}
     </div>
-    <div style={{ position: "absolute", left: 108, top: 1518, width: 864, height: 1, background: theme.lines,
-      opacity: interpolate(frame, [32, 40], [0, 1], motion) }} />
-    <div style={{ ...mono, position: "absolute", left: 108, top: 1540, fontSize: 30, color: theme.text,
-      opacity: interpolate(frame, [32, 40], [0, 1], motion) }}>BALANS</div>
-    {card.total > 1 && <div style={{ ...mono, position: "absolute", right: 108, top: 1540, fontSize: 24, color: theme.muted,
+    <OutroBranding branding={branding} fitted={layout["outro-v2-brand"]} twoCards={card.total > 1} />
+    {card.total > 1 && <div style={{ ...mono, position: "absolute", right: theme.margin, top: design.outroV2.footerY,
+      fontSize: design.outroV2.indicatorSize, color: theme.muted,
       opacity: interpolate(frame, [32, 40], [0, 1], motion) }}>{number(card.index + 1)} / {number(card.total)}</div>}
   </>;
 }
@@ -119,7 +140,7 @@ export function MaterialEditorialV2({ plan, urls }: VideoProps) {
       return <Sequence key={scene.id} name={scene.label} from={scene.from} durationInFrames={scene.duration}>
         {scene.id === "editorial-intro" ? <IntroScene scene={scene} source={sceneSource} layout={layout} count={itemScenes.length} />
           : scene.id === "editorial-board" ? <BoardScene scene={scene} source={sceneSource} />
-            : card ? <OutroCard card={card} source={source} board={board} layout={layout}
+            : card ? <OutroCard card={card} source={source} board={board} layout={layout} branding={editorial?.branding}
               items={card.itemIds.flatMap((id) => {
                 const item = itemsById.get(id);
                 return item ? [{ scene: item, name: item.title, fitted: layout[`outro-v2-index-${item.id}`] }] : [];

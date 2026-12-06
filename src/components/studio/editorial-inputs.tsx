@@ -1,7 +1,7 @@
 import { MontageThumbnail } from "./montage-thumbnail";
 import { Button } from "@/components/ui/button";
 import { changeSlideOrder } from "@/lib/studio-import";
-import { maxEditorialMaterials, minEditorialSceneMs, newEditorialMedia, type EditorialMedia, type EditorialSettings, type VideoAsset } from "@/lib/video/model";
+import { maxEditorialMaterials, minEditorialSceneMs, newEditorialMedia, type EditorialBranding, type EditorialMedia, type EditorialSettings, type VideoAsset } from "@/lib/video/model";
 
 export type EditorialSlot = "intro" | "board" | `item:${string}`;
 
@@ -16,6 +16,38 @@ export function editorialAssetFields(asset: VideoAsset, media: EditorialMedia): 
     durationMs: asset.kind === "video"
       ? Math.max(minEditorialSceneMs, Math.min(media.durationMs, asset.durationMs ?? media.durationMs)) : media.durationMs,
   };
+}
+
+export function EditorialBrandingInputs({ branding, onChange }: {
+  branding: EditorialBranding; onChange: (branding: EditorialBranding) => void;
+}) {
+  return <>
+    <label className="montage-check">
+      <input type="checkbox" checked={branding.enabled}
+        onChange={(event) => onChange({ ...branding, enabled: event.target.checked })} />
+      Показывать название компании
+    </label>
+    {branding.enabled && <>
+      <label className="montage-caption-field">Название компании
+        <input maxLength={50} value={branding.name}
+          onChange={(event) => onChange({ ...branding, name: event.target.value })} />
+      </label>
+      <label className="montage-caption-field">Выравнивание
+        <select value={branding.align}
+          onChange={(event) => onChange({ ...branding, align: event.target.value as EditorialBranding["align"] })}>
+          <option value="left">Слева</option>
+          <option value="center">По центру</option>
+          <option value="right">Справа</option>
+        </select>
+      </label>
+      <label className="montage-check">
+        <input type="checkbox" checked={branding.divider}
+          onChange={(event) => onChange({ ...branding, divider: event.target.checked })} />
+        Разделительная линия
+      </label>
+      {!branding.name.trim() && <p className="muted">Пока название пустое, футер и линия не отображаются.</p>}
+    </>}
+  </>;
 }
 
 export function SecondsField({ label, value, onChange, min = 0, max, optional = false }: {

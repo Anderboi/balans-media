@@ -1,4 +1,4 @@
-import { exportPresets, newEditorialSettings, newEditorialSettingsV2, type EditorialMedia, type VideoProject } from "./model.ts";
+import { exportPresets, legacyEditorialBranding, newEditorialSettings, newEditorialSettingsV2, type EditorialBranding, type EditorialMedia, type VideoProject } from "./model.ts";
 import type { EditAudio, EditPlan, EditScene, PlanIssue } from "./edit-plan.ts";
 
 export const editorialWipeFrames = 12;
@@ -11,7 +11,7 @@ export type EditorialOutroCard = {
 export type EditorialPlan = {
   subtitle: string; boardTitle: string; boardCaption: string; cta: string;
   descriptions: Record<string, string>; layout?: Record<string, FittedText>;
-  variant?: "v1" | "v2"; outroCards?: EditorialOutroCard[];
+  variant?: "v1" | "v2"; outroCards?: EditorialOutroCard[]; branding?: EditorialBranding;
 };
 
 type EditorialVariant = "v1" | "v2";
@@ -125,7 +125,7 @@ function buildEditorialPlanVariant(project: VideoProject, variant: EditorialVari
       editorial: {
         subtitle: config.subtitle, boardTitle: config.board.title, boardCaption: config.board.caption, cta: config.outro.cta,
         descriptions: Object.fromEntries(config.items.map(({ id, description }) => [id, description])),
-        variant: "v2", outroCards, layout: undefined,
+        variant: "v2", outroCards, branding: config.outro.branding ?? legacyEditorialBranding, layout: undefined,
       },
     };
   }

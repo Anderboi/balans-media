@@ -3,7 +3,7 @@ import "@fontsource/lora/400-italic.css";
 import "@fontsource/inter/400.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import type { EditPlan } from "../lib/video/edit-plan";
-import { editorialV2Template } from "../lib/video/model";
+import { editorialBrandName, editorialV2Template } from "../lib/video/model";
 import { editorialTheme as theme, type FittedText } from "../lib/video/editorial-plan";
 import { motionDesign as design } from "../lib/video/motion-design";
 
@@ -14,7 +14,7 @@ export async function editorialTextFitter(allText: string) {
     document.fonts.load('400 120px Lora', allText),
     document.fonts.load('italic 400 120px Lora', "подборку"),
     document.fonts.load('400 38px Inter', allText),
-    document.fonts.load('400 28px "IBM Plex Mono"', "BALANS 01 / 20"),
+    document.fonts.load('400 28px "IBM Plex Mono"', `BALANS 01 / 20 ${allText}`),
   ]);
   const context = document.createElement("canvas").getContext("2d");
   if (!context) throw new Error("Браузер не смог проверить размеры текста.");
@@ -82,8 +82,9 @@ async function prepareEditorialTypographyV2(plan: EditPlan): Promise<EditPlan> {
   const itemScenes = cards.length
     ? cards.flatMap(({ itemIds }) => itemIds.flatMap((id) => plan.scenes.find((scene) => scene.id === id) ?? []))
     : plan.scenes.slice(2, -1);
+  const brandName = editorialBrandName(data.branding);
   const allText = [plan.title, data.subtitle, ...itemScenes.map(({ title }) => title), data.cta,
-    ...Object.values(data.descriptions)].join(" ");
+    ...Object.values(data.descriptions), brandName].join(" ");
   const measure = await editorialTextFitter(allText);
   const issues = [...plan.issues];
   const layout: Record<string, FittedText> = {};
@@ -101,6 +102,15 @@ async function prepareEditorialTypographyV2(plan: EditPlan): Promise<EditPlan> {
   }
   fit("outro-v2-title", plan.scenes.find(({ id }) => id.startsWith("editorial-outro"))?.title ?? "",
     "Финал · заголовок", "Lora", 104, 80, 2, 220, 864);
+  if (brandName) {
+    const brandWidth = (data.outroCards?.length ?? 1) > 1
+      ? theme.width - design.outroV2.indicatorReserve
+      : theme.width;
+    fit("outro-v2-brand", brandName, "Финал · название компании", "IBM Plex Mono",
+      design.outroV2.footerSize, 20, 1, design.outroV2.footerLine, brandWidth,
+      { lineHeightRatio: design.outroV2.footerLine / design.outroV2.footerSize,
+        letterSpacing: Number.parseFloat(design.text.monoSpacing) * design.outroV2.footerSize });
+  }
 
   for (const card of cards.length ? cards : [{ itemIds: itemScenes.map(({ id }) => id), startIndex: 0, index: 0, total: 1, id: "" }]) {
     const cardItems = card.itemIds.flatMap((id) => itemScenes.find((scene) => scene.id === id) ?? []);

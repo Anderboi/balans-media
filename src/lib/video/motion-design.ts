@@ -21,6 +21,7 @@ export const motionDesign = {
   },
   outro: { ctaY: 478, progressY: 576, indexY: 600, indexWidth: 490, row: 44, number: 22,
     rowGap: 12, thumbnailX: 642, thumbnailWidth: 330, thumbnailHeight: 550, markY: 1512 },
+  outroV2: { footerLineY: 1518, footerY: 1540, footerLine: 32, footerSize: 30, indicatorSize: 24, indicatorReserve: 140 },
 } as const;
 
 export const sceneThemes = { editorial: { title: "Тёплая бумага", ...editorialTheme } } as const;

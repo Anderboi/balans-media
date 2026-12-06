@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
-import { EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
+import { EditorialBrandingInputs, EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { EditorSaveStatus } from "@/components/studio/editor-save-status";
@@ -22,7 +22,7 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
-import { defaultMaterialsV2, editorialTemplate, editorialV2Template, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { defaultMaterialsV2, editorialTemplate, editorialV2Template, exportPresets, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates, videoComposition } from "@/video/registry";
@@ -101,6 +101,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const version2 = draft.motionTemplateId === materialsV2Template;
   const editorialV2 = draft.motionTemplateId === editorialV2Template;
   const editorial = draft.motionTemplateId === editorialTemplate || editorialV2 ? draft.editorial : undefined;
+  const editorialBranding = editorial ? editorial.outro.branding ?? legacyEditorialBranding : undefined;
   const materials = draft.motionTemplateId === "clay-story" || draft.motionTemplateId === editorialTemplate || editorialV2 ? undefined : draft.materials;
   const settingsV2 = materials?.version2 ?? defaultMaterialsV2;
   const whoosh = draft.assets.find(({ id }) => id === materials?.version2?.whoosh);
@@ -561,6 +562,11 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               <SecondsField label="Длительность финала, с" value={editorial.outro.durationMs} min={minEditorialSceneMs} max={60_000}
                 onChange={(value) => changeEditorial({ ...editorial, outro: { ...editorial.outro, durationMs: value ?? 0 } })} />
               {editorialV2 && <p className="muted">Минимальная длительность рассчитывается по количеству материалов; длинные названия автоматически делят финал на две карточки.</p>}
+              {editorialV2 && editorial && editorialBranding && <fieldset className="idea-form montage-scene-settings">
+                <legend>Брендинг финала</legend>
+                <EditorialBrandingInputs branding={editorialBranding}
+                  onChange={(branding) => changeEditorial({ ...editorial, outro: { ...editorial.outro, branding } })} />
+              </fieldset>}
               {editorial.items.length > 0 && <ol>{editorial.items.map(({ id, name }, index) =>
                 <li key={id}>{name || `Материал ${index + 1}`}</li>)}</ol>}
             </fieldset>

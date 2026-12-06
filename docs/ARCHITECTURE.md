@@ -133,7 +133,7 @@ SceneSpec (JSON, Zod)
 
 Перед показом и экспортом сцен `prepareSceneTypography` подбирает размеры заголовка и подписи и добавляет ошибку, если текст не помещается. Результат хранится в `fitted` и используется компонентами Layout.
 
-`material-editorial-v2` — отдельный id, а не новая версия существующего шаблона: `motionTemplateVersion` остаётся `1`, `motionTemplates` выбирается по id, поэтому старые проекты `material-editorial` продолжают использовать прежний план и компонент. V2 добавляет full-bleed board (фото/видео, cover/contain, 2 с), адаптивный Outro с split на две карточки и отдельный `MaterialEditorialV2`; F01 и Universal Scene Engine не рефакторятся.
+`material-editorial-v2` — отдельный id, а не новая версия существующего шаблона: `motionTemplateVersion` остаётся `1`, `motionTemplates` выбирается по id, поэтому старые проекты `material-editorial` продолжают использовать прежний план и компонент. V2 добавляет full-bleed board (фото/видео, cover/contain, 2 с), адаптивный Outro с split на две карточки и отдельный `MaterialEditorialV2`. Настройки финального брендинга (`editorial.outro.branding`: `enabled`, `name`, `align`, `divider`) необязательны: новые V2-проекты создаются с выключенным брендингом, старые V2-проекты без объекта получают прежний `BALANS` + линию, V1 эти поля не читает. F01 и Universal Scene Engine не рефакторятся.
 
 ### Рендер сцены
 

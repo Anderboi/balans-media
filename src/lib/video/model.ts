@@ -49,6 +49,24 @@ export const editorialTemplate = "material-editorial";
 export const editorialV2Template = "material-editorial-v2";
 export const maxEditorialMaterials = 20;
 export const minEditorialSceneMs = 800;
+export const editorialBrandAligns = ["left", "center", "right"] as const;
+export type EditorialBrandAlign = (typeof editorialBrandAligns)[number];
+const editorialBrandingSchema = z.object({
+  enabled: z.boolean().default(false),
+  name: z.string().max(50).default(""),
+  align: z.enum(editorialBrandAligns).default("left"),
+  divider: z.boolean().default(false),
+});
+export type EditorialBranding = z.infer<typeof editorialBrandingSchema>;
+export const disabledEditorialBranding: EditorialBranding = { enabled: false, name: "", align: "left", divider: false };
+/** V2 projects saved before Task 2B.01e keep the previous BALANS + divider footer. */
+export const legacyEditorialBranding: EditorialBranding = { enabled: true, name: "BALANS", align: "left", divider: true };
+
+/** Branding is only rendered when it is enabled and the trimmed name is not empty. */
+export function editorialBrandName(branding?: EditorialBranding) {
+  return branding?.enabled ? branding.name.trim() : "";
+}
+
 const editorialMediaSchema = sceneSchema.pick({ durationMs: true, trimMs: true, fit: true, focusX: true, focusY: true, zoom: true }).extend({
   assetId: id.optional(), endMs: duration.optional(), volume: gain, scale: z.number().min(1).max(3),
   durationMs: z.number().int().min(minEditorialSceneMs).max(60_000),
@@ -60,7 +78,10 @@ const editorialSchema = z.object({
   items: z.array(z.object({
     id, name: z.string().max(100), description: z.string().max(160), media: editorialMediaSchema,
   })).max(maxEditorialMaterials).refine((items) => new Set(items.map((item) => item.id)).size === items.length),
-  outro: z.object({ title: z.string().max(100), cta: z.string().max(160), durationMs: z.number().int().min(minEditorialSceneMs).max(60_000) }),
+  outro: z.object({
+    title: z.string().max(100), cta: z.string().max(160), durationMs: z.number().int().min(minEditorialSceneMs).max(60_000),
+    branding: editorialBrandingSchema.optional(),
+  }),
   music: z.object({ startMs: z.number().int().min(0).max(86_400_000), fadeInMs: z.number().int().min(0).max(60_000), fadeOutMs: z.number().int().min(0).max(60_000) }),
 });
 export type EditorialSettings = z.infer<typeof editorialSchema>;
@@ -83,7 +104,8 @@ export function newEditorialSettingsV2(): EditorialSettings {
   return {
     subtitle: "", intro: newEditorialMedia(2400),
     board: { ...newEditorialMedia(2000), fit: "cover", title: "", caption: "" },
-    items: [], outro: { title: "Сохраните подборку", cta: "", durationMs: 3000 },
+    items: [],
+    outro: { title: "Сохраните подборку", cta: "", durationMs: 3000, branding: { ...disabledEditorialBranding } },
     music: { startMs: 0, fadeInMs: 300, fadeOutMs: 600 },
   };
 }
