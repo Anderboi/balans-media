@@ -12,7 +12,7 @@ const motionFrames = {
   "pan-x": (t: number) => ({ ...still, scale: 1.12, x: 5 * (2 * t - 1) }),
   "pan-y": (t: number) => ({ ...still, scale: 1.12, y: 5 * (2 * t - 1) }),
   reveal: (_t: number, frame: number, duration: number) =>
-    ({ ...still, hidden: 100 * (1 - easeOut(unit(frame / Math.max(1, Math.min(12, duration - 1))))) }),
+    ({ ...still, hidden: duration === 1 ? 0 : 100 * (1 - easeOut(unit(frame / Math.min(12, duration - 1)))) }),
 };
 
 export function motionAt(id: MotionId, frame: number, duration: number) {

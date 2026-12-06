@@ -12,10 +12,15 @@ const { heading, body, metadata } = design.fonts;
 const mono = { fontFamily: metadata, fontSize: theme.mono, lineHeight: `${design.text.monoLine}px`, letterSpacing: design.text.monoSpacing };
 const number = (value: number) => String(value).padStart(2, "0");
 
-function Text({ text, top, family, delay = 0, accent = false }: {
-  text?: FittedText; top: number; family: string; delay?: number; accent?: boolean;
+function entranceFrame(frame: number, duration?: number) {
+  if (duration === undefined) return frame;
+  return duration === 1 ? 24 : frame * Math.max(1, 24 / (duration - 1));
+}
+
+function Text({ text, top, family, delay = 0, accent = false, entranceDuration }: {
+  text?: FittedText; top: number; family: string; delay?: number; accent?: boolean; entranceDuration?: number;
 }) {
-  const frame = useCurrentFrame();
+  const frame = entranceFrame(useCurrentFrame(), entranceDuration);
   if (!text?.lines.length) return null;
   return <div style={{ position: "absolute", top, left: theme.margin, width: theme.width, fontFamily: family,
     fontWeight: 400, fontSize: text.size, lineHeight: `${text.lineHeight}px`, color: family === body ? theme.muted : theme.text }}>
@@ -83,15 +88,16 @@ function MaterialBoardScene({ scene, source, layout, count }: SceneProps) {
   </>;
 }
 
-export function MaterialEditorialLayout({ title, description, media, count, index, duration }: {
-  title?: FittedText; description?: FittedText; media: ReactNode; count: number; index: number; duration: number;
+export function MaterialEditorialLayout({ title, description, media, count, index, duration, compressEntrance = false }: {
+  title?: FittedText; description?: FittedText; media: ReactNode; count: number; index: number; duration: number; compressEntrance?: boolean;
 }) {
-  const frame = useCurrentFrame();
+  const entranceDuration = compressEntrance ? duration : undefined;
+  const frame = entranceFrame(useCurrentFrame(), entranceDuration);
   return <>
     <div style={{ ...mono, position: "absolute", top: theme.top, left: theme.margin, color: theme.muted,
       opacity: interpolate(frame, [4, 12], [0, 1], motion) }}>{number(index + 1)} / {number(count)}</div>
-    <Text text={title} top={design.text.materialTitleY} family={heading} delay={8} />
-    <Text text={description} top={design.text.materialDescriptionY} family={body} delay={12} />
+    <Text text={title} top={design.text.materialTitleY} family={heading} delay={8} entranceDuration={entranceDuration} />
+    <Text text={description} top={design.text.materialDescriptionY} family={body} delay={12} entranceDuration={entranceDuration} />
     <Progress count={count} index={index} duration={duration} />
     {media}
   </>;

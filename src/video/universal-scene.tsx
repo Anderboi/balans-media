@@ -2,7 +2,7 @@ import { Video } from "@remotion/media";
 import type { ReactNode } from "react";
 import { AbsoluteFill, Img, Sequence, useCurrentFrame } from "remotion";
 import { motionDesign as design } from "../lib/video/motion-design";
-import { type CompiledScene } from "../lib/video/scene-plan";
+import { type CompiledScene, type ResolvedSlot } from "../lib/video/scene-plan";
 import { layouts, mediaDefinitions, themes, type LayoutId } from "../lib/video/scene-registry";
 import { motionAt, transitionAt } from "../lib/video/scene-motion";
 import type { VideoProps } from "./clay-story";
@@ -39,12 +39,25 @@ function Duo({ slots }: LayoutProps) {
 function MaterialEditorial({ scene, slots }: LayoutProps) {
   const { index, count } = layouts.M01.params.parse(scene.layoutParams);
   return <MaterialEditorialLayout title={scene.fitted?.title} description={scene.fitted?.description}
-    count={count} index={index - 1} duration={scene.durationInFrames} media={slots.main} />;
+    count={count} index={index - 1} duration={scene.durationInFrames} media={slots.main} compressEntrance />;
 }
 
 const layoutComponents: Record<LayoutId, (props: LayoutProps) => ReactNode> = {
   F01: FullBleed, E02: Cinema, S01: Duo, M01: MaterialEditorial,
 };
+
+function videoBox(slot: ResolvedSlot, width: number, height: number) {
+  const size = slot.dimensions;
+  if (!size) return { width, height };
+  const ratio = (slot.fit === "cover" ? Math.max : Math.min)(width / size.width, height / size.height);
+  const scaledWidth = size.width * ratio;
+  const scaledHeight = size.height * ratio;
+  return {
+    width: scaledWidth, height: scaledHeight,
+    marginLeft: (width - scaledWidth) * slot.focusX / 100,
+    marginTop: (height - scaledHeight) * slot.focusY / 100,
+  };
+}
 
 function Scene({ scene, urls, guides }: {
   scene: CompiledScene; urls: VideoProps["urls"]; guides?: VideoProps["sceneGuides"];
@@ -63,7 +76,7 @@ function Scene({ scene, urls, guides }: {
       {source && <AbsoluteFill style={{ clipPath: move.hidden ? `inset(${move.hidden}% 0 0 0)` : undefined }}>
         <AbsoluteFill style={{ transform }}>
           {slot.kind === "video" ? <Video src={source} trimBefore={slot.trimInFrames}
-            trimAfter={slot.trimInFrames + scene.durationInFrames} objectFit={slot.fit} muted style={style} />
+            trimAfter={slot.trimInFrames + scene.durationInFrames} objectFit={slot.fit} muted style={videoBox(slot, width, height)} />
             : <Img src={source} style={style} />}
         </AbsoluteFill>
       </AbsoluteFill>}

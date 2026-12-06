@@ -6,46 +6,29 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { Button, buttonVariants } from "@/components/ui/button";
 import { inspectVideoAsset, videoAccept } from "@/lib/video/browser-assets";
 import type { EditPlan } from "@/lib/video/edit-plan";
+import { approvalKey, readApproval, subscribeApprovals, writeApproval, type ApprovalEntry } from "@/lib/video/scene-approvals";
 import { demoAssets, demoScene, demoScenes, demoUrls } from "@/lib/video/scene-demo";
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { layouts, mediaDefinitions, motions, sceneFormat, statuses, textDefinitions, themes, transitions,
-  type ApprovalStatus, type LayoutId, type MotionId, type SceneSpec } from "@/lib/video/scene-registry";
+  type LayoutId, type MotionId, type SceneSpec } from "@/lib/video/scene-registry";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { videoComposition, videoDimensions } from "@/video/registry";
 import { prepareSceneTypography } from "@/video/scene-typography";
 import styles from "./motion-lab.module.css";
 
 type Category = "layouts" | "motion" | "transitions" | "themes";
-type ApprovalEntry = { version: number; status: ApprovalStatus };
 const categories: Record<Category, string> = { layouts: "Макеты", motion: "Движение", transitions: "Переходы", themes: "Темы" };
-const approvalEvent = "balans-motion-approval";
 const messageOf = (error: unknown) => error instanceof Error ? error.message : "Не удалось выполнить действие.";
 
-function subscribeApprovals(callback: () => void) {
-  window.addEventListener(approvalEvent, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(approvalEvent, callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function RegistryStatus({ storageKey, id, label, entry, onError }: {
-  storageKey: string; id: string; label: string; entry: ApprovalEntry; onError: (message: string) => void;
+function RegistryStatus({ userId, id, label, entry, onError }: {
+  userId: string; id: string; label: string; entry: ApprovalEntry; onError: (message: string) => void;
 }) {
-  const key = `${storageKey}:${id}:v${entry.version}`;
-  function current() {
-    try {
-      const status = localStorage.getItem(key) as ApprovalStatus | null;
-      return status && statuses.includes(status) ? status : entry.status;
-    } catch { return entry.status; }
-  }
-  const status = useSyncExternalStore(subscribeApprovals, current, () => entry.status);
+  const key = approvalKey(userId, id, entry.version);
+  const status = useSyncExternalStore(subscribeApprovals, () => readApproval(key, entry.status), () => entry.status);
   return <label className={styles.label}>{label} · v{entry.version}
     <select value={status} aria-label={`Статус ${label}`} onChange={(event) => {
       try {
-        localStorage.setItem(key, event.target.value);
-        window.dispatchEvent(new Event(approvalEvent));
+        writeApproval(key, event.target.value);
       } catch { onError("Браузер не смог сохранить статус."); }
     }}>
       {statuses.map((status) => <option key={status}>{status}</option>)}
@@ -61,7 +44,7 @@ function LabPlayer({ plan, urls, selected, safe, slots }: {
   const { component } = videoComposition(plan);
   const dimensions = videoDimensions(plan);
   const active = plan.universal?.find(({ id }) => id === selected);
-  const start = active?.from ?? 0;
+  const start = active ? active.from + active.overlap : 0;
   useEffect(() => {
     const player = ref.current;
     if (!player) return;
@@ -99,7 +82,7 @@ export function MotionLab({ userId }: { userId: string }) {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<number>();
-  const [download, setDownload] = useState<string>();
+  const [download, setDownload] = useState<{ source: EditPlan; url: string }>();
   const [prepared, setPrepared] = useState<{ source: EditPlan; plan: EditPlan }>();
   const controller = useRef<AbortController | null>(null);
   const localUrls = useRef(new Set<string>());
@@ -129,7 +112,6 @@ export function MotionLab({ userId }: { userId: string }) {
   const ready = Boolean(plan && !plan.issues.some(({ level }) => level === "error"));
   const scene = scenes.find(({ id }) => id === selected) ?? scenes[0];
   const index = scenes.indexOf(scene);
-  const storageKey = `balans:motion-lab:${userId}`;
   const definitions = mediaDefinitions(scene.layoutId);
   const activeMotionSlot = Object.hasOwn(definitions, motionSlot) ? motionSlot : "main";
 
@@ -145,6 +127,8 @@ export function MotionLab({ userId }: { userId: string }) {
       if (previous && (!definition.landscape || (asset?.dimensions && asset.dimensions.width > asset.dimensions.height))) {
         next.mediaSlots[slot] = { ...previous, fit: definition.fits.includes(previous.fit) ? previous.fit : definition.fits[0],
           scale: definition.landscape ? 1 : previous.scale };
+        const preset = scene.motion[slot] ?? next.motion[slot] ?? "static";
+        next.motion[slot] = next.mediaSlots[slot].fit === "contain" && motions[preset].needsCover ? "static" : preset;
       }
     }
     change({ ...next, durationInFrames: scene.durationInFrames, transition: scene.transition, themeId: scene.themeId });
@@ -184,7 +168,7 @@ export function MotionLab({ userId }: { userId: string }) {
       const url = URL.createObjectURL(blob);
       if (outputUrl.current) URL.revokeObjectURL(outputUrl.current);
       outputUrl.current = url;
-      setDownload(url);
+      setDownload({ source: compiled, url });
     } catch (error) { setMessage(abort.signal.aborted ? "Экспорт отменён." : messageOf(error)); }
     finally { controller.current = null; setProgress(undefined); }
   }
@@ -201,7 +185,7 @@ export function MotionLab({ userId }: { userId: string }) {
         {category === "layouts" && (Object.keys(layouts) as LayoutId[]).map((id) => (
           <div className={styles.entry} key={id}>
             <Button variant="outline" aria-pressed={scene.layoutId === id} disabled={busy} onClick={() => changeLayout(id)}>{id} · {layouts[id].title}</Button>
-            <RegistryStatus storageKey={storageKey} id={`layout:${id}`} label={id} entry={layouts[id]} onError={setMessage} />
+            <RegistryStatus userId={userId} id={`layout:${id}`} label={id} entry={layouts[id]} onError={setMessage} />
           </div>
         ))}
         {category === "motion" && <>
@@ -212,7 +196,7 @@ export function MotionLab({ userId }: { userId: string }) {
             <Button variant="outline" aria-pressed={(scene.motion[activeMotionSlot] ?? "static") === id}
               disabled={busy || (motions[id].needsCover && scene.mediaSlots[activeMotionSlot].fit !== "cover")}
               onClick={() => change({ motion: { ...scene.motion, [activeMotionSlot]: id } })}>{motions[id].title}</Button>
-            <RegistryStatus storageKey={storageKey} id={`motion:${id}`} label={motions[id].title} entry={motions[id]} onError={setMessage} />
+            <RegistryStatus userId={userId} id={`motion:${id}`} label={motions[id].title} entry={motions[id]} onError={setMessage} />
           </div>)}
         </>}
         {category === "transitions" && (Object.keys(transitions) as (keyof typeof transitions)[]).map((id) => (
@@ -235,7 +219,7 @@ export function MotionLab({ userId }: { userId: string }) {
             <progress aria-label="Готовность экспорта" max={1} value={progress} />
             <Button variant="outline" onClick={() => controller.current?.abort()}>Отменить</Button>
           </>}
-          {download && <a className={buttonVariants({ variant: "outline" })} href={download} download="balans-motion-lab.mp4">Скачать MP4</a>}
+          {download?.source === compiled && <a className={buttonVariants({ variant: "outline" })} href={download.url} download="balans-motion-lab.mp4">Скачать MP4</a>}
         </div>
         {message && <p className="form-error" role="status">{message}</p>}
         {plan?.issues.length ? <ul className={styles.issues}>

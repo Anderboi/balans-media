@@ -4,7 +4,7 @@ import { type VideoAsset } from "./model.ts";
 import { layouts, mediaDefinitions, sceneContract, sceneFormat, type SceneMedia, type SceneSpec } from "./scene-registry.ts";
 
 export const universalTemplate = "universal-scene";
-export type ResolvedSlot = SceneMedia & { kind: "image" | "video" };
+export type ResolvedSlot = SceneMedia & { kind: "image" | "video"; dimensions?: VideoAsset["dimensions"] };
 export type CompiledScene = Omit<SceneSpec, "mediaSlots"> & {
   mediaSlots: Record<string, ResolvedSlot>;
   from: number;
@@ -49,7 +49,7 @@ export function compileSceneTimeline(input: readonly unknown[], assets: readonly
       if (asset.kind === "video" && slot.trimInFrames + scene.durationInFrames > Math.floor((asset.durationMs ?? 0) * fps / 1000)) {
         error(`${prefix} · ${definition.label} — клип короче сцены с учётом обрезки.`);
       }
-      mediaSlots[id] = { ...slot, kind: asset.kind };
+      mediaSlots[id] = { ...slot, kind: asset.kind, dimensions: asset.dimensions };
     }
     const previous = scenes.at(-1);
     const requested = scene.transition.id === "cut" ? 0 : scene.transition.durationInFrames;
