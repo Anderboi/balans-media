@@ -6,11 +6,16 @@ import { saveMontage } from "@/app/studio/montage-actions";
 import { saveVideoTemplate } from "@/app/studio/template-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CaptionInputs } from "@/components/studio/caption-inputs";
+import { EditorSaveStatus } from "@/components/studio/editor-save-status";
+import { LocalDraftBanner } from "@/components/studio/local-draft-banner";
+import { WorkspaceFolderControl, useWorkspaceFolder } from "@/components/studio/workspace-folder";
+import { useEditorAutosave } from "@/components/studio/use-editor-autosave";
 import { importVideoAssets, inspectVideoAsset, restoreVideoAssets, videoAccept } from "@/lib/video/browser-assets";
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { demoAssets, demoScene, demoUrls } from "@/lib/video/scene-demo";
 import { describeMissingSources, missingAssets, type EditPlan } from "@/lib/video/edit-plan";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
+import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import type { VideoAsset, VideoProject } from "@/lib/video/model";
 import { layouts, mediaDefinitions, motions, textDefinitions, transitions, type LayoutId, type MotionId, type SceneSpec } from "@/lib/video/scene-registry";
 import { approvalBlockers, toDefinition, type ApprovalMap, type TemplateRecord } from "@/lib/video/video-template";
@@ -21,25 +26,51 @@ import styles from "./motion-lab.module.css";
 
 type TemplateInput = { title: string; scenes: SceneSpec[]; experimental: boolean; approvals: ApprovalMap; record?: TemplateRecord };
 type ProjectInput = { itemId: string; project: VideoProject; revision: number };
+type DraftValue = { title: string; scenes: SceneSpec[]; experimental: boolean; assets?: VideoAsset[] };
+const newTemplateDraftKey = "balans:new-template-draft";
 
-export function SceneWorkshop({ userId, template, video }: { userId: string; template?: TemplateInput; video?: ProjectInput }) {
+function newTemplateDraftId() {
+  if (typeof window === "undefined") return crypto.randomUUID();
+  try {
+    const existing = window.localStorage.getItem(newTemplateDraftKey);
+    if (existing) return existing;
+    const id = crypto.randomUUID();
+    window.localStorage.setItem(newTemplateDraftKey, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+export function SceneWorkshop({ userId, workspaceId, template, video }: {
+  userId: string; workspaceId?: string; template?: TemplateInput; video?: ProjectInput;
+}) {
   const router = useRouter();
   const [title, setTitle] = useState(template?.title ?? video?.project.title ?? "");
   const [scenes, setScenes] = useState(template?.scenes ?? video?.project.sceneProject?.scenes ?? []);
   const [selected, setSelected] = useState(scenes[0]?.id);
   const [experimental, setExperimental] = useState(template?.experimental ?? false);
   const [version, setVersion] = useState(template?.record?.version ?? video?.revision);
+  const [hasRecord, setHasRecord] = useState(Boolean(template?.record));
   const [assets, setAssets] = useState<VideoAsset[]>(template ? demoAssets : video?.project.assets ?? []);
   const [urls, setUrls] = useState<Record<string, string>>(template ? demoUrls : {});
   const [restoring, setRestoring] = useState(Boolean(video));
+  const [draftCandidate, setDraftCandidate] = useState<LocalDraft<DraftValue>>();
   const [prepared, setPrepared] = useState<{ source: EditPlan; plan: EditPlan }>();
   const [availableLayout, setLayout] = useState<LayoutId>("F01");
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [download, setDownload] = useState<{ plan: EditPlan; url: string }>();
   const ownedUrls = useRef(new Set<string>());
-  const requestId = useRef<string | null>(null);
+  const [draftId] = useState(() => template?.record?.id ?? newTemplateDraftId());
   const renderController = useRef<AbortController | null>(null);
+  const draftValue = useMemo<DraftValue>(() => ({ title, scenes, experimental, ...(video ? { assets } : {}) }),
+    [assets, experimental, scenes, title, video]);
+  const initialDraftValueRef = useRef(JSON.stringify(draftValue));
+  const draftIdentity = useMemo(() => ({
+    userId, workspaceId: workspaceId ?? "personal", kind: video ? "montage" as const : "template" as const,
+    id: video?.itemId ?? draftId,
+  }), [draftId, userId, video, workspaceId]);
   const raw = useMemo(() => compileSceneTimeline(scenes, assets), [scenes, assets]);
   const scene = scenes.find(({ id }) => id === selected) ?? scenes[0];
   const index = scenes.findIndex((entry) => entry === scene);
@@ -52,6 +83,31 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
     const status = template?.approvals[`${kind}:${id}:v${componentVersion}`] ?? "Draft";
     return status === "Approved" || (experimental && status === "Draft");
   };
+  const folder = useWorkspaceFolder(userId);
+  const autosave = useEditorAutosave<DraftValue>({
+    identity: draftIdentity, value: draftValue, revision: version ?? 0,
+    enabled: !busy && !draftCandidate && !restoring && !blockers.length && Boolean(title.trim()) && (Boolean(video) || hasRecord),
+    save: async (value, currentRevision) => {
+      if (video) {
+        const projectScene = video.project.sceneProject;
+        if (!projectScene) return { error: "Проект сцен недоступен." };
+        const linked = new Set(value.scenes.flatMap(({ mediaSlots }) => Object.values(mediaSlots).map(({ assetId }) => assetId)));
+        const project = {
+          ...video.project, assets: (value.assets ?? assets).filter(({ id }) => linked.has(id)),
+          sceneProject: { ...projectScene, scenes: value.scenes },
+        };
+        const result = await saveMontage(userId, { id: video.itemId, revision: currentRevision, project });
+        return "error" in result ? result : { revision: result.revision };
+      }
+      if (!template) return { error: "Шаблон недоступен." };
+      const result = await saveVideoTemplate(userId, {
+        id: draftId, version: hasRecord ? currentRevision : undefined,
+        title: value.title, definition: toDefinition(value.scenes, value.experimental),
+      });
+      return "error" in result ? result : { revision: result.version };
+    },
+    onRevision: setVersion,
+  });
 
   useEffect(() => {
     const files = ownedUrls.current;
@@ -77,6 +133,24 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
       .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
   }, [userId, video]);
+  useEffect(() => {
+    let active = true;
+    void readLocalDraft<DraftValue>(draftIdentity).then((record) => {
+      if (!active || !record) return;
+      if (JSON.stringify(record.data) === initialDraftValueRef.current) {
+        void removeLocalDraft(draftIdentity).catch(() => undefined);
+        return;
+      }
+      setDraftCandidate(record);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [draftIdentity]);
+  useEffect(() => {
+    if (autosave.status !== "local" && autosave.status !== "error" && autosave.status !== "conflict") return;
+    function warn(event: BeforeUnloadEvent) { event.preventDefault(); }
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [autosave.status]);
   useEffect(() => {
     let active = true;
     void prepareSceneTypography(raw).then((resolved) => { if (active) setPrepared({ source: raw, plan: resolved }); })
@@ -131,12 +205,16 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
   }
   async function save() {
     if (template) {
-      const id = template.record?.id ?? (requestId.current ??= crypto.randomUUID());
-      const result = await saveVideoTemplate(userId, { id, version, title, definition: toDefinition(scenes, experimental) });
+      const result = await saveVideoTemplate(userId, { id: draftId, version, title, definition: toDefinition(scenes, experimental) });
       if ("error" in result) throw new Error(result.error);
       setVersion(result.version);
+      setHasRecord(true);
+      autosave.markCurrentAsSaved();
       setFeedback("Шаблон сохранён.");
-      if (!template.record) router.replace(`/studio/templates?edit=${result.id}`);
+      if (!template.record) {
+        try { window.localStorage.removeItem(newTemplateDraftKey); } catch { /* storage is optional */ }
+        router.replace(`/studio/templates?edit=${result.id}`);
+      }
       return;
     }
     if (video?.project.sceneProject) {
@@ -146,8 +224,44 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
       const result = await saveMontage(userId, { id: video.itemId, revision: version, project });
       if ("error" in result) throw new Error(result.error);
       setVersion(result.revision);
+      autosave.markCurrentAsSaved();
       setFeedback("Видеопроект сохранён.");
     }
+  }
+
+  async function restoreDraft() {
+    if (!draftCandidate) return;
+    const candidate = draftCandidate;
+    setTitle(candidate.data.title);
+    setScenes(candidate.data.scenes);
+    setExperimental(candidate.data.experimental);
+    if (video && candidate.data.assets) {
+      setAssets(candidate.data.assets);
+      setRestoring(true);
+      try {
+        const found = await restoreVideoAssets(userId, video.itemId, candidate.data.assets);
+        const restored = Object.fromEntries(Object.entries(found).map(([id, file]) => {
+          const url = URL.createObjectURL(file);
+          ownedUrls.current.add(url);
+          return [id, url];
+        }));
+        setUrls((current) => ({ ...restored, ...current }));
+      } finally {
+        setRestoring(false);
+      }
+    }
+    setSelected(candidate.data.scenes[0]?.id);
+    setDraftCandidate(undefined);
+    setFeedback("Локальный черновик восстановлен.");
+  }
+
+  function discardDraft() {
+    if (!draftCandidate) return;
+    const identity = draftIdentity;
+    setDraftCandidate(undefined);
+    void removeLocalDraft(identity).catch(() => undefined);
+    autosave.markCurrentAsSaved();
+    setFeedback("Оставлена серверная версия проекта.");
   }
   async function render() {
     if (!ready) return;
@@ -167,6 +281,10 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
   const selectable = (Object.keys(layouts) as LayoutId[]).filter((id) => allowed("layout", id, layouts[id].version));
   const addLayout = selectable.includes(availableLayout) ? availableLayout : selectable[0];
   return <>
+    {video && <WorkspaceFolderControl folder={folder} />}
+    <EditorSaveStatus status={autosave.status} message={autosave.message} />
+    {draftCandidate && <LocalDraftBanner savedAt={draftCandidate.savedAt} draftRevision={draftCandidate.revision}
+      serverRevision={version ?? 0} busy={busy} onRestore={restoreDraft} onDiscard={discardDraft} />}
     <div className={styles.grid}>
       <section className="work-section" aria-label="Сцены">
         <h2>Сцены</h2>
@@ -203,7 +321,7 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
         <SourcesStatus restoring={restoring} allAvailable={Boolean(video) && Boolean(ready)} />
         {!restoring && video && missing.length > 0 && <MissingSources sources={missingDetails} />}
         <div className={styles.controls}>
-          <Button disabled={busy || !scenes.length || blockers.length > 0 || Boolean(template && !title.trim())} onClick={() => void perform(save)}>
+          <Button disabled={busy || autosave.saving || Boolean(draftCandidate) || !scenes.length || blockers.length > 0 || Boolean(template && !title.trim())} onClick={() => void perform(save)}>
             {template ? "Сохранить шаблон" : "Сохранить проект"}
           </Button>
           {video && <Button variant="outline" disabled={!ready || busy} onClick={() => void perform(render)}>Экспортировать MP4</Button>}

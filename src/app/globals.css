@@ -137,6 +137,16 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 .idea-form [aria-invalid="true"] { border-color: var(--destructive); }
 .form-error { margin-top: 6px; color: var(--destructive); font-size: 0.875rem; }
 .missing-sources { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
+.workspace-folder-inline { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-block: 12px; padding: 10px 12px; border: 1px solid var(--border); background: var(--card); }
+.workspace-folder-inline-state { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.workspace-folder-inline-state strong { overflow-wrap: anywhere; }
+.workspace-folder-inline .studio-actions { margin: 0; }
+.save-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin-top: 8px; color: var(--muted-foreground); font-size: 0.85rem; }
+.save-status-error { color: var(--destructive); }
+.save-status small { font-size: 0.8rem; }
+.local-draft { margin-block: 12px; padding: 12px 14px; border: 1px solid var(--border); background: var(--muted); }
+.local-draft p { margin: 0 0 8px; font-size: 0.875rem; }
+.local-draft-conflict { border-color: var(--accent); background: var(--card); }
 .form-actions { justify-content: flex-end; margin-top: 20px; }
 .sidebar-footer .sign-out { margin-inline-start: auto; }
 .sign-out button { padding-inline: 7px; }

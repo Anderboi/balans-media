@@ -29,7 +29,7 @@ export default async function MontagePage({ params }: { params: Promise<{ id: st
   const project = saved.data?.project ?? newProject(item.title);
   return <Workspace section="studio" pageTitle="Монтаж" cloud={{ userId: identity.id, ideas: [], failed: false }}>
     <StudioNav current="videos" />
-    {project.sceneProject ? <SceneWorkshop userId={identity.id} video={{ itemId: id.data, project, revision: item.revision }} /> : <VideoMontage itemId={id.data} userId={identity.id} title={item.title} revision={item.revision}
+    {project.sceneProject ? <SceneWorkshop userId={identity.id} workspaceId={workspace} video={{ itemId: id.data, project, revision: item.revision }} /> : <VideoMontage itemId={id.data} userId={identity.id} workspaceId={workspace} title={item.title} revision={item.revision}
       project={project} outputPath={saved.data?.output?.path}
       packageFolder={pack ? studioPackageFolder(pack) : undefined} />
     }

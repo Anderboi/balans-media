@@ -37,7 +37,7 @@ export default async function TemplatesPage({ searchParams }: {
     const title = copy ? `Копия — ${record?.title ?? system}`.slice(0, 160) : record?.title ?? "";
     return <>
       {system && <p className="muted">Редактируемая заготовка по структуре системного шаблона. Для монтажа используются макеты Scene Engine.</p>}
-      <SceneWorkshop key={source} userId={user.id} template={{ title,
+      <SceneWorkshop key={source} userId={user.id} workspaceId={workspace ?? undefined} template={{ title,
         scenes: record ? templateScenes(record.definition, true) : system ? systemStarter(copy!) : [],
         experimental: record?.definition.experimental ?? Boolean(system), record: edit ? record ?? undefined : undefined,
         approvals: workspace ? await readMotionApprovals(client, workspace) : {},

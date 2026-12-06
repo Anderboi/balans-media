@@ -3,13 +3,17 @@
 import { parseSrt } from "@remotion/captions";
 import { Player, type PlayerRef } from "@remotion/player";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
 import { EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
+import { EditorSaveStatus } from "@/components/studio/editor-save-status";
+import { LocalDraftBanner } from "@/components/studio/local-draft-banner";
+import { WorkspaceFolderControl, useWorkspaceFolder } from "@/components/studio/workspace-folder";
+import { useEditorAutosave } from "@/components/studio/use-editor-autosave";
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
 import { contentPath, folderName } from "@/lib/file-layout";
@@ -19,6 +23,7 @@ import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
 import { defaultMaterialsV2, editorialTemplate, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates, videoComposition } from "@/video/registry";
 import { prepareEditorialTypography } from "@/video/editorial-typography";
@@ -67,8 +72,8 @@ async function sameFile(a: File, b: File) {
   return true;
 }
 
-export function VideoMontage({ userId, itemId, title, revision, project, outputPath, packageFolder }: {
-  userId: string; itemId: string; title: string; revision: number; project: VideoProject; outputPath?: string; packageFolder?: string;
+export function VideoMontage({ userId, workspaceId, itemId, title, revision, project, outputPath, packageFolder }: {
+  userId: string; workspaceId?: string; itemId: string; title: string; revision: number; project: VideoProject; outputPath?: string; packageFolder?: string;
 }) {
   const [draft, setDraft] = useState(project);
   const [storedRevision, setRevision] = useState(revision);
@@ -77,6 +82,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const [selected, setSelected] = useState<string | undefined>(project.scenes[0]?.id);
   const [files, setFiles] = useState<FileMap>({});
   const [restoring, setRestoring] = useState(true);
+  const [draftCandidate, setDraftCandidate] = useState<LocalDraft<VideoProject>>();
   const [assembly, setAssembly] = useState<Assembly>();
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
   const [working, setWorking] = useState(false);
@@ -103,6 +109,33 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const missing = assembly && urls && !restoring ? missingAssets(assembly.plan, urls) : [];
   const missingDetails = assembly && urls && !restoring ? describeMissingSources(assembly.plan, urls, draft.assets) : [];
   const preview = assembly && urls && !restoring && !missing.length && !assembly.plan.issues.some(({ level }) => level === "error") ? assembly.plan : null;
+  const draftIdentity = useMemo(() => ({
+    userId, workspaceId: workspaceId ?? "personal", kind: "montage" as const, id: itemId,
+  }), [itemId, userId, workspaceId]);
+  const folder = useWorkspaceFolder(userId);
+  const autosave = useEditorAutosave<VideoProject>({
+    identity: draftIdentity, value: draft, revision: storedRevision,
+    enabled: !restoring && !draftCandidate && !working,
+    save: async (next, currentRevision) => {
+      const result = await saveMontage(userId, { id: itemId, revision: currentRevision, project: next });
+      return "error" in result ? result : { revision: result.revision };
+    },
+    onRevision: setRevision,
+    onSaved: setSaved,
+  });
+
+  useEffect(() => {
+    let active = true;
+    void readLocalDraft<VideoProject>(draftIdentity).then((record) => {
+      if (!active || !record) return;
+      if (JSON.stringify(record.data) === JSON.stringify(project)) {
+        void removeLocalDraft(draftIdentity).catch(() => undefined);
+        return;
+      }
+      setDraftCandidate(record);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [draftIdentity, project]);
 
   useEffect(() => {
     let live = true;
@@ -124,6 +157,33 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   }, [draft, saved, progress]);
 
   function report(text: string, error = false) { setNotice({ text, error }); }
+
+  async function restoreDraft() {
+    if (!draftCandidate) return;
+    const candidate = draftCandidate;
+    setDraft(candidate.data);
+    setSelected(candidate.data.scenes[0]?.id);
+    setDraftCandidate(undefined);
+    if (candidate.data.assets.length) {
+      setRestoring(true);
+      try {
+        const found = await restoreVideoAssets(userId, itemId, candidate.data.assets);
+        if (Object.keys(found).length) setFiles((current) => ({ ...found, ...current }));
+      } finally {
+        setRestoring(false);
+      }
+    }
+    report("Локальный черновик восстановлен.");
+  }
+
+  function discardDraft() {
+    if (!draftCandidate) return;
+    const identity = draftIdentity;
+    setDraftCandidate(undefined);
+    void removeLocalDraft(identity).catch(() => undefined);
+    autosave.markCurrentAsSaved();
+    report("Оставлена серверная версия проекта.");
+  }
 
   async function perform(task: () => Promise<void>) {
     if (pending.current) return;
@@ -263,8 +323,11 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   }
 
   async function saveOutput(blob: Blob, snapshot: VideoProject) {
-    const root = await resolveMediaRoot(userId);
-    if (!root) throw new Error("Подключите рабочую папку для сохранения MP4 или скачайте файл.");
+    const root = await folder.ensure();
+    if (!root) {
+      report("MP4 готов. Скачайте файл или подключите рабочую папку, чтобы сохранить его туда.", false);
+      return;
+    }
     if (packageFolder) await ensurePackageFolders(root, packageFolder);
     const base = folderName(title, itemId, "video");
     const path = await saveRootFile(root, [...contentPath(packageFolder, "videos"), base], "final.mp4",
@@ -275,6 +338,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
     } catch (error) {
       throw new Error(`Файл сохранён в ${path}. ${error instanceof Error ? error.message : "Связь с материалом не записана."}`);
     }
+    autosave.markCurrentAsSaved();
     report("Готовый MP4 сохранён и привязан к материалу.");
   }
 
@@ -287,7 +351,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
       const blob = await browserRenderProvider.render({ plan: preview, urls }, controller.signal, setProgress);
       if (controller.signal.aborted) { report("Рендер отменён."); return; }
       setFinished({ blob, project: draft });
-      await saveOutput(blob, draft);
+      report("MP4 готов. Скачайте файл или сохраните его в рабочую папку.", false);
     } catch (error) {
       if (controller.signal.aborted) report("Рендер отменён.");
       else throw error;
@@ -313,6 +377,10 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
       }}>← К видеоматериалу</Link>
       <p>{title}</p>
     </div>
+    <WorkspaceFolderControl folder={folder} />
+    <EditorSaveStatus status={autosave.status} message={autosave.message} />
+    {draftCandidate && <LocalDraftBanner savedAt={draftCandidate.savedAt} draftRevision={draftCandidate.revision}
+      serverRevision={storedRevision} busy={working} onRestore={restoreDraft} onDiscard={discardDraft} />}
     <input ref={inputRef} type="file" hidden onChange={(event) => {
       const sources = Array.from(event.currentTarget.files ?? [], (file) => ({ file }));
       event.currentTarget.value = "";
@@ -368,7 +436,11 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         {assembly?.plan.issues.map((issue, index) => <p key={index} className={issue.level === "error" ? "form-error" : "muted"}>{issue.message}</p>)}
         <div className="studio-actions montage-controls">
           <Button disabled={working || restoring} onClick={() => perform(assemble)}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>
-          <Button variant="outline" disabled={working || draft === saved} onClick={() => perform(async () => { await persist(draft); report("Монтаж сохранён."); })}>Сохранить проект</Button>
+          <Button variant="outline" disabled={working || autosave.saving || Boolean(draftCandidate) || draft === saved} onClick={() => perform(async () => {
+            const ok = await autosave.saveNow();
+            if (ok) report("Монтаж сохранён.");
+            else report("Не удалось сохранить проект. Изменения остались локально.", true);
+          })}>Сохранить проект</Button>
           <Button variant="outline" disabled={working || !preview || assembly?.project !== draft} onClick={() => perform(render)}>Экспортировать MP4</Button>
           {progress !== undefined && <Button variant="ghost" onClick={() => abort.current?.abort()}>Отменить рендер</Button>}
         </div>
@@ -376,8 +448,8 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
         {notice && <p className={notice.error ? "form-error" : "muted"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
         {finished && <div className="studio-actions montage-controls">
           <Button variant="ghost" onClick={() => download(finished.blob)}>Скачать MP4</Button>
-          <Button variant="ghost" disabled={working || finished.project !== draft}
-            onClick={() => perform(() => saveOutput(finished.blob, finished.project))}>Записать MP4 в папку</Button>
+          <Button variant="ghost" disabled={working || autosave.saving || finished.project !== draft}
+            onClick={() => perform(() => saveOutput(finished.blob, finished.project))}>Сохранить в рабочую папку</Button>
         </div>}
         {output && <div className="montage-result">
           <Button variant="ghost" disabled={working} onClick={() => perform(async () => {
