@@ -1,0 +1,26 @@
+{
+  "generatedAt": "2026-12-06",
+  "width": 1080,
+  "height": 1920,
+  "playerRendererOff": {
+    "changedPixels": 25703,
+    "totalPixels": 2073600,
+    "changedPercent": 1.239,
+    "meanChannelDelta": 0.535,
+    "note": "Только антиалиасинг по краям текста и фото."
+  },
+  "playerRendererInstagramGuide": {
+    "changedPixels": 29501,
+    "totalPixels": 2073600,
+    "changedPercent": 1.423,
+    "meanChannelDelta": 0.601,
+    "note": "Только антиалиасинг: оба кадра содержат одинаковые направляющие."
+  },
+  "playerInstagramVsRendererExport": {
+    "changedPixels": 770773,
+    "totalPixels": 2073600,
+    "changedPercent": 37.17,
+    "meanChannelDelta": 15.14,
+    "note": "Renderer без safeZone — путь экспорта; разница равна площади направляющих."
+  }
+}

@@ -23,6 +23,7 @@ import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
 import { defaultMaterialsV2, editorialTemplate, editorialV2Template, exportPresets, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { platformGuideDisclaimer, safeZoneHints, safeZoneLabels, safeZoneModes, type SafeZoneMode } from "@/lib/video/safe-zones";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates, videoComposition } from "@/video/registry";
@@ -90,7 +91,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const [finished, setFinished] = useState<{ blob: Blob; project: VideoProject }>();
   const [resultPreview, setResultPreview] = useState<string>();
   const [plainPicker, setPlainPicker] = useState(false);
-  const [safeZone, setSafeZone] = useState(false);
+  const [materialsSafeZone, setMaterialsSafeZone] = useState(false);
+  const [guideMode, setGuideMode] = useState<SafeZoneMode>("off");
   const inputRef = useRef<HTMLInputElement>(null);
   const playerRef = useRef<PlayerRef>(null);
   const pickMode = useRef<PickMode>({ role: "scenes" });
@@ -428,7 +430,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
       </section>
       <section className="work-section">
         <div className="section-heading"><h2>Предпросмотр</h2></div>
-        {preview && urls && <Player ref={playerRef} component={videoComposition(preview).component} inputProps={{ plan: preview, urls, showSafeZone: safeZone }}
+        {preview && urls && <Player ref={playerRef} component={videoComposition(preview).component} inputProps={{ plan: preview, urls, showSafeZone: materialsSafeZone, safeZone: guideMode }}
           durationInFrames={preview.duration} fps={preview.fps} compositionWidth={preview.width}
           compositionHeight={preview.height} controls loop={Boolean(preview.materialsV2)} className="montage-player"
           style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
@@ -486,6 +488,14 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
           <select id="motion-preset" value={draft.preset} onChange={(event) => setDraft({ ...draft, preset: event.target.value as VideoProject["preset"] })}>
             {template.formats.map((key) => <option key={key} value={key}>{exportPresets[key].label}{key === "vertical" && materials ? " · 30 FPS" : ""}</option>)}
           </select>
+          {editorialV2 && <>
+            <label htmlFor="safe-zone-mode">Безопасные зоны платформ</label>
+            <select id="safe-zone-mode" value={guideMode} onChange={(event) => setGuideMode(event.target.value as SafeZoneMode)}>
+              {safeZoneModes.map((mode) => <option key={mode} value={mode}>{safeZoneLabels[mode]}</option>)}
+            </select>
+            <p className="muted">{safeZoneHints[guideMode]}</p>
+            {(guideMode === "instagram" || guideMode === "tiktok") && <p className="muted">{platformGuideDisclaimer}</p>}
+          </>}
           {materials && <>
             <label htmlFor="motion-title">Надпись в начале</label>
             <textarea id="motion-title" rows={2} value={draft.title} maxLength={160} placeholder="Из чего собрана эта гостиная"
@@ -519,8 +529,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               <input id="material-cta" value={settingsV2.cta} maxLength={80} onChange={(event) => changeMaterials({
                 ...materials, version2: { ...settingsV2, cta: event.target.value },
               })} />
-              <label className="montage-check"><input type="checkbox" checked={safeZone}
-                onChange={(event) => setSafeZone(event.target.checked)} /> Безопасная зона в предпросмотре</label>
+              <label className="montage-check"><input type="checkbox" checked={materialsSafeZone}
+                onChange={(event) => setMaterialsSafeZone(event.target.checked)} /> Безопасная зона в предпросмотре</label>
               <div className="montage-audio">
                 <Button variant="outline" onClick={() => pick({ role: "sfx" })}>{whoosh ? "Заменить звук перехода" : "Добавить звук перехода"}</Button>
                 {whoosh && <>

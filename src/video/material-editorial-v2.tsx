@@ -8,6 +8,7 @@ import type { EditorialOutroCard, EditorialPlan } from "../lib/video/editorial-p
 import { editorialBrandName, type EditorialBranding } from "../lib/video/model";
 import type { VideoProps } from "./clay-story";
 import { IntroScene, MaterialScene, Text } from "./material-editorial";
+import { SafeZoneGuides } from "./safe-zone-guides";
 import { VideoAudio } from "./video-audio";
 
 const motion = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) } as const;
@@ -124,7 +125,7 @@ function OutroCard({ card, items, source, board, layout, branding }: {
   </>;
 }
 
-export function MaterialEditorialV2({ plan, urls }: VideoProps) {
+export function MaterialEditorialV2({ plan, urls, safeZone }: VideoProps) {
   const editorial: EditorialPlan | undefined = plan.editorial;
   const layout = editorial?.layout ?? {};
   const cards = editorial?.outroCards ?? [];
@@ -149,6 +150,7 @@ export function MaterialEditorialV2({ plan, urls }: VideoProps) {
                 index={Math.max(0, itemScenes.findIndex(({ id }) => id === scene.id))} />}
       </Sequence>;
     })}
+    <SafeZoneGuides mode={safeZone} />
     <VideoAudio plan={plan} urls={urls} />
   </AbsoluteFill>;
 }

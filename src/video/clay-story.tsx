@@ -5,9 +5,13 @@ import "@fontsource/pt-serif/cyrillic-400.css";
 import "@fontsource/pt-serif/latin-400.css";
 import type { EditPlan, EditScene } from "../lib/video/edit-plan";
 import { brandingProfiles } from "../lib/video/model";
+import type { SafeZoneMode } from "../lib/video/safe-zones";
 import { VideoAudio } from "./video-audio";
 
-export type VideoProps = { plan: EditPlan; urls: Record<string, string>; showSafeZone?: boolean; sceneGuides?: { safe: boolean; slots: boolean } };
+export type VideoProps = {
+  plan: EditPlan; urls: Record<string, string>; showSafeZone?: boolean;
+  safeZone?: SafeZoneMode; sceneGuides?: { safe: boolean; slots: boolean };
+};
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 function SceneFrame({ scene, source, plan }: { scene: EditScene; source?: string; plan: EditPlan }) {

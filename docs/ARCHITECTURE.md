@@ -135,6 +135,8 @@ SceneSpec (JSON, Zod)
 
 `material-editorial-v2` — отдельный id, а не новая версия существующего шаблона: `motionTemplateVersion` остаётся `1`, `motionTemplates` выбирается по id, поэтому старые проекты `material-editorial` продолжают использовать прежний план и компонент. V2 добавляет full-bleed board (фото/видео, cover/contain, 2 с), адаптивный Outro с split на две карточки и отдельный `MaterialEditorialV2`. Настройки финального брендинга (`editorial.outro.branding`: `enabled`, `name`, `align`, `divider`) необязательны: новые V2-проекты создаются с выключенным брендингом, старые V2-проекты без объекта получают прежний `BALANS` + линию, V1 эти поля не читает. F01 и Universal Scene Engine не рефакторятся.
 
+Preview-only направляющие безопасных зон (`off`, `balans`, `instagram`, `tiktok`) — отдельный SVG-слой `SafeZoneGuides` внутри `MaterialEditorialV2`. Он принимает `safeZone` из `VideoProps`, рисуется поверх сцен, масштабируется вместе с `Player` и не входит в `EditPlan`; `browserRenderProvider` получает только `{ plan, urls }`. Геометрия и подписи — в `src/lib/video/safe-zones.ts`; Universal Scene Engine и Layout не расширяются.
+
 ### Рендер сцены
 
 `src/video/universal-scene.tsx` отображает `plan.universal` последовательностью `Sequence`. Для каждого Layout есть компонент в `layoutComponents` с типом `Record<LayoutId, …>`: TypeScript не даст добавить Layout в реестр без компонента. Медиа-слоты позиционируются абсолютно по `box`, кадрируются через `objectFit` и `objectPosition`, получают фокус, масштаб и движение из `sceneMotion`. Переход применяется на границе сцены. Направляющие безопасной зоны и границ слотов передаются только в предпросмотр и не попадают в экспорт.
