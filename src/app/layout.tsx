@@ -12,5 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="ru"><body>{children}</body></html>;
+  // Browser extensions (for example ColorZilla adds cz-shortcut-listen) can modify
+  // <body> before React hydrates. Suppress only this element's attribute mismatch.
+  return <html lang="ru"><body suppressHydrationWarning>{children}</body></html>;
 }
