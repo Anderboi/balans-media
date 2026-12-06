@@ -59,7 +59,7 @@ export const sceneMediaSchema = z.strictObject({
   fit: z.enum(["cover", "contain"]), focusX: z.number().min(0).max(100), focusY: z.number().min(0).max(100),
   scale: z.number().min(1).max(3), trimInFrames: z.int().nonnegative().default(0),
 });
-export const sceneContract = z.strictObject({
+export const sceneContractBase = z.strictObject({
   id: z.string().min(1).max(100),
   schemaVersion: z.literal(1),
   layoutId: z.enum(Object.keys(layouts) as [LayoutId, ...LayoutId[]]),
@@ -73,7 +73,8 @@ export const sceneContract = z.strictObject({
   ]),
   durationInFrames: frameCount,
   layoutParams: z.record(z.string(), z.unknown()).default({}),
-}).superRefine((scene, context) => {
+});
+export const sceneContract = sceneContractBase.superRefine((scene, context) => {
   const mediaSlots = mediaDefinitions(scene.layoutId);
   const textSlots = textDefinitions(scene.layoutId);
   const report = (path: string[], message: string) => context.addIssue({ code: "custom", path, message });

@@ -11,7 +11,7 @@ import { demoAssets, demoScene, demoUrls } from "@/lib/video/scene-demo";
 import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
 import type { VideoAsset, VideoProject } from "@/lib/video/model";
 import { layouts, mediaDefinitions, motions, textDefinitions, transitions, type LayoutId, type MotionId, type SceneSpec } from "@/lib/video/scene-registry";
-import { toDefinition, type ApprovalMap, type TemplateRecord } from "@/lib/video/video-template";
+import { approvalBlockers, toDefinition, type ApprovalMap, type TemplateRecord } from "@/lib/video/video-template";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { prepareSceneTypography } from "@/video/scene-typography";
 import { LabPlayer } from "./motion-lab";
@@ -42,7 +42,8 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
   const index = scenes.findIndex((entry) => entry === scene);
   const plan = prepared?.source === raw ? prepared.plan : undefined;
   const missing = missingAssets(raw, urls);
-  const ready = plan && !plan.issues.some(({ level }) => level === "error") && missing.length === 0;
+  const blockers = template ? approvalBlockers(toDefinition(scenes, experimental), template.approvals) : [];
+  const ready = plan && !plan.issues.some(({ level }) => level === "error") && missing.length === 0 && !blockers.length;
   const allowed = (kind: "layout" | "motion", id: LayoutId | MotionId, componentVersion: number) => {
     const status = template?.approvals[`${kind}:${id}:v${componentVersion}`] ?? "Draft";
     return status === "Approved" || (experimental && status === "Draft");
@@ -190,13 +191,14 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
       </section>
       <section className="work-section" aria-label="Предпросмотр">
         <h2>Предпросмотр</h2>
+        {blockers.length > 0 && <p className="form-error" role="status">Недоступные компоненты — {blockers.join(", ")}.</p>}
         {ready && scene ? <LabPlayer plan={plan} urls={urls} selected={scene.id} safe={false} slots={false} />
           : <p className={styles.placeholder}>{video ? "Заполните обязательные слоты" : "Добавьте сцену для предпросмотра"}</p>}
         {(video || scenes.length > 0) && plan?.issues.map(({ message }, i) => <p key={i} className="muted">{message}</p>)}
         {video && missing.length > 0 && !raw.issues.some(({ level }) => level === "error") &&
           <p className="muted">Некоторые файлы недоступны на этом устройстве. Загрузите их повторно.</p>}
         <div className={styles.controls}>
-          <Button disabled={busy || !scenes.length || Boolean(template && !title.trim())} onClick={() => void perform(save)}>
+          <Button disabled={busy || !scenes.length || blockers.length > 0 || Boolean(template && !title.trim())} onClick={() => void perform(save)}>
             {template ? "Сохранить шаблон" : "Сохранить проект"}
           </Button>
           {video && <Button variant="outline" disabled={!ready || busy} onClick={() => void perform(render)}>Экспортировать MP4</Button>}
@@ -233,9 +235,16 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
               <label className={styles.label}>Кадрирование<select value={slot.fit} onChange={(event) => {
                 const fit = event.target.value as typeof slot.fit;
                 const current = scene.motion[id] ?? "static";
-                update({ mediaSlots: { ...scene.mediaSlots, [id]: { ...slot, fit } },
-                  motion: { ...scene.motion, [id]: fit === "contain" && motions[current].needsCover ? "static" : current } });
-              }}>{field.fits.map((fit) => <option key={fit} value={fit}>{fit === "cover" ? "Заполнить" : "Вписать"}</option>)}</select></label>
+                const next = fit === "contain" && motions[current].needsCover
+                  ? (Object.keys(motions) as MotionId[]).find((key) => !motions[key].needsCover && allowed("motion", key, motions[key].version))
+                  : current;
+                if (!next) return;
+                update({ mediaSlots: { ...scene.mediaSlots, [id]: { ...slot, fit } }, motion: { ...scene.motion, [id]: next } });
+              }}>{field.fits.map((fit) => <option key={fit} value={fit} disabled={fit === "contain"
+                && motions[scene.motion[id] ?? "static"].needsCover && (!template || !(Object.keys(motions) as MotionId[])
+                  .some((key) => !motions[key].needsCover && allowed("motion", key, motions[key].version)))}>
+                {fit === "cover" ? "Заполнить" : "Вписать"}
+              </option>)}</select></label>
               {template && <label className={styles.label}>Движение<select value={scene.motion[id] ?? "static"} onChange={(event) =>
                 update({ motion: { ...scene.motion, [id]: event.target.value as MotionId } })}>
                 {Object.entries(motions).map(([key, motion]) => <option key={key} value={key}

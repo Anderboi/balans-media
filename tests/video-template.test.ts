@@ -24,3 +24,8 @@ test("Draft components require experimental mode, and Archived components stay b
   const approvals = { "layout:F01:v1": "Approved", "motion:zoom-in:v1": "Archived" } as const;
   assert.deepEqual(approvalBlockers({ ...definition, experimental: true }, approvals), ["Slow Zoom In · Archived"]);
 });
+
+test("malformed scene data is returned as a validation error", () => {
+  const definition = { schemaVersion: 1, experimental: false, scenes: [{ scene: { mediaSlots: {} }, layoutVersion: 1, motionVersions: {} }] };
+  assert.equal(videoTemplateDefinition.safeParse(definition).success, false);
+});

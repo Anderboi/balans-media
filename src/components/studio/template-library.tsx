@@ -20,12 +20,13 @@ export function TemplateLibrary({ templates, userId }: { templates: TemplateReco
     setError("");
     try {
       const result = action === "video"
-        ? await createVideoFromTemplate(userId, { ...template, itemId: crypto.randomUUID() })
-        : await archiveVideoTemplate(userId, template);
+        ? await createVideoFromTemplate(userId, { id: template.id, version: template.version, itemId: crypto.randomUUID() })
+        : await archiveVideoTemplate(userId, { id: template.id, version: template.version });
       if ("error" in result) setError(result.error ?? "Не удалось выполнить операцию.");
       else if (action === "video") router.push(`/studio/${result.id}/montage`);
       else router.refresh();
-    } finally { setBusy(false); }
+    } catch { setError("Не удалось выполнить операцию. Повторите попытку."); }
+    finally { setBusy(false); }
   }
   const card = (id: string, title: string, cover: string, duration: string, count: string, actions: React.ReactNode, label?: string) =>
     <article key={id} className={styles.card}>
@@ -58,7 +59,7 @@ export function TemplateLibrary({ templates, userId }: { templates: TemplateReco
       <div className={styles.cards}>{system.map(([id, template]) => card(id, template.title, template.cover,
         id === "clay-story" || id === "material-editorial" ? "Длительность настраивается" : id === "materials-composition-2" ? "≈ 12,6 с" : "≈ 11–14 с",
         id === "clay-story" || id === "material-editorial" ? "Количество сцен зависит от проекта" : `${systemStarter(id).length} сцен в заготовке`,
-        <Link href={`/studio/templates?copy=${id}`} className={buttonVariants({ variant: "outline" })}>Дублировать</Link>))}</div>
+        <Link href={`/studio/templates?copy=${id}`} className={buttonVariants({ variant: "outline" })}>Создать заготовку</Link>))}</div>
     </section>
   </>;
 }

@@ -1,33 +1,23 @@
 import { z } from "zod";
 import { demoScene } from "./scene-demo.ts";
-import { layouts, mediaDefinitions, motions, sceneContract, sceneMediaSchema, type SceneSpec } from "./scene-registry.ts";
+import { layouts, mediaDefinitions, motions, sceneContract, sceneContractBase, sceneMediaSchema, type SceneSpec } from "./scene-registry.ts";
 
 const frame = z.int().min(1).max(2_147_483_646);
-const sceneDefaults = sceneContract.safeExtend({
-  mediaSlots: z.record(z.string(), sceneMediaSchema),
-});
 const templateScene = z.object({
-  scene: z.custom<Omit<SceneSpec, "mediaSlots"> & {
-    mediaSlots: Record<string, Omit<SceneSpec["mediaSlots"][string], "assetId">>;
-  }>((value) => Boolean(value && typeof value === "object")),
+  scene: sceneContractBase.extend({ mediaSlots: z.record(z.string(), sceneMediaSchema.omit({ assetId: true })) }),
   layoutVersion: z.literal(1),
   motionVersions: z.record(z.string(), z.literal(1)),
 }).superRefine(({ scene, layoutVersion, motionVersions }, ctx) => {
-  const shape = z.object({ mediaSlots: z.record(z.string(), sceneMediaSchema.omit({ assetId: true })) }).safeParse(scene);
-  if (!shape.success) {
-    ctx.addIssue({ code: "custom", message: "Проверьте параметры медиа-слотов." });
-    return;
-  }
-  const parsed = sceneDefaults.safeParse({
-    ...scene, mediaSlots: Object.fromEntries(Object.entries(shape.data.mediaSlots).map(([id, slot]) => [id, { ...slot, assetId: "unassigned" }])),
+  const parsed = sceneContract.safeParse({
+    ...scene, mediaSlots: Object.fromEntries(Object.entries(scene.mediaSlots).map(([id, slot]) => [id, { ...slot, assetId: "unassigned" }])),
   });
   if (!parsed.success) {
     for (const issue of parsed.error.issues) ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
     return;
   }
   const { layoutId, motion } = parsed.data;
-  if (layoutVersion !== layouts[layoutId].version || Object.keys(motionVersions).length !== Object.keys(shape.data.mediaSlots).length ||
-    Object.keys(shape.data.mediaSlots).some((slot) => motionVersions[slot] !== motions[motion[slot] ?? "static"].version)) {
+  if (layoutVersion !== layouts[layoutId].version || Object.keys(motionVersions).length !== Object.keys(scene.mediaSlots).length ||
+    Object.keys(scene.mediaSlots).some((slot) => motionVersions[slot] !== motions[motion[slot] ?? "static"].version)) {
     ctx.addIssue({ code: "custom", message: "Версия макета или движения недоступна." });
   }
 });
@@ -94,10 +84,16 @@ export function approvalBlockers(definition: TemplateDefinition, approvals: Appr
 }
 
 export function systemStarter(id: string) {
-  const kinds = id === "clay-story" ? ["F01", "F01", "E02"] as const
-    : ["F01", "E02", "M01", "M01", "M01", "M01", "M01", "E02"] as const;
-  return kinds.map((layout, index) => {
+  const recipe = id === "clay-story" ? [["F01", 90], ["F01", 90], ["E02", 60]] as const
+    : id === "material-editorial" ? [["E02", 72], ["E02", 72], ...sampleScenes(3, 60), ["E02", 90]] as const
+    : id === "materials-composition-2" ? [["F01", 36], ["E02", 36], ...sampleScenes(6, 36), ["E02", 72], ["F01", 18]] as const
+    : [["F01", 45], ["F01", 90], ["E02", 75], ...sampleScenes(6, 27)] as const;
+  return recipe.map(([layout, durationInFrames], index) => {
     const scene = demoScene(layout, `scene-${index + 1}`);
-    return { ...scene, durationInFrames: index === 0 ? 72 : 54 };
+    return { ...scene, durationInFrames, transition: { id: "cut" as const } };
   });
+}
+
+function sampleScenes(count: number, frames: number) {
+  return Array.from({ length: count }, () => ["M01", frames] as const);
 }
