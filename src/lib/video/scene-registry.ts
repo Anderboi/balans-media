@@ -14,6 +14,15 @@ const { cinema } = motionDesign;
 
 export const layouts = {
   F01: { ...draft, title: "Full Bleed", media: { main: full }, text: {}, params: z.strictObject({}) },
+  F02: { ...draft, title: "Caption",
+    media: { main: full },
+    text: { title: { ...title, label: "Заголовок", max: 65, required: true }, description: { ...description, label: "Подпись", max: 40 } },
+    params: z.strictObject({
+      appearance: z.enum(["clean", "gradient", "panel"]).default("gradient"),
+      alignment: z.enum(["left", "center"]).default("left"),
+      textColor: z.enum(["light", "dark"]).default("light"),
+    }),
+  },
   E02: { ...draft, title: "Cinema",
     media: { main: { ...media, fits: ["contain"] as const, box: [0, cinema.mediaY, 1080, cinema.mediaHeight] as const, landscape: true } },
     text: { title, description }, params: z.strictObject({}) },

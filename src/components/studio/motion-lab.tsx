@@ -5,6 +5,7 @@ import { saveMotionApproval } from "@/app/studio/template-actions";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { CaptionInputs } from "@/components/studio/caption-inputs";
 import { inspectVideoAsset, videoAccept } from "@/lib/video/browser-assets";
 import type { EditPlan } from "@/lib/video/edit-plan";
 import { approvalKey, readApproval, subscribeApprovals, writeApproval, type ApprovalEntry } from "@/lib/video/scene-approvals";
@@ -255,6 +256,8 @@ export function MotionLab({ userId, approvals = {} }: { userId: string; approval
             <label key={id} className={styles.label}>{definition.label}<textarea rows={2} maxLength={definition.max} value={scene.textSlots[id] ?? ""}
               onChange={(event) => change({ textSlots: { ...scene.textSlots, [id]: event.target.value } })} /></label>
           ))}
+          {scene.layoutId === "F02" && <CaptionInputs value={scene.layoutParams} disabled={busy}
+            onChange={(layoutParams) => change({ layoutParams })} />}
           {scene.layoutId === "M01" && <div className={styles.controls}>
             {([["index", "Номер"], ["count", "Всего"]] as const).map(([id, label]) => <label key={id} className={styles.label}>{label}
               <input type="number" min={1} max={20} value={Number(scene.layoutParams[id] ?? 1)}

@@ -10,6 +10,15 @@ export const motionDesign = {
   text: { bodyLine: 52, monoLine: 32, monoSpacing: "0.08em", subtitleY: 520, materialTitleY: 316, materialDescriptionY: 456 },
   progress: { gap: 12, height: 3 },
   cinema: { mediaY: 656, mediaHeight: 608, textEdge: 1320 },
+  caption: {
+    left: 108, right: 180, top: 250, bottom: 360, width: 792, textBottom: 1560,
+    title: { size: 72, min: 48, lineHeight: 1.15, maxLines: 2 },
+    description: { size: 24, lineHeight: 1.2, maxLines: 1, letterSpacing: 0.08 },
+    gap: 24, panelPadding: 32,
+    gradient: { from: 1000, to: 1920, start: "rgba(32, 31, 27, 0)", end: "rgba(32, 31, 27, 0.65)" },
+    colors: { light: editorialTheme.canvas, dark: editorialTheme.text, panel: editorialTheme.canvas,
+      panelText: editorialTheme.text, panelMuted: editorialTheme.muted },
+  },
   outro: { ctaY: 478, progressY: 576, indexY: 600, indexWidth: 490, row: 44, number: 22,
     rowGap: 12, thumbnailX: 642, thumbnailWidth: 330, thumbnailHeight: 550, markY: 1512 },
 } as const;

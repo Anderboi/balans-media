@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { saveVideoTemplate } from "@/app/studio/template-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { CaptionInputs } from "@/components/studio/caption-inputs";
 import { importVideoAssets, inspectVideoAsset, restoreVideoAssets, videoAccept } from "@/lib/video/browser-assets";
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { demoAssets, demoScene, demoUrls } from "@/lib/video/scene-demo";
@@ -215,6 +216,8 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
             const id = event.target.value as keyof typeof transitions;
             update({ transition: id === "cut" ? { id } : { id, durationInFrames: transitions[id].frames } });
           }}>{Object.entries(transitions).map(([id, entry]) => <option key={id} value={id}>{entry.title}</option>)}</select></label>}
+          {scene.layoutId === "F02" && <CaptionInputs value={scene.layoutParams} disabled={busy}
+            onChange={(layoutParams) => update({ layoutParams })} />}
           {Object.entries(textDefinitions(scene.layoutId)).map(([id, field]) => <label className={styles.label} key={id}>
             {field.label} · {field.required ? "обязательно" : "по желанию"}
             <textarea maxLength={field.max} value={scene.textSlots[id] ?? ""} onChange={(event) =>

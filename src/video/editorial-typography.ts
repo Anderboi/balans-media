@@ -6,6 +6,8 @@ import type { EditPlan } from "../lib/video/edit-plan";
 import { editorialTheme as theme, type FittedText } from "../lib/video/editorial-plan";
 import { motionDesign as design } from "../lib/video/motion-design";
 
+type FitOptions = { lineHeightRatio?: number; letterSpacing?: number };
+
 export async function editorialTextFitter(allText: string) {
   await Promise.all([
     document.fonts.load('400 120px Lora', allText),
@@ -15,8 +17,10 @@ export async function editorialTextFitter(allText: string) {
   ]);
   const context = document.createElement("canvas").getContext("2d");
   if (!context) throw new Error("Браузер не смог проверить размеры текста.");
-  return function fit(text: string, family: string, max: number, min: number, lines: number, height: number, width: number = theme.width): FittedText | undefined {
+  return function fit(text: string, family: string, max: number, min: number, lines: number, height: number,
+    width: number = theme.width, options: FitOptions = {}): FittedText | undefined {
     const paragraphs = text.trim().split(/\r?\n/).filter((line) => line.trim());
+    const lineWidth = (line: string) => context!.measureText(line).width + (options.letterSpacing ?? 0) * Math.max(0, line.length - 1);
     for (let size = max; size >= min; size -= 2) {
       context!.font = `400 ${size}px ${family}`;
       const wrapped: string[] = [];
@@ -24,15 +28,17 @@ export async function editorialTextFitter(allText: string) {
         let line = "";
         for (const word of paragraph.trim().split(/\s+/)) {
           const joined = line ? `${line} ${word}` : word;
-          if (line && context!.measureText(joined).width > width - 8) {
+          if (line && lineWidth(joined) > width - 8) {
             wrapped.push(line);
             line = word;
           } else line = joined;
         }
         wrapped.push(line);
       }
-      const lineHeight = family === design.fonts.body && size === theme.body ? design.text.bodyLine : Math.ceil(size * 1.1);
-      if (wrapped.length <= lines && wrapped.length * lineHeight <= height && wrapped.every((line) => context!.measureText(line).width <= width - 8)) {
+      const lineHeight = options.lineHeightRatio
+        ? Math.ceil(size * options.lineHeightRatio)
+        : family === design.fonts.body && size === theme.body ? design.text.bodyLine : Math.ceil(size * 1.1);
+      if (wrapped.length <= lines && wrapped.length * lineHeight <= height && wrapped.every((line) => lineWidth(line) <= width - 8)) {
         return { lines: wrapped, size, lineHeight };
       }
     }

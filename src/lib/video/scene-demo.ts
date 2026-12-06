@@ -14,12 +14,14 @@ export function demoScene(layoutId: LayoutId, id: string = layoutId): SceneSpec 
       slot, { assetId: "palette", fit: definition.fits[0], focusX: slot === "detail" ? 83 : 32, focusY: slot === "detail" ? 88 : 45, scale: 1, trimInFrames: 0 },
     ])),
     textSlots: layoutId === "E02" ? { title: "Тёплые оттенки", description: "Палитра светлого интерьера" }
-      : layoutId === "M01" ? { title: "Светлый дуб", description: "Натуральная фактура для фасадов" } : {},
+      : layoutId === "M01" ? { title: "Светлый дуб", description: "Натуральная фактура для фасадов" }
+      : layoutId === "F02" ? { title: "Красота в простоте.", description: "BALANS / INTERIOR STUDIES" } : {},
     motion: layoutId === "S01" ? { main: "pan-x", detail: "zoom-out" }
       : { main: layoutId === "E02" ? "reveal" : "zoom-in" },
     transition: layoutId === "E02" ? { id: "crossfade", durationInFrames: 12 }
       : layoutId === "M01" ? { id: "reveal", durationInFrames: 12 } : { id: "cut" },
-    layoutParams: layoutId === "M01" ? { index: 1, count: 3 } : {},
+    layoutParams: layoutId === "M01" ? { index: 1, count: 3 }
+      : layoutId === "F02" ? { appearance: "gradient", alignment: "left", textColor: "light" } : {},
   };
 }
 export const demoScenes = (Object.keys(layouts) as LayoutId[]).map((id) => demoScene(id));
