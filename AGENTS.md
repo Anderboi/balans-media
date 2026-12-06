@@ -1,12 +1,64 @@
 # Balans Media
 
-Русскоязычная редакционная система для автора контента бренда Balans. Рабочая папка проекта — `E:\repositories\balans-media`.
+Русскоязычная редакционная система для автора контента бренда Balans. Рабочая папка проекта — `E:\repositories\balans-media`. Состояние зафиксировано на контрольном коммите `a0ba400`.
 
-- Начинай с `docs/PROGRESS.md` и документа для текущей области.
-- Держи правила редакционного домена отдельно от Next.js, React и адаптеров хранения.
-- Используй токены Balans, доступную навигацию и короткие подписи на русском.
-- Добавляй миграции с проверкой RLS и целостности. Секреты храни вне репозитория. Перед работой с Supabase проверяй ID проекта `lzarofdolvjxyuvhorqa`.
-- Проверяй `npm run typecheck`, `npm run lint`, `npm test` и `npm run build`. После этапа обновляй PROGRESS и DECISIONS.
+## С чего начинать
+
+1. [docs/PROGRESS.md](docs/PROGRESS.md) — что уже сделано.
+2. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — слои, маршруты, Universal Scene Engine и хранение.
+3. [docs/ROADMAP.md](docs/ROADMAP.md) — текущий этап и очередь Layout.
+4. [docs/TESTING.md](docs/TESTING.md) — обязательные проверки и Definition of Done.
+
+Держи правила редакционного домена отдельно от Next.js, React и адаптеров хранения. Используй токены Balans, доступную навигацию и короткие подписи на русском.
+
+## Текущее состояние
+
+- Phase 2A завершена: Studio Navigation, Template Builder, пользовательские шаблоны, создание роликов из шаблонов, сохранение проектов, Supabase и экспорт MP4.
+- В Universal Scene Engine реализованы Layout v1: `F01` Full Bleed, `E02` Cinema, `S01` Duo, `M01` Material Editorial.
+- Phase 2B расширяет визуальную библиотеку. Порядок: `F02`, `F04`, `E01`, `E03`, `E06`, `S02`, `S04`, `M02`, `M03`, `M04`. Каждый Layout — отдельная задача с визуальным согласованием; следующая — `F02`.
+- В коде компоненты по умолчанию `Draft`. `Approved` — только результат явного согласования в Motion Lab, а не значение по умолчанию.
+
+## Постоянные правила
+
+1. **Переиспользуй Universal Scene Engine.** Любой новый Layout — сцена `UniversalScene`, а не новый видеодвижок. Устройство движка — в [ARCHITECTURE.md](docs/ARCHITECTURE.md#universal-scene-engine).
+2. **Новые Layout добавляй через существующий реестр.** Расширяй `layouts` в `src/lib/video/scene-registry.ts`, компонент в `src/video/universal-scene.tsx` и демо-сцену в `src/lib/video/scene-demo.ts`. Не дублируй контракт сцены.
+3. **Не создавай отдельные Remotion-композиции без обоснованной необходимости.** Для Layout уже есть `UniversalSceneV1`; отдельная композиция оправдана только принципиально иным форматом или рендером.
+4. **Не нарушай совместимость сохранённых проектов.** `content_items.video_montage`, `video_templates` и снимки `output` должны читаться после изменений. Новые поля — необязательные или со значением по умолчанию; удаление Layout, слотов и параметров требует миграции.
+5. **Не изменяй утверждённые версии Layout без версионирования.** Версия фиксируется в реестре и в ключе `layout:<id>:v<version>`. Визуальная правка утверждённого Layout без новой версии или идентификатора запрещена: сохранённые проекты используют текущую реализацию. Ограничение описано в [ARCHITECTURE.md](docs/ARCHITECTURE.md#совместимость-и-версионирование).
+6. **Используй существующие `motionDesign` и `editorialTheme`.** Цвета, поля, сетка, шрифты и безопасные зоны берутся из `src/lib/video/motion-design.ts`; не вводи параллельные токены.
+7. **Player и Renderer должны использовать общий источник данных.** `EditPlan` и `videoComposition(plan)` — единая точка для `@remotion/player` и `browserRenderProvider`. Не собирай отдельный план для экспорта.
+8. **Не подключай AI API к приложению.** Никаких ключей, SDK и сетевых вызовов моделей; будущие интеграции остаются вне клиента.
+9. **Не добавляй зависимости без необходимости.** Сначала проверь существующие пакеты и стандартные средства. Новые зависимости — только с обоснованием в задаче.
+10. **Не изменяй файлы вне текущей задачи.** Документация и проверки — часть задачи; рефакторинг соседнего кода — нет.
+11. **Не раскрывай секреты и содержимое `.env`.** В документации, логах и коммитах — только имена переменных и примеры без значений.
+12. **Не присваивай новым визуальным компонентам статус `Approved` автоматически.** Согласование выполняет человек в Motion Lab; сервер повторно проверяет статус при сохранении шаблона и создании ролика.
+13. **После каждой задачи запускай проверки.** `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`; для Layout — ещё визуальную проверку в Motion Lab и Template Builder.
+14. **Один Layout — одна задача.** Не объединяй несколько Layout и не начинай следующий до визуального согласования предыдущего.
+
+Полные проверки и Definition of Done — в [TESTING.md](docs/TESTING.md#готовность-layout).
+
+## Supabase
+
+Перед работой с Supabase проверь ID проекта `lzarofdolvjxyuvhorqa`. Добавляй миграции с проверкой RLS и целостности, секреты держи вне репозитория. Схема — в [DATA_MODEL.md](docs/DATA_MODEL.md), SQL-проверки — в [TESTING.md](docs/TESTING.md#supabase-sql).
+
+## Документация
+
+| Документ | Назначение |
+| --- | --- |
+| [docs/PROGRESS.md](docs/PROGRESS.md) | Хронология этапов и результаты проверок |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Слои, маршруты, Universal Scene Engine, хранение |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Этапы, Phase 2A/2B и очередь Layout |
+| [docs/TESTING.md](docs/TESTING.md) | Команды, тесты, визуальный QA |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Принятые решения |
+| [docs/VIDEO_ENGINE.md](docs/VIDEO_ENGINE.md) | Монтаж, Player и Renderer |
+| [docs/MOTION_TEMPLATES.md](docs/MOTION_TEMPLATES.md) | Системные шаблоны и MotionTemplate |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Таблицы, RLS и хранение |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Токены и типографика |
+| [docs/PRD.md](docs/PRD.md) | Требования к продукту |
+| [docs/USER_FLOWS.md](docs/USER_FLOWS.md) | Пользовательские сценарии |
+| [docs/SCHEDULING.md](docs/SCHEDULING.md) | Целевой планировщик |
+
+`README.md` содержит инструкции запуска и работы с приложением; не дублируй их здесь.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
