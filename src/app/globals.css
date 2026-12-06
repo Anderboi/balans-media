@@ -136,6 +136,7 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 .idea-form textarea { resize: vertical; }
 .idea-form [aria-invalid="true"] { border-color: var(--destructive); }
 .form-error { margin-top: 6px; color: var(--destructive); font-size: 0.875rem; }
+.missing-sources { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 1.2rem; overflow-wrap: anywhere; }
 .form-actions { justify-content: flex-end; margin-top: 20px; }
 .sidebar-footer .sign-out { margin-inline-start: auto; }
 .sign-out button { padding-inline: 7px; }

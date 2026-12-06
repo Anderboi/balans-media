@@ -94,7 +94,16 @@ export async function importVideoAssets(userId: string, itemId: string, role: As
     return { asset, source };
   }));
   const localEntries = entries.filter(({ asset }) => !asset.relativePath);
-  if (localEntries.length) await storeSlideSources(userId, itemId, localEntries.map(({ asset, source }) => ({ id: asset.id, source })));
+  if (localEntries.length) {
+    await storeSlideSources(userId, itemId, localEntries.map(({ asset, source }) => ({ id: asset.id, source: { file: source.file } })));
+  }
+  // Keep a local copy even when the working folder is available. Permission to the
+  // folder can be lost after a reload, while the user expects the uploaded file to stay.
+  const folderEntries = entries.filter(({ asset }) => asset.relativePath);
+  if (folderEntries.length) {
+    await storeSlideSources(userId, itemId, folderEntries.map(({ asset, source }) => ({ id: asset.id, source: { file: source.file } })))
+      .catch(() => undefined);
+  }
   return entries;
 }
 
@@ -102,8 +111,9 @@ export async function restoreVideoAssets(userId: string, itemId: string, assets:
   const root = assets.some((asset) => asset.relativePath) ? await resolveMediaRoot(userId, "read").catch(() => null) : null;
   const found: Record<string, File> = {};
   await Promise.all(assets.map(async (asset) => {
-    const file = root && asset.relativePath ? await openRootFile(root, asset.relativePath).catch(() => undefined)
-      : await readSlideFile(userId, itemId, asset.id).catch(() => undefined);
+    const folderFile = root && asset.relativePath
+      ? await openRootFile(root, asset.relativePath).catch(() => undefined) : undefined;
+    const file = folderFile ?? await readSlideFile(userId, itemId, asset.id).catch(() => undefined);
     if (file) found[asset.id] = file;
   }));
   return found;

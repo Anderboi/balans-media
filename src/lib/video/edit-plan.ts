@@ -1,4 +1,4 @@
-import { editorialTemplate, exportPresets, materialsV2Template, type ProjectScene, type VideoProject } from "./model.ts";
+import { editorialTemplate, exportPresets, materialsV2Template, type ProjectScene, type VideoAsset, type VideoProject } from "./model.ts";
 import { buildEditorialPlan, type EditorialPlan } from "./editorial-plan.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
 import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
@@ -144,6 +144,53 @@ export function planAssetIds(plan: EditPlan) {
 
 export function missingAssets(plan: EditPlan, available: Readonly<Record<string, unknown>>) {
   return planAssetIds(plan).filter((id) => !Object.hasOwn(available, id));
+}
+
+export type MissingSource = {
+  id: string;
+  name: string;
+  kind: VideoAsset["kind"] | "unknown";
+  status: "unselected" | "unavailable";
+  references: string[];
+  action: string;
+};
+
+const audioLabels: Record<EditAudio["role"], string> = { narration: "Озвучка", music: "Музыка", sfx: "Звук" };
+
+export function describeMissingSources(plan: EditPlan, available: Readonly<Record<string, unknown>>, assets: readonly VideoAsset[]): MissingSource[] {
+  const missing = new Set(missingAssets(plan, available));
+  if (!missing.size) return [];
+  const references = new Map<string, Set<string>>();
+  const kinds = new Map<string, VideoAsset["kind"]>();
+  const add = (id: string, reference: string, kind?: VideoAsset["kind"]) => {
+    if (!missing.has(id)) return;
+    const list = references.get(id) ?? new Set<string>();
+    list.add(reference);
+    references.set(id, list);
+    if (kind && !kinds.has(id)) kinds.set(id, kind);
+  };
+  plan.scenes.forEach((scene, index) => {
+    if (scene.assetId) add(scene.assetId, scene.label ? `${index + 1} · ${scene.label}` : `Сцена ${index + 1}`,
+      scene.kind === "outro" ? undefined : scene.kind);
+  });
+  plan.universal?.forEach((scene, index) => {
+    for (const slot of Object.values(scene.mediaSlots)) add(slot.assetId, `Сцена ${index + 1} · ${scene.layoutId}`, slot.kind);
+  });
+  plan.audio.forEach((track) => add(track.assetId, `Аудио · ${audioLabels[track.role]}`, "audio"));
+  return [...missing].map((id) => {
+    const asset = assets.find((entry) => entry.id === id);
+    const unselected = id === "unassigned";
+    return {
+      id,
+      name: unselected ? "Исходник не выбран" : asset?.name ?? `Исходник ${id.slice(0, 8)}`,
+      kind: asset?.kind ?? kinds.get(id) ?? "unknown",
+      status: unselected ? "unselected" : "unavailable",
+      references: [...(references.get(id) ?? ["Общий план"])],
+      action: unselected ? "Выберите файл в слоте."
+        : asset?.relativePath ? "Восстановите доступ к рабочей папке или замените файл."
+        : "Загрузите файл повторно или замените его.",
+    };
+  });
 }
 
 export function audioVolume(track: EditAudio, frame: number, narration: EditAudio | undefined) {

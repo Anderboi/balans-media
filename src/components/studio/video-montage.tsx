@@ -8,6 +8,7 @@ import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
 import { EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
+import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
@@ -15,7 +16,7 @@ import { contentPath, folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, openRootFile, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
-import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
+import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
 import { defaultMaterialsV2, editorialTemplate, exportPresets, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
 import { browserRenderProvider } from "@/video/browser-renderer";
@@ -75,6 +76,7 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const [output, setOutput] = useState(outputPath);
   const [selected, setSelected] = useState<string | undefined>(project.scenes[0]?.id);
   const [files, setFiles] = useState<FileMap>({});
+  const [restoring, setRestoring] = useState(true);
   const [assembly, setAssembly] = useState<Assembly>();
   const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
   const [working, setWorking] = useState(false);
@@ -98,13 +100,16 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
   const fonts = materials?.fonts ?? defaultMaterialsFonts;
   const active = draft.scenes.find((scene) => scene.id === selected);
   const activeAsset = draft.assets.find((asset) => asset.id === active?.assetId);
-  const missing = assembly && urls ? missingAssets(assembly.plan, urls) : [];
-  const preview = assembly && urls && !missing.length && !assembly.plan.issues.some(({ level }) => level === "error") ? assembly.plan : null;
+  const missing = assembly && urls && !restoring ? missingAssets(assembly.plan, urls) : [];
+  const missingDetails = assembly && urls && !restoring ? describeMissingSources(assembly.plan, urls, draft.assets) : [];
+  const preview = assembly && urls && !restoring && !missing.length && !assembly.plan.issues.some(({ level }) => level === "error") ? assembly.plan : null;
 
   useEffect(() => {
     let live = true;
     void restoreVideoAssets(userId, itemId, project.assets).then((found) => {
       if (live) setFiles((current) => ({ ...found, ...current }));
+    }).catch(() => undefined).finally(() => {
+      if (live) setRestoring(false);
     });
     return () => { live = false; };
   }, [itemId, project.assets, userId]);
@@ -242,6 +247,11 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
       return;
     }
     const plan = template.build(validation.data);
+    const absent = missingAssets(plan, urls ?? {});
+    if (absent.length) {
+      const found = await restoreVideoAssets(userId, itemId, draft.assets.filter(({ id }) => absent.includes(id)));
+      if (Object.keys(found).length) setFiles((current) => ({ ...found, ...current }));
+    }
     setAssembly({ project: draft, plan: editorial ? await prepareEditorialTypography(plan) : plan });
   }
 
@@ -353,10 +363,11 @@ export function VideoMontage({ userId, itemId, title, revision, project, outputP
           style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
         {!assembly && <p className="studio-empty">Соберите монтаж, чтобы увидеть ролик.</p>}
         {assembly && assembly.project !== draft && <p className="muted">Обновите монтаж для предпросмотра новых настроек.</p>}
-        {missing.length > 0 && <p className="form-error" role="status">Подключите недостающие исходники через «Заменить» или восстановите доступ к рабочей папке.</p>}
+        <SourcesStatus restoring={restoring} allAvailable={Boolean(preview)} />
+        {!restoring && <MissingSources sources={missingDetails} />}
         {assembly?.plan.issues.map((issue, index) => <p key={index} className={issue.level === "error" ? "form-error" : "muted"}>{issue.message}</p>)}
         <div className="studio-actions montage-controls">
-          <Button disabled={working} onClick={() => perform(assemble)}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>
+          <Button disabled={working || restoring} onClick={() => perform(assemble)}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>
           <Button variant="outline" disabled={working || draft === saved} onClick={() => perform(async () => { await persist(draft); report("Монтаж сохранён."); })}>Сохранить проект</Button>
           <Button variant="outline" disabled={working || !preview || assembly?.project !== draft} onClick={() => perform(render)}>Экспортировать MP4</Button>
           {progress !== undefined && <Button variant="ghost" onClick={() => abort.current?.abort()}>Отменить рендер</Button>}

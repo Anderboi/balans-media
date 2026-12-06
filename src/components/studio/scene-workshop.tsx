@@ -9,7 +9,8 @@ import { CaptionInputs } from "@/components/studio/caption-inputs";
 import { importVideoAssets, inspectVideoAsset, restoreVideoAssets, videoAccept } from "@/lib/video/browser-assets";
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { demoAssets, demoScene, demoUrls } from "@/lib/video/scene-demo";
-import { missingAssets, type EditPlan } from "@/lib/video/edit-plan";
+import { describeMissingSources, missingAssets, type EditPlan } from "@/lib/video/edit-plan";
+import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import type { VideoAsset, VideoProject } from "@/lib/video/model";
 import { layouts, mediaDefinitions, motions, textDefinitions, transitions, type LayoutId, type MotionId, type SceneSpec } from "@/lib/video/scene-registry";
 import { approvalBlockers, toDefinition, type ApprovalMap, type TemplateRecord } from "@/lib/video/video-template";
@@ -30,6 +31,7 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
   const [version, setVersion] = useState(template?.record?.version ?? video?.revision);
   const [assets, setAssets] = useState<VideoAsset[]>(template ? demoAssets : video?.project.assets ?? []);
   const [urls, setUrls] = useState<Record<string, string>>(template ? demoUrls : {});
+  const [restoring, setRestoring] = useState(Boolean(video));
   const [prepared, setPrepared] = useState<{ source: EditPlan; plan: EditPlan }>();
   const [availableLayout, setLayout] = useState<LayoutId>("F01");
   const [busy, setBusy] = useState(false);
@@ -43,8 +45,9 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
   const index = scenes.findIndex((entry) => entry === scene);
   const plan = prepared?.source === raw ? prepared.plan : undefined;
   const missing = missingAssets(raw, urls);
+  const missingDetails = describeMissingSources(raw, urls, assets);
   const blockers = template ? approvalBlockers(toDefinition(scenes, experimental), template.approvals) : [];
-  const ready = plan && !plan.issues.some(({ level }) => level === "error") && missing.length === 0 && !blockers.length;
+  const ready = plan && !restoring && !plan.issues.some(({ level }) => level === "error") && missing.length === 0 && !blockers.length;
   const allowed = (kind: "layout" | "motion", id: LayoutId | MotionId, componentVersion: number) => {
     const status = template?.approvals[`${kind}:${id}:v${componentVersion}`] ?? "Draft";
     return status === "Approved" || (experimental && status === "Draft");
@@ -70,7 +73,8 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
         return [id, url];
       }));
       setUrls((current) => ({ ...restored, ...current }));
-    }).catch(() => { if (active) setFeedback("Часть исходников недоступна на этом устройстве."); });
+    }).catch(() => { if (active) setFeedback("Часть исходников недоступна на этом устройстве."); })
+      .finally(() => { if (active) setRestoring(false); });
     return () => { active = false; };
   }, [userId, video]);
   useEffect(() => {
@@ -194,10 +198,10 @@ export function SceneWorkshop({ userId, template, video }: { userId: string; tem
         <h2>Предпросмотр</h2>
         {blockers.length > 0 && <p className="form-error" role="status">Недоступные компоненты — {blockers.join(", ")}.</p>}
         {ready && scene ? <LabPlayer plan={plan} urls={urls} selected={scene.id} safe={false} slots={false} />
-          : <p className={styles.placeholder}>{video ? "Заполните обязательные слоты" : "Добавьте сцену для предпросмотра"}</p>}
+          : <p className={styles.placeholder}>{restoring ? "Исходники восстанавливаются…" : video ? "Заполните обязательные слоты" : "Добавьте сцену для предпросмотра"}</p>}
         {(video || scenes.length > 0) && plan?.issues.map(({ message }, i) => <p key={i} className="muted">{message}</p>)}
-        {video && missing.length > 0 && !raw.issues.some(({ level }) => level === "error") &&
-          <p className="muted">Некоторые файлы недоступны на этом устройстве. Загрузите их повторно.</p>}
+        <SourcesStatus restoring={restoring} allAvailable={Boolean(video) && Boolean(ready)} />
+        {!restoring && video && missing.length > 0 && <MissingSources sources={missingDetails} />}
         <div className={styles.controls}>
           <Button disabled={busy || !scenes.length || blockers.length > 0 || Boolean(template && !title.trim())} onClick={() => void perform(save)}>
             {template ? "Сохранить шаблон" : "Сохранить проект"}
