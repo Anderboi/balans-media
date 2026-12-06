@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { MaterialEditor } from "@/components/studio/material-editor";
 import { Workspace } from "@/components/workspace";
+import { StudioNav } from "@/components/studio/studio-nav";
 import { studioPackageFolder, type StudioPackage } from "@/lib/studio";
 import { publicationWorkspace, readMaterialPublications } from "@/lib/supabase/publications";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
@@ -36,7 +37,7 @@ export default async function MaterialPage({ params, searchParams }: {
   const { video_montage, ...material } = item;
   const montage = material.format === "video" ? montageSchema.safeParse(video_montage).data : undefined;
   const project = montage?.project;
-  const previewAssetId = project?.motionTemplateId === "material-editorial"
+  const previewAssetId = project?.sceneProject ? project.sceneProject.scenes[0]?.mediaSlots.main?.assetId : project?.motionTemplateId === "material-editorial"
     ? project.editorial?.intro.assetId : project?.materials?.interior ?? project?.scenes[0]?.assetId;
   const previewAsset = project?.assets.find(({ id }) => id === previewAssetId);
   const requestedPlatform = (await searchParams).platform;
@@ -44,6 +45,7 @@ export default async function MaterialPage({ params, searchParams }: {
 
   return (
     <Workspace section="studio" pageTitle={item.title} cloud={cloud}>
+      <StudioNav current="videos" />
       <MaterialEditor key={item.id} userId={identity.id} material={material} platforms={platforms} variants={variants}
         publications={publications} today={today} openPlatform={openPlatform}
         videoOutput={montage?.output?.path} videoPreviewAsset={previewAsset}

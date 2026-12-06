@@ -4,6 +4,7 @@ import { buildMaterialsSequence } from "./materials-edit.ts";
 import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
 import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
 import type { CompiledScene, universalTemplate } from "./scene-plan.ts";
+import { compileSceneTimeline } from "./scene-plan.ts";
 
 export type PlanIssue = { level: "warning" | "error"; message: string };
 export type EditScene = {
@@ -75,6 +76,7 @@ function buildClaySequence(project: VideoProject, fps: number, assets: Map<strin
 }
 
 export function buildEditPlan(project: VideoProject): EditPlan {
+  if (project.sceneProject) return { ...compileSceneTimeline(project.sceneProject.scenes, project.assets), title: project.title };
   if (project.motionTemplateId === editorialTemplate) return buildEditorialPlan(project);
   const { width, height, fps } = exportPresets[project.preset];
   const frames = (ms: number) => Math.round(ms * fps / 1000);

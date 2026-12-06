@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { relativeSegments } from "../file-layout.ts";
 import { videoFonts, type VideoFont } from "./fonts.ts";
+import { sceneProjectSchema } from "./video-template.ts";
 
 export const exportPresets = {
   vertical: { label: "9:16 · 1080 × 1920", width: 1080, height: 1920, fps: 30, codec: "h264", audioCodec: "aac" },
@@ -114,6 +115,7 @@ export const videoProjectSchema = z.object({
   narration: audioSchema.nullable(), music: audioSchema.nullable(), captions: z.array(captionSchema).max(1500),
   materials: materialsSchema.optional(),
   editorial: editorialSchema.optional(),
+  sceneProject: sceneProjectSchema.optional(),
 }).refine((value) => JSON.stringify(value).length <= 200_000)
   .refine((value) => value.motionTemplateId === editorialTemplate
     ? Boolean(value.editorial) && value.preset === "vertical"

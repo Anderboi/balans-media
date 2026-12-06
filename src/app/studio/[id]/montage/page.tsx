@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { Workspace } from "@/components/workspace";
 import { VideoMontage } from "@/components/studio/video-montage";
+import { StudioNav } from "@/components/studio/studio-nav";
+import { SceneWorkshop } from "@/components/studio/scene-workshop";
 import { findWorkspace } from "@/lib/supabase/ideas";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
 import { studioPackageFolder, type StudioPackage } from "@/lib/studio";
@@ -24,9 +26,12 @@ export default async function MontagePage({ params }: { params: Promise<{ id: st
   const { data: pack } = item.package_id ? await client.from("content_packages").select("id,title,folder_name")
     .eq("workspace_id", workspace).eq("id", item.package_id).maybeSingle<StudioPackage>() : { data: null };
   const saved = montageSchema.safeParse(item.video_montage);
+  const project = saved.data?.project ?? newProject(item.title);
   return <Workspace section="studio" pageTitle="Монтаж" cloud={{ userId: identity.id, ideas: [], failed: false }}>
-    <VideoMontage itemId={id.data} userId={identity.id} title={item.title} revision={item.revision}
-      project={saved.data?.project ?? newProject(item.title)} outputPath={saved.data?.output?.path}
+    <StudioNav current="videos" />
+    {project.sceneProject ? <SceneWorkshop userId={identity.id} video={{ itemId: id.data, project, revision: item.revision }} /> : <VideoMontage itemId={id.data} userId={identity.id} title={item.title} revision={item.revision}
+      project={project} outputPath={saved.data?.output?.path}
       packageFolder={pack ? studioPackageFolder(pack) : undefined} />
+    }
   </Workspace>;
 }

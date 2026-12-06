@@ -1,0 +1,5 @@
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(236px, 100%), 1fr)); gap: 18px; margin-block: 16px 30px; }
+.card { border: 1px solid var(--border); padding: 14px; min-width: 0; border-radius: 8px; }
+.card img { display: block; width: 100%; aspect-ratio: 3 / 2; height: auto; object-fit: cover; background: var(--muted); }
+.card h3 { margin: 12px 0 4px; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }

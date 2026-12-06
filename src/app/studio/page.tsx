@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { StudioNav } from "@/components/studio/studio-nav";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { StudioLibrary } from "@/components/studio/library";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Studio" };
 
 export default async function StudioPage({ searchParams }: { searchParams: Promise<{ idea?: string }> }) {
   const supabase = await createSupabase("read");
-  if (!supabase) return <Workspace section="studio"><MotionLabLink /></Workspace>;
+  if (!supabase) return <Workspace section="studio"><StudioNav current="videos" /></Workspace>;
   const identity = await getIdentity(supabase);
   if (!identity) redirect("/login");
   const cloud = { userId: identity.id, ideas: [], failed: false };
@@ -29,13 +29,13 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
   );
   const data = await Promise.all([studio, readPlatforms(supabase)]).catch(() => null);
   if (!data) {
-    return <Workspace section="studio" cloud={cloud}><MotionLabLink /><p role="alert" className="studio-empty">Не удалось загрузить Studio. Обновите страницу.</p></Workspace>;
+    return <Workspace section="studio" cloud={cloud}><StudioNav current="videos" /><p role="alert" className="studio-empty">Не удалось загрузить Studio. Обновите страницу.</p></Workspace>;
   }
   const [[packages, items, idea], platforms] = data;
   const titles = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, "ru");
   return (
     <Workspace section="studio" cloud={cloud}>
-      <MotionLabLink />
+      <StudioNav current="videos" />
       {source.success && !idea && <p className="form-error" role="status">Исходная идея недоступна.</p>}
       <StudioLibrary key={idea?.id ?? "standalone"} userId={identity.id}
         platforms={platforms}
@@ -43,8 +43,4 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
         idea={idea ? { id: idea.id, title: idea.title } : null} />
     </Workspace>
   );
-}
-
-function MotionLabLink() {
-  return <div className="studio-meta"><Link className="section-link" href="/studio/motion-lab">Motion Lab →</Link></div>;
 }

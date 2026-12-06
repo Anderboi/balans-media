@@ -1,12 +1,14 @@
 "use client";
 
 import { Player, type PlayerRef } from "@remotion/player";
+import { saveMotionApproval } from "@/app/studio/template-actions";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { inspectVideoAsset, videoAccept } from "@/lib/video/browser-assets";
 import type { EditPlan } from "@/lib/video/edit-plan";
 import { approvalKey, readApproval, subscribeApprovals, writeApproval, type ApprovalEntry } from "@/lib/video/scene-approvals";
+import type { ApprovalMap } from "@/lib/video/video-template";
 import { demoAssets, demoScene, demoScenes, demoUrls } from "@/lib/video/scene-demo";
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { layouts, mediaDefinitions, motions, sceneFormat, statuses, textDefinitions, themes, transitions,
@@ -20,23 +22,34 @@ type Category = "layouts" | "motion" | "transitions" | "themes";
 const categories: Record<Category, string> = { layouts: "Макеты", motion: "Движение", transitions: "Переходы", themes: "Темы" };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : "Не удалось выполнить действие.";
 
-function RegistryStatus({ userId, id, label, entry, onError }: {
-  userId: string; id: string; label: string; entry: ApprovalEntry; onError: (message: string) => void;
+function RegistryStatus({ userId, id, label, entry, onError, approvals }: {
+  userId: string; id: string; label: string; entry: ApprovalEntry; onError: (message: string) => void; approvals: ApprovalMap;
 }) {
   const key = approvalKey(userId, id, entry.version);
-  const status = useSyncExternalStore(subscribeApprovals, () => readApproval(key, entry.status), () => entry.status);
+  const local = useSyncExternalStore(subscribeApprovals, () => readApproval(key, entry.status), () => entry.status);
+  const [saved, setSaved] = useState<ApprovalMap[string]>();
+  const [pending, setPending] = useState(false);
+  const status = userId === "local" ? local : saved ?? approvals[`${id}:v${entry.version}`] ?? entry.status;
   return <label className={styles.label}>{label} · v{entry.version}
-    <select value={status} aria-label={`Статус ${label}`} onChange={(event) => {
+    <select value={status} disabled={pending} aria-label={`Статус ${label}`} onChange={async (event) => {
+      const next = event.target.value;
       try {
-        writeApproval(key, event.target.value);
+        if (userId === "local") writeApproval(key, next);
+        else {
+          setPending(true);
+          const result = await saveMotionApproval(userId, `${id}:v${entry.version}`, next);
+          if (result.error) onError(result.error);
+          else setSaved(result.status);
+        }
       } catch { onError("Браузер не смог сохранить статус."); }
+      finally { setPending(false); }
     }}>
       {statuses.map((status) => <option key={status}>{status}</option>)}
     </select>
   </label>;
 }
 
-function LabPlayer({ plan, urls, selected, safe, slots }: {
+export function LabPlayer({ plan, urls, selected, safe, slots }: {
   plan: EditPlan; urls: Record<string, string>; selected: string; safe: boolean; slots: boolean;
 }) {
   const ref = useRef<PlayerRef>(null);
@@ -70,7 +83,7 @@ function LabPlayer({ plan, urls, selected, safe, slots }: {
   </>;
 }
 
-export function MotionLab({ userId }: { userId: string }) {
+export function MotionLab({ userId, approvals = {} }: { userId: string; approvals?: ApprovalMap }) {
   const [scenes, setScenes] = useState(demoScenes);
   const [selected, setSelected] = useState(demoScenes[0].id);
   const [assets, setAssets] = useState(demoAssets);
@@ -185,7 +198,7 @@ export function MotionLab({ userId }: { userId: string }) {
         {category === "layouts" && (Object.keys(layouts) as LayoutId[]).map((id) => (
           <div className={styles.entry} key={id}>
             <Button variant="outline" aria-pressed={scene.layoutId === id} disabled={busy} onClick={() => changeLayout(id)}>{id} · {layouts[id].title}</Button>
-            <RegistryStatus userId={userId} id={`layout:${id}`} label={id} entry={layouts[id]} onError={setMessage} />
+            <RegistryStatus userId={userId} id={`layout:${id}`} label={id} entry={layouts[id]} onError={setMessage} approvals={approvals} />
           </div>
         ))}
         {category === "motion" && <>
@@ -196,7 +209,7 @@ export function MotionLab({ userId }: { userId: string }) {
             <Button variant="outline" aria-pressed={(scene.motion[activeMotionSlot] ?? "static") === id}
               disabled={busy || (motions[id].needsCover && scene.mediaSlots[activeMotionSlot].fit !== "cover")}
               onClick={() => change({ motion: { ...scene.motion, [activeMotionSlot]: id } })}>{motions[id].title}</Button>
-            <RegistryStatus userId={userId} id={`motion:${id}`} label={motions[id].title} entry={motions[id]} onError={setMessage} />
+            <RegistryStatus userId={userId} id={`motion:${id}`} label={motions[id].title} entry={motions[id]} onError={setMessage} approvals={approvals} />
           </div>)}
         </>}
         {category === "transitions" && (Object.keys(transitions) as (keyof typeof transitions)[]).map((id) => (
