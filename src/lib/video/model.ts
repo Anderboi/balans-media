@@ -49,6 +49,30 @@ export const editorialTemplate = "material-editorial";
 export const editorialV2Template = "material-editorial-v2";
 export const maxEditorialMaterials = 20;
 export const minEditorialSceneMs = 800;
+export const editorialBeatCounts = [1, 2, 3, 4, 6, 8, 12, 16] as const;
+export type EditorialBeatCount = (typeof editorialBeatCounts)[number];
+const editorialBeatCountSchema = z.union([
+  z.literal(1), z.literal(2), z.literal(3), z.literal(4),
+  z.literal(6), z.literal(8), z.literal(12), z.literal(16),
+]);
+const editorialRhythmBeatsSchema = z.object({
+  intro: editorialBeatCountSchema.default(4),
+  board: editorialBeatCountSchema.default(4),
+  detail: editorialBeatCountSchema.default(4),
+  outro: editorialBeatCountSchema.default(8),
+});
+const editorialRhythmSchema = z.object({
+  enabled: z.boolean().default(false),
+  bpm: z.number().int().min(50).max(180).default(120),
+  firstBeatMs: z.number().int().min(0).max(86_400_000).default(0),
+  beats: editorialRhythmBeatsSchema.default({ intro: 4, board: 4, detail: 4, outro: 8 }),
+});
+export type EditorialRhythm = z.infer<typeof editorialRhythmSchema>;
+export type EditorialBeats = EditorialRhythm["beats"];
+export const defaultEditorialRhythm: EditorialRhythm = {
+  enabled: false, bpm: 120, firstBeatMs: 0, beats: { intro: 4, board: 4, detail: 4, outro: 8 },
+};
+
 export const editorialBrandAligns = ["left", "center", "right"] as const;
 export type EditorialBrandAlign = (typeof editorialBrandAligns)[number];
 const editorialBrandingSchema = z.object({
@@ -82,7 +106,10 @@ const editorialSchema = z.object({
     title: z.string().max(100), cta: z.string().max(160), durationMs: z.number().int().min(minEditorialSceneMs).max(60_000),
     branding: editorialBrandingSchema.optional(),
   }),
-  music: z.object({ startMs: z.number().int().min(0).max(86_400_000), fadeInMs: z.number().int().min(0).max(60_000), fadeOutMs: z.number().int().min(0).max(60_000) }),
+  music: z.object({
+    startMs: z.number().int().min(0).max(86_400_000), fadeInMs: z.number().int().min(0).max(60_000), fadeOutMs: z.number().int().min(0).max(60_000),
+    rhythm: editorialRhythmSchema.optional(),
+  }),
 });
 export type EditorialSettings = z.infer<typeof editorialSchema>;
 export type EditorialMedia = z.infer<typeof editorialMediaSchema>;
@@ -106,7 +133,8 @@ export function newEditorialSettingsV2(): EditorialSettings {
     board: { ...newEditorialMedia(2000), fit: "cover", title: "", caption: "" },
     items: [],
     outro: { title: "Сохраните подборку", cta: "", durationMs: 3000, branding: { ...disabledEditorialBranding } },
-    music: { startMs: 0, fadeInMs: 300, fadeOutMs: 600 },
+    music: { startMs: 0, fadeInMs: 300, fadeOutMs: 600,
+      rhythm: { ...defaultEditorialRhythm, beats: { ...defaultEditorialRhythm.beats } } },
   };
 }
 const captionSchema = z.object({

@@ -1,0 +1,54 @@
+{
+  "video": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "frames": 578,
+    "durationSeconds": 19.2667,
+    "codec": "avc1.640c28",
+    "fileBytes": 3334751
+  },
+  "audio": {
+    "codec": "mp4a.40.2",
+    "sampleRate": 48000,
+    "channels": 2,
+    "durationSeconds": 19.2853
+  },
+  "rhythm": {
+    "bpm": 128,
+    "beatDurationMs": 468.75,
+    "firstBeatMs": 500,
+    "musicStartMs": 0,
+    "leadInMs": 500,
+    "totalBeats": 40,
+    "totalMs": 19250,
+    "totalFrames": 578
+  },
+  "cuts": [
+    {
+      "from": "editorial-intro",
+      "to": "editorial-board",
+      "frame": 71,
+      "timeSeconds": 2.3667,
+      "beatSeconds": 2.375,
+      "deltaMs": 8.3
+    },
+    {
+      "from": "editorial-board",
+      "to": "material-01",
+      "frame": 128,
+      "timeSeconds": 4.2667,
+      "beatSeconds": 4.25,
+      "deltaMs": 16.7
+    },
+    {
+      "from": "material-04",
+      "to": "editorial-outro",
+      "frame": 465,
+      "timeSeconds": 15.5,
+      "beatSeconds": 15.5,
+      "deltaMs": 0
+    }
+  ],
+  "note": "Все склейки лежат в пределах одного кадра 30 FPS от музыкальной границы. MP4 содержит AAC-аудио; клик-трек 128 BPM начинается с доли 0,50 с."
+}

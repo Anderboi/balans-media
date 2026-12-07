@@ -22,7 +22,8 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
-import { defaultMaterialsV2, editorialTemplate, editorialV2Template, exportPresets, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { defaultEditorialRhythm, defaultMaterialsV2, editorialBeatCounts, editorialTemplate, editorialV2Template, exportPresets, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialBeatCount, type EditorialRhythm, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { planEditorialRhythm, type EditorialRhythmScene } from "@/lib/video/editorial-rhythm";
 import { platformGuideDisclaimer, safeZoneHints, safeZoneLabels, safeZoneModes, type SafeZoneMode } from "@/lib/video/safe-zones";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { browserRenderProvider } from "@/video/browser-renderer";
@@ -32,6 +33,14 @@ import { prepareEditorialTypography } from "@/video/editorial-typography";
 type FileMap = Record<string, File>;
 type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot; sound?: string; editorial?: EditorialSlot };
 type Assembly = { project: VideoProject; plan: EditPlan };
+
+const rhythmSeconds = (ms: number) => `${(ms / 1000).toFixed(2).replace(".", ",")} с`;
+
+function describeRhythmScene(scene: EditorialRhythmScene) {
+  const beats = scene.corrected ? `${scene.requestedBeats} → ${scene.actualBeats}` : `${scene.actualBeats}`;
+  const correction = scene.corrected ? ` · мин. ${rhythmSeconds(scene.minimumMs)}` : "";
+  return `${beats} уд. · ${rhythmSeconds(scene.endMs - scene.startMs)}${correction}`;
+}
 
 function useFileUrls(files: FileMap) {
   const [resolved, setResolved] = useState<{ input: FileMap; urls: Record<string, string> }>();
@@ -104,6 +113,34 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const editorialV2 = draft.motionTemplateId === editorialV2Template;
   const editorial = draft.motionTemplateId === editorialTemplate || editorialV2 ? draft.editorial : undefined;
   const editorialBranding = editorial ? editorial.outro.branding ?? legacyEditorialBranding : undefined;
+  const rhythmSettings = editorial?.music.rhythm ?? defaultEditorialRhythm;
+  const rhythmPlan = useMemo(() => {
+    if (!editorialV2 || !editorial) return undefined;
+    const bpm = editorial.music.rhythm?.bpm ?? defaultEditorialRhythm.bpm;
+    return bpm >= 50 && bpm <= 180 ? planEditorialRhythm(editorial, 30).plan : undefined;
+  }, [editorial, editorialV2]);
+  const musicAsset = draft.music ? draft.assets.find(({ id }) => id === draft.music?.assetId) : undefined;
+  const introRhythm = rhythmPlan?.scenes.find(({ type }) => type === "intro");
+  const boardRhythm = rhythmPlan?.scenes.find(({ type }) => type === "board");
+  const detailRhythms = rhythmPlan?.scenes.filter(({ type }) => type === "detail") ?? [];
+  const outroRhythms = rhythmPlan?.scenes.filter(({ type }) => type === "outro") ?? [];
+  const musicAvailableMs = musicAsset?.durationMs === null || musicAsset?.durationMs === undefined
+    ? undefined : Math.max(0, musicAsset.durationMs - (editorial?.music.startMs ?? 0));
+  const musicTooShort = Boolean(rhythmSettings.enabled && rhythmPlan && musicAvailableMs !== undefined
+    && rhythmPlan.totalMs > musicAvailableMs);
+  const bpmOutOfRange = rhythmSettings.bpm < 50 || rhythmSettings.bpm > 180;
+  const firstBeatOut = Boolean(rhythmSettings.enabled && musicAsset && musicAsset.durationMs !== null
+    && rhythmSettings.firstBeatMs >= musicAsset.durationMs);
+  const shortClips = editorial ? editorial.items.flatMap((item, index) => {
+    const asset = draft.assets.find(({ id }) => id === item.media.assetId);
+    const scene = detailRhythms[index];
+    if (asset?.kind !== "video" || !scene || !rhythmSettings.enabled) return [];
+    const availableMs = (item.media.endMs ?? asset.durationMs ?? 0) - item.media.trimMs;
+    const neededMs = scene.endMs - scene.startMs;
+    return availableMs < neededMs
+      ? [`Материал ${index + 1}: клип короче музыкальной сцены на ${rhythmSeconds(neededMs - availableMs)}.`]
+      : [];
+  }) : [];
   const materials = draft.motionTemplateId === "clay-story" || draft.motionTemplateId === editorialTemplate || editorialV2 ? undefined : draft.materials;
   const settingsV2 = materials?.version2 ?? defaultMaterialsV2;
   const whoosh = draft.assets.find(({ id }) => id === materials?.version2?.whoosh);
@@ -299,6 +336,15 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
 
   function changeEditorial(value: EditorialSettings) {
     setDraft((current) => withoutUnusedAssets({ ...current, editorial: value }));
+  }
+
+  function changeRhythm(value: EditorialRhythm) {
+    if (!editorial) return;
+    changeEditorial({ ...editorial, music: { ...editorial.music, rhythm: value } });
+  }
+
+  function changeRhythmBeat(field: keyof EditorialRhythm["beats"], value: EditorialBeatCount) {
+    changeRhythm({ ...rhythmSettings, beats: { ...rhythmSettings.beats, [field]: value } });
   }
 
   async function assemble() {
@@ -581,6 +627,68 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
                 <li key={id}>{name || `Материал ${index + 1}`}</li>)}</ol>}
             </fieldset>
           </>}
+          {editorialV2 && editorial && <fieldset className="idea-form montage-scene-settings">
+            <legend>Музыка и ритм</legend>
+            <p className="muted">Файл: {musicAsset?.name ?? "не выбран"}</p>
+            <label className="montage-check"><input type="checkbox" checked={rhythmSettings.enabled}
+              onChange={(event) => changeRhythm({ ...rhythmSettings, enabled: event.target.checked })} />
+              Синхронизировать сцены с музыкой</label>
+            <label className="montage-caption-field">Темп, BPM
+              <input type="number" min="50" max="180" step="1" value={rhythmSettings.bpm}
+                onChange={(event) => {
+                  const value = event.target.valueAsNumber;
+                  if (Number.isFinite(value)) changeRhythm({ ...rhythmSettings, bpm: Math.round(value) });
+                }} />
+            </label>
+            {bpmOutOfRange && <p className="form-error">BPM должен быть от 50 до 180.</p>}
+            {rhythmPlan && <p className="muted">Один удар — {Math.round(rhythmPlan.beatDurationMs)} мс.</p>}
+            <SecondsField label="Первая доля в файле, с" value={rhythmSettings.firstBeatMs} min={0}
+              max={musicAsset?.durationMs ?? undefined}
+              onChange={(value) => changeRhythm({ ...rhythmSettings, firstBeatMs: value ?? 0 })} />
+            <label className="montage-caption-field">
+              Intro{rhythmSettings.enabled && introRhythm ? ` · ${describeRhythmScene(introRhythm)}` : ""}
+              <select value={rhythmSettings.beats.intro} disabled={bpmOutOfRange}
+                onChange={(event) => changeRhythmBeat("intro", Number(event.target.value) as EditorialBeatCount)}>
+                {editorialBeatCounts.map((beats) => <option key={beats} value={beats}>{beats} уд.</option>)}
+              </select>
+            </label>
+            <label className="montage-caption-field">
+              Material Board{rhythmSettings.enabled && boardRhythm ? ` · ${describeRhythmScene(boardRhythm)}` : ""}
+              <select value={rhythmSettings.beats.board} disabled={bpmOutOfRange}
+                onChange={(event) => changeRhythmBeat("board", Number(event.target.value) as EditorialBeatCount)}>
+                {editorialBeatCounts.map((beats) => <option key={beats} value={beats}>{beats} уд.</option>)}
+              </select>
+            </label>
+            <label className="montage-caption-field">
+              Material Detail{rhythmSettings.enabled && detailRhythms[0] ? ` · ${describeRhythmScene(detailRhythms[0])}` : ""}
+              <select value={rhythmSettings.beats.detail} disabled={bpmOutOfRange}
+                onChange={(event) => changeRhythmBeat("detail", Number(event.target.value) as EditorialBeatCount)}>
+                {editorialBeatCounts.map((beats) => <option key={beats} value={beats}>{beats} уд.</option>)}
+              </select>
+            </label>
+            <p className="muted">Секунды отдельного материала сохраняются для режима без синхронизации; при включённой синхронизации используется общий ритм Material Detail.</p>
+            <label className="montage-caption-field">
+              Outro{rhythmSettings.enabled && outroRhythms[0]
+                ? ` · ${describeRhythmScene(outroRhythms[0])}${outroRhythms.length > 1 ? ` × ${outroRhythms.length}` : ""}`
+                : ""}
+              <select value={rhythmSettings.beats.outro} disabled={bpmOutOfRange}
+                onChange={(event) => changeRhythmBeat("outro", Number(event.target.value) as EditorialBeatCount)}>
+                {editorialBeatCounts.map((beats) => <option key={beats} value={beats}>{beats} уд.</option>)}
+              </select>
+            </label>
+            {rhythmSettings.enabled && rhythmPlan && <>
+              <p className="muted">Первая доля в ролике: {rhythmSeconds(rhythmPlan.leadInMs)} · всего {rhythmPlan.totalBeats} ударов.</p>
+              <p className="muted">Intro: {introRhythm ? describeRhythmScene(introRhythm) : "—"}</p>
+              <p className="muted">Board: {boardRhythm ? describeRhythmScene(boardRhythm) : "—"}</p>
+              <p className="muted">Material Detail: {detailRhythms.length} × {detailRhythms[0] ? describeRhythmScene(detailRhythms[0]) : "—"}</p>
+              {outroRhythms.map((scene) => <p key={scene.label} className="muted">{scene.label}: {describeRhythmScene(scene)}</p>)}
+              <p><strong>Итого: {rhythmSeconds(rhythmPlan.totalMs)} · {rhythmPlan.totalFrames} кадров</strong></p>
+            </>}
+            {rhythmSettings.enabled && !draft.music && <p className="form-error">Музыка не выбрана — синхронизация не применяется.</p>}
+            {firstBeatOut && <p className="form-error">Первая доля выходит за пределы музыкального файла.</p>}
+            {musicTooShort && <p className="muted">Музыка короче ролика на {rhythmSeconds((rhythmPlan?.totalMs ?? 0) - (musicAvailableMs ?? 0))}; склейки останутся по сетке.</p>}
+            {shortClips.map((warning) => <p key={warning} className="form-error">{warning}</p>)}
+          </fieldset>}
           {!editorial && (!materials || version2 || materials.finale !== "none") && <>
             <label htmlFor="motion-outro">{version2 ? "Подпись студии на карточке" : materials ? "Название проекта в финале" : "Финальная заставка"}</label>
             <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />

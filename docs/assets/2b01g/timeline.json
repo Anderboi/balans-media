@@ -1,0 +1,134 @@
+{
+  "duration": 578,
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "editorial-intro",
+      "from": 0,
+      "duration": 71
+    },
+    {
+      "id": "editorial-board",
+      "from": 71,
+      "duration": 57
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000209",
+      "from": 128,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000210",
+      "from": 212,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000211",
+      "from": 296,
+      "duration": 85
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000212",
+      "from": 381,
+      "duration": 84
+    },
+    {
+      "id": "editorial-outro",
+      "from": 465,
+      "duration": 113
+    }
+  ],
+  "rhythm": {
+    "leadInMs": 500,
+    "totalMs": 19250,
+    "totalFrames": 578,
+    "totalBeats": 40,
+    "beatDurationMs": 468.75,
+    "scenes": [
+      {
+        "type": "intro",
+        "label": "Обложка",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 4,
+        "startMs": 0,
+        "endMs": 2375,
+        "fromFrame": 0,
+        "durationFrames": 71,
+        "corrected": false
+      },
+      {
+        "type": "board",
+        "label": "Общая композиция",
+        "requestedBeats": 4,
+        "minimumMs": 1200,
+        "actualBeats": 4,
+        "startMs": 2375,
+        "endMs": 4250,
+        "fromFrame": 71,
+        "durationFrames": 57,
+        "corrected": false
+      },
+      {
+        "type": "detail",
+        "label": "Материал 1",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 4250,
+        "endMs": 7062.5,
+        "fromFrame": 128,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 2",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 7062.5,
+        "endMs": 9875,
+        "fromFrame": 212,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 3",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 9875,
+        "endMs": 12687.5,
+        "fromFrame": 296,
+        "durationFrames": 85,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 4",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 12687.5,
+        "endMs": 15500,
+        "fromFrame": 381,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "outro",
+        "label": "Финал",
+        "requestedBeats": 8,
+        "minimumMs": 3600,
+        "actualBeats": 8,
+        "startMs": 15500,
+        "endMs": 19250,
+        "fromFrame": 465,
+        "durationFrames": 113,
+        "corrected": false
+      }
+    ]
+  }
+}
