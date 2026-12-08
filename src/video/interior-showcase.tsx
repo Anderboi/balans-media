@@ -7,7 +7,8 @@ import type { InteriorPlan } from "../lib/video/interior-plan";
 import { editorialTheme as theme } from "../lib/video/motion-design";
 import { motionDesign as design } from "../lib/video/motion-design";
 import { coverTextPositions, coverVeilGradient, legacyCoverTextPositions, minimalCoverShadowGradient, minimalCoverTextPositions } from "../lib/video/interior-cover";
-import type { InteriorMedia, InteriorMotion } from "../lib/video/model";
+import { interiorMotionAt } from "../lib/video/interior-motion";
+import type { InteriorMedia } from "../lib/video/model";
 import type { VideoProps } from "./clay-story";
 import { SafeZoneGuides } from "./safe-zone-guides";
 import { VideoAudio } from "./video-audio";
@@ -16,29 +17,17 @@ const motion = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Ea
 const titleX = 120;
 const outroVeil = "linear-gradient(180deg, rgba(243,240,232,0.96) 0px, rgba(243,240,232,0.90) 380px, rgba(243,240,232,0.62) 690px, rgba(243,240,232,0) 1080px)";
 
-function interiorMotionAt(id: InteriorMotion, frame: number, duration: number) {
-  const t = Math.min(1, Math.max(0, frame / Math.max(1, duration - 1)));
-  const eased = 1 - (1 - t) ** 3;
-  switch (id) {
-    case "zoom-in": return { scale: 1 + 0.03 * eased, x: 0, y: 0 };
-    case "zoom-out": return { scale: 1.04 - 0.04 * eased, x: 0, y: 0 };
-    case "pan-x": return { scale: 1.12, x: 3.5 * (2 * t - 1), y: 0 };
-    case "pan-y": return { scale: 1.12, x: 0, y: 3.5 * (2 * t - 1) };
-    default: return { scale: 1, x: 0, y: 0 };
-  }
-}
-
 function MediaLayer({ media, source, duration, video }: {
   media: InteriorMedia; source?: string; duration: number; video?: boolean;
 }) {
   const frame = useCurrentFrame();
-  const move = interiorMotionAt(media.motion, frame, duration);
+  const move = interiorMotionAt(media.motion, media.motionIntensity, frame / Math.max(1, duration - 1), media.fit);
   const position = `${media.focusX}% ${media.focusY}%`;
   const style: CSSProperties = { width: "100%", height: "100%", objectFit: media.fit, objectPosition: position };
   if (!source) return null;
   return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
     <div style={{ position: "absolute", inset: 0, transform: `translate(${move.x}%, ${move.y}%) scale(${media.scale * move.scale})`,
-      transformOrigin: position }}>
+      transformOrigin: move.origin ?? position }}>
       {video
         ? <Video src={source} trimBefore={Math.round(media.trimMs * 30 / 1000)}
           trimAfter={Math.round((media.endMs ?? media.trimMs + duration * 1000 / 30) * 30 / 1000)}

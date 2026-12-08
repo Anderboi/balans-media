@@ -150,6 +150,8 @@ export const interiorSceneKinds = ["space", "detail", "perspective", "atmosphere
 export type InteriorSceneKind = (typeof interiorSceneKinds)[number];
 export const interiorMotions = ["still", "zoom-in", "zoom-out", "pan-x", "pan-y"] as const;
 export type InteriorMotion = (typeof interiorMotions)[number];
+export const interiorMotionIntensities = ["soft", "medium", "strong"] as const;
+export type InteriorMotionIntensity = (typeof interiorMotionIntensities)[number];
 export const interiorSceneLabels: Record<InteriorSceneKind, string> = {
   space: "Общий вид", detail: "Деталь", perspective: "Перспектива", atmosphere: "Атмосфера",
 };
@@ -170,6 +172,7 @@ const interiorMediaSchema = z.object({
   focusY: z.number().min(0).max(100).default(50),
   scale: z.number().min(1).max(3).default(1),
   motion: z.enum(interiorMotions).default("still"),
+  motionIntensity: z.enum(interiorMotionIntensities).optional(),
   volume: gain.default(0),
 });
 export type InteriorMedia = z.infer<typeof interiorMediaSchema>;
@@ -265,14 +268,14 @@ type InteriorMediaPreset = InteriorSceneKind | "cover" | "outro";
 export function newInteriorMedia(preset: InteriorMediaPreset = "space"): InteriorMedia {
   const base: InteriorMedia = {
     durationMs: interiorDefaults[preset], fit: "cover", focusX: 50, focusY: 50,
-    scale: 1, motion: "still", trimMs: 0, volume: 0,
+    scale: 1, motion: "still", motionIntensity: "soft", trimMs: 0, volume: 0,
   };
   if (preset === "cover") return { ...base, focusY: 42, motion: "zoom-in" };
   if (preset === "space") return { ...base, focusY: 46, motion: "zoom-out" };
   if (preset === "detail") return { ...base, focusX: 55, scale: 1.6 };
   if (preset === "perspective") return { ...base, focusY: 34 };
   if (preset === "atmosphere") return { ...base, motion: "zoom-in" };
-  return { ...base, focusY: 72, scale: 1.12, motion: "zoom-in" };
+  return { ...base, focusY: 72, scale: 1.12, motion: "zoom-in", motionIntensity: undefined };
 }
 
 export function newInteriorScene(kind: InteriorSceneKind, assetId?: string): InteriorScene {

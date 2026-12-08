@@ -7,17 +7,22 @@ import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { motionDesign } from "@/lib/video/motion-design";
 import { planInteriorRhythm } from "@/lib/video/interior-rhythm";
+import { applyInteriorRhythmPreset, formatPresetDuration, interiorPresetDurationMs, interiorRhythmPresetIds, interiorRhythmPresets, type InteriorRhythmPresetId } from "@/lib/video/interior-rhythm-presets";
 import {
   defaultInteriorRhythm, disabledEditorialBranding, editorialBeatCounts, interiorCoverAppearances, interiorCoverDefaults,
-  interiorCoverStyles, interiorMotions, interiorSceneKinds, minInteriorCoverMs,
+  interiorCoverStyles, interiorMotionIntensities, interiorMotions, interiorSceneKinds, minInteriorCoverMs,
   interiorSceneLabels, maxInteriorSceneMs, maxInteriorScenes, minInteriorSceneMs,
-  newInteriorMedia, newInteriorScene, type InteriorMedia, type InteriorMotion, type InteriorRhythm,
+  newInteriorMedia, newInteriorScene, type InteriorMedia, type InteriorMotion, type InteriorMotionIntensity, type InteriorRhythm,
   type InteriorCoverAppearance, type InteriorCoverStyle, type InteriorCoverTheme, type InteriorScene, type InteriorSceneKind,
   type InteriorSettings, type VideoAsset, type VideoProject,
 } from "@/lib/video/model";
 
 export type InteriorSlot = "cover" | "outro" | "music" | `scene:${string}` | `second:${string}`;
 type Music = VideoProject["music"];
+
+const motionIntensityLabels: Record<InteriorMotionIntensity, string> = {
+  soft: "Мягкое", medium: "Среднее", strong: "Выразительное",
+};
 
 const motionLabels: Record<InteriorMotion, string> = {
   still: "Без движения", "zoom-in": "Медленное приближение", "zoom-out": "Медленное отдаление",
@@ -45,9 +50,10 @@ function SourcePicker({ label, media, assets, urls, busy, onPick }: {
   </div>;
 }
 
-function MediaControls({ media, asset, showDuration = true, minDurationMs = minInteriorSceneMs, onChange }: {
+function MediaControls({ media, asset, showDuration = true, minDurationMs = minInteriorSceneMs,
+  showMotionIntensity = true, onChange }: {
   media: InteriorMedia; asset?: VideoAsset; showDuration?: boolean; minDurationMs?: number;
-  onChange: (fields: Partial<InteriorMedia>) => void;
+  showMotionIntensity?: boolean; onChange: (fields: Partial<InteriorMedia>) => void;
 }) {
   const video = asset?.kind === "video";
   return <>
@@ -70,10 +76,17 @@ function MediaControls({ media, asset, showDuration = true, minDurationMs = minI
         <input type="range" min="1" max="3" step="0.05" value={media.scale} onChange={(event) => onChange({ scale: event.target.valueAsNumber })} />
       </label>
       <label className="montage-caption-field">Движение
-        <select value={media.motion} onChange={(event) => onChange({ motion: event.target.value as InteriorMotion })}>
+        <select value={media.motion} onChange={(event) => onChange({ motion: event.target.value as InteriorMotion,
+          ...(showMotionIntensity ? { motionIntensity: media.motionIntensity ?? "soft" } : {}) })}>
           {interiorMotions.map((id) => <option key={id} value={id}>{motionLabels[id]}</option>)}
         </select>
       </label>
+      {showMotionIntensity && media.motion !== "still" && <label className="montage-caption-field">Интенсивность движения
+        <select value={media.motionIntensity ?? "soft"}
+          onChange={(event) => onChange({ motionIntensity: event.target.value as InteriorMotionIntensity })}>
+          {interiorMotionIntensities.map((id) => <option key={id} value={id}>{motionIntensityLabels[id]}</option>)}
+        </select>
+      </label>}
       {video && <>
         <SecondsField label="Начало фрагмента, с" value={media.trimMs} max={asset.durationMs ?? undefined}
           onChange={(value) => onChange({ trimMs: value ?? 0 })} />
@@ -156,6 +169,7 @@ export function InteriorInputs({ settings, assets, urls, busy, music, musicAsset
   const bpmOut = rhythm ? rhythm.bpm < 50 || rhythm.bpm > 180 : false;
   const firstBeatOut = Boolean(rhythm?.enabled && musicAsset?.durationMs && rhythm.firstBeatMs >= musicAsset.durationMs);
   const musicShort = Boolean(rhythm?.enabled && musicAvailable !== undefined && rhythmPlan.totalMs > musicAvailable);
+  const presetDurations = new Map(interiorRhythmPresetIds.map((id) => [id, interiorPresetDurationMs(settings, id)]));
 
   function changeScene(id: string, changes: Partial<InteriorScene>) {
     update({ ...settings, scenes: settings.scenes.map((scene) => scene.id === id ? { ...scene, ...changes } : scene) });
@@ -292,7 +306,25 @@ export function InteriorInputs({ settings, assets, urls, busy, music, musicAsset
     </div>
 
     <div className="montage-audio">
-      <div className="section-heading"><h3>Музыка и ритм</h3></div>
+      <div className="section-heading"><h3>Ритм монтажа</h3></div>
+    <p className="muted">Пресет один раз задаёт длительности и количество ударов. Порядок, исходники, движение, фокус, масштаб и оформление обложки сохраняются.</p>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 10 }}>
+      {interiorRhythmPresetIds.map((id: InteriorRhythmPresetId) => {
+        const preset = interiorRhythmPresets[id];
+        return <div key={id} style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 12,
+          display: "flex", flexDirection: "column", gap: 8 }}>
+          <strong>{preset.label}</strong>
+          <p className="muted" style={{ margin: 0 }}>{preset.description}</p>
+          <p className="muted" style={{ margin: 0 }}>Ожидаемая длительность: {formatPresetDuration(presetDurations.get(id) ?? 0)}</p>
+          <Button variant="outline" disabled={busy} onClick={() => {
+            if (!window.confirm(`Применить «${preset.label}»? Текущие длительности и количество ударов будут заменены.`)) return;
+            update(applyInteriorRhythmPreset(settings, id));
+          }}>Применить</Button>
+        </div>;
+      })}
+    </div>
+
+    <div className="section-heading"><h3>Музыка и ритм</h3></div>
       <Button variant="outline" disabled={busy} onClick={() => pick("music")}>{music ? "Заменить музыку" : "Добавить музыку"}</Button>
       {music
         ? <p className="muted">{musicAsset?.name ?? "файл недоступен"} · {musicAsset?.durationMs ? `${(musicAsset.durationMs / 1000).toFixed(1).replace(".", ",")} с` : "длительность неизвестна"}</p>
@@ -369,7 +401,7 @@ export function InteriorInputs({ settings, assets, urls, busy, music, musicAsset
         </label>
         <EditorialBrandingInputs branding={settings.outro.branding ?? disabledEditorialBranding}
           onChange={(branding) => update({ ...settings, outro: { ...settings.outro, branding } })} />
-        {settings.outro.media && <MediaControls media={settings.outro.media} asset={outroAsset}
+        {settings.outro.media && <MediaControls media={settings.outro.media} asset={outroAsset} showMotionIntensity={false}
           onChange={(fields) => update({ ...settings, outro: { ...settings.outro, media: { ...settings.outro.media!, ...fields } } })} />}
         {!settings.outro.phrase.trim() && !settings.outro.branding?.name.trim() && <p className="muted">Без фразы и брендинга финал не будет показан.</p>}
       </>}
