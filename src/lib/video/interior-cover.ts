@@ -58,11 +58,77 @@ export function coverMinimalMetadataLines(cover: InteriorCover): string[] {
 }
 
 /** Reading time for the new Minimal cover; Editorial keeps its legacy timing. */
+export type CoverMetadataParts = {
+  objectType: string; place: string; project: string; showObjectType: boolean;
+};
+
+/** Structured metadata keeps the type hierarchy while respecting the toggle. */
+export function coverMetadataParts(cover: InteriorCover): CoverMetadataParts {
+  const objectType = cover.objectType.trim();
+  const city = cover.city.trim();
+  const projectName = cover.projectName.trim();
+  const hasNewMetadata = Boolean(objectType || city || cover.areaM2 !== null || projectName);
+  const legacyType = cover.eyebrow.trim();
+  const legacyPlace = [cover.area.trim(), cover.location.trim()].filter(Boolean).join(" · ");
+  const legacyProject = cover.project.trim();
+  const type = hasNewMetadata ? (objectType ? objectType.toLocaleUpperCase("ru-RU") : legacyType) : legacyType;
+  const rawPlace = hasNewMetadata
+    ? [city || cover.location.trim(), cover.areaM2 !== null ? formatAreaM2(cover.areaM2) : cover.area.trim()].filter(Boolean).join(" · ")
+    : legacyPlace;
+  const project = hasNewMetadata ? projectName || legacyProject : legacyProject;
+  const title = cover.title.trim().toLocaleLowerCase("ru-RU");
+  const dedupedProject = project && project.toLocaleLowerCase("ru-RU") === title ? "" : project;
+  const place = rawPlace.includes(" · ") && rawPlace.length > 32
+    ? rawPlace.slice(0, rawPlace.lastIndexOf(" · ")) + "\n" + rawPlace.slice(rawPlace.lastIndexOf(" · ") + 3)
+    : rawPlace;
+  return {
+    objectType: type,
+    place,
+    project: dedupedProject,
+    showObjectType: Boolean(cover.showObjectType && type),
+  };
+}
+
 export function coverReadingMinimumMs(cover: InteriorCover): number {
-  if (cover.style === "editorial") return 2000;
   if (cover.style === "pure") return 1500;
-  const characters = cover.title.trim().length + coverMinimalMetadataLines(cover).join(" ").length;
-  return Math.min(6000, Math.max(1500, 1500 + Math.max(0, characters - 24) * 35));
+  const base = cover.style === "editorial" ? 2000 : 1500;
+  const parts = coverMetadataParts(cover);
+  const visible = [parts.showObjectType ? parts.objectType : "", parts.place, parts.project].filter(Boolean).join(" ");
+  const characters = cover.title.trim().length + visible.length;
+  const lineCount = (text: string) => text ? text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 34)), 0) : 0;
+  const estimatedLines = lineCount(parts.showObjectType ? parts.objectType : "") + lineCount(parts.place) + lineCount(parts.project);
+  return Math.min(6000, Math.max(base, base + Math.max(0, characters - 24) * 35 + Math.max(0, estimatedLines - 2) * 180));
+}
+
+export function coverTextLayout(mode: "editorial" | "minimal", heights: {
+  objectType: number; place: number; project: number; title: number;
+}, hasTitle: boolean, divider: boolean) {
+  const minimalMode = mode === "minimal";
+  const top = minimalMode ? minimal.top : layout.top;
+  const gapAfterType = 8;
+  const gapAfterPlace = 6;
+  const dividerGap = minimalMode ? minimal.dividerGap : layout.dividerGap;
+  const titleGap = minimalMode ? minimal.titleGap : layout.titleGap;
+  let cursor = top;
+  const hasPlaceOrProject = Boolean(heights.place || heights.project);
+  const objectTypeTop = heights.objectType ? cursor : null;
+  if (heights.objectType) cursor += heights.objectType + (hasPlaceOrProject ? gapAfterType : 0);
+  const placeTop = heights.place ? cursor : null;
+  if (heights.place) {
+    cursor += heights.place;
+    if (heights.project) cursor += gapAfterPlace;
+  }
+  const projectTop = heights.project ? cursor : null;
+  if (heights.project) cursor += heights.project;
+  const metaBottom = cursor;
+  const dividerY = hasTitle && divider && metaBottom > top ? metaBottom + dividerGap : null;
+  const titleTop = !hasTitle ? null : metaBottom === top ? top : (dividerY ?? metaBottom) + (dividerY ? titleGap : 18);
+  const textBottom = titleTop !== null && hasTitle ? titleTop + heights.title : metaBottom;
+  const maxBottom = minimalMode ? minimal.bottom : 1100;
+  return {
+    objectTypeTop, placeTop, projectTop, metaBottom, dividerY, titleTop, textBottom,
+    fits: textBottom <= maxBottom, maxBottom,
+  };
 }
 
 export function minimalCoverTextPositions(metaHeight: number, titleHeight: number,

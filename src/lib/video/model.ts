@@ -235,6 +235,7 @@ const interiorSchema = z.object({
     location: z.string().max(60).default(""),
     project: z.string().max(80).default(""),
     objectType: z.string().max(40).default(""),
+    showObjectType: z.boolean().default(true),
     city: z.string().max(60).default(""),
     areaM2: z.number().min(0).max(100_000).nullable().default(null),
     projectName: z.string().max(80).default(""),
@@ -293,7 +294,7 @@ export function newInteriorSettings(): InteriorSettings {
     cover: {
       enabled: true, media: newInteriorMedia("cover"), metadataVersion: 2, eyebrow: "",
       title: "", area: "", location: "", project: "",
-      objectType: "Частный интерьер", city: "", areaM2: null, projectName: "",
+      objectType: "Частный интерьер", showObjectType: false, city: "", areaM2: null, projectName: "",
       style: interiorCoverDefaults.style, textAppearance: interiorCoverDefaults.textAppearance,
       divider: interiorCoverDefaults.divider, theme: interiorCoverDefaults.theme,
       veilIntensity: interiorCoverDefaults.veilIntensity,

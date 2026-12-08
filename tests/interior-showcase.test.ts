@@ -93,10 +93,10 @@ test("BPM sync uses absolute beats and direct cuts", () => {
   settings.music.rhythm = { enabled: true, bpm: 120, firstBeatMs: 0, syncOffsetMs: 0,
     beats: { cover: 4, space: 4, detail: 3, perspective: 4, atmosphere: 6, outro: 4 } };
   const plan = buildInteriorPlan(project(settings, [image(), music()], { music: { assetId: ids[7], gain: 0.5 } }));
-  assert.deepEqual(plan.scenes.map(({ duration }) => duration), [60, 60, 60, 60]);
+  assert.deepEqual(plan.scenes.map(({ duration }) => duration), [90, 60, 60, 60]);
   assert.ok(plan.scenes.every(({ revealFrames }) => revealFrames === 0));
-  assert.equal(plan.duration, 240);
-  assert.equal(plan.audio[0].duration, 240);
+  assert.equal(plan.duration, 270);
+  assert.equal(plan.audio[0].duration, 270);
 });
 
 test("sync offset shifts boundaries without accumulating", () => {

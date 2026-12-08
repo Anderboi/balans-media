@@ -17,7 +17,7 @@ export const interiorSceneMinimums = {
 export function interiorCoverMinimumMs(settings: InteriorSettings) {
   if (settings.cover.style === "pure") return 1500;
   if (settings.cover.style === "minimal") return coverReadingMinimumMs(settings.cover);
-  return interiorSceneMinimums.cover;
+  return Math.max(interiorSceneMinimums.cover, coverReadingMinimumMs(settings.cover));
 }
 
 export type InteriorRhythmSlot = {

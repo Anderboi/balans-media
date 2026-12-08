@@ -6,7 +6,7 @@ import type { FittedText } from "../lib/video/editorial-plan";
 import type { InteriorPlan } from "../lib/video/interior-plan";
 import { editorialTheme as theme } from "../lib/video/motion-design";
 import { motionDesign as design } from "../lib/video/motion-design";
-import { coverTextPositions, coverVeilGradient, legacyCoverTextPositions, minimalCoverShadowGradient, minimalCoverTextPositions } from "../lib/video/interior-cover";
+import { coverTextLayout, coverVeilGradient, minimalCoverShadowGradient } from "../lib/video/interior-cover";
 import { interiorMotionAt } from "../lib/video/interior-motion";
 import type { InteriorMedia } from "../lib/video/model";
 import type { VideoProps } from "./clay-story";
@@ -62,7 +62,17 @@ function CoverScene({ scene, plan, source }: { scene: EditScene; plan: InteriorP
   const layout = plan.layout ?? {};
   if (!data) return null;
   const colors = design.interiorCover.themes[data.theme];
-  const hasText = Boolean(data.metaLines.length || data.title.trim());
+  const type = layout["cover-object-type"];
+  const place = layout["cover-place"];
+  const project = layout["cover-project"];
+  const title = layout["cover-title"];
+  const hasText = Boolean(type || place || project || title);
+  const heights = {
+    objectType: type ? type.lines.length * type.lineHeight : 0,
+    place: place ? place.lines.length * place.lineHeight : 0,
+    project: project ? project.lines.length * project.lineHeight : 0,
+    title: title ? title.lines.length * title.lineHeight : 0,
+  };
 
   if (data.style === "pure") {
     return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
@@ -70,24 +80,25 @@ function CoverScene({ scene, plan, source }: { scene: EditScene; plan: InteriorP
     </AbsoluteFill>;
   }
 
+  const positions = coverTextLayout(data.style, heights, Boolean(title), data.divider);
   if (data.style === "minimal") {
     const minimal = design.interiorCover.minimal;
-    const meta = layout["cover-meta-minimal"];
-    const title = layout["cover-title"];
-    const metaHeight = meta ? meta.lines.length * meta.lineHeight : 0;
-    const titleHeight = title ? title.lines.length * title.lineHeight : 0;
-    const positions = minimalCoverTextPositions(metaHeight, titleHeight, Boolean(meta), Boolean(title), data.divider);
     const shadow = hasText ? minimalCoverShadowGradient(colors.veil, data.veilIntensity, colors.shadow) : null;
     const fade = data.textAppearance === "fade";
     const appearanceOpacity = fade ? interpolate(frame, [0, 12], [0, 1], motion) : 1;
     return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
       <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
       {shadow && <div style={{ position: "absolute", left: Math.max(0, minimal.left - minimal.shadowPadX),
-        top: Math.max(0, positions.metaTop - minimal.shadowPadY), width: minimal.width + minimal.shadowPadX * 2,
-        height: Math.max(0, positions.textBottom - positions.metaTop + minimal.shadowPadY * 2),
+        top: Math.max(0, minimal.top - minimal.shadowPadY),
+        width: minimal.width + minimal.shadowPadX * 2,
+        height: Math.max(0, positions.textBottom - minimal.top + minimal.shadowPadY * 2),
         background: shadow.background, maskImage: shadow.maskImage, WebkitMaskImage: shadow.maskImage,
         opacity: appearanceOpacity, pointerEvents: "none" }} />}
-      {meta && <Fitted text={meta} top={positions.metaTop} left={minimal.left} width={minimal.width}
+      {type && <Fitted text={type} top={positions.objectTypeTop!} left={minimal.left} width={minimal.width}
+        family={design.fonts.metadata} color={colors.minimalMeta} animate={false} fade={fade} />}
+      {place && <Fitted text={place} top={positions.placeTop!} left={minimal.left} width={minimal.width}
+        family={design.fonts.metadata} color={colors.minimalMeta} animate={false} fade={fade} />}
+      {project && <Fitted text={project} top={positions.projectTop!} left={minimal.left} width={minimal.width}
         family={design.fonts.metadata} color={colors.minimalMeta} animate={false} fade={fade} />}
       {positions.dividerY !== null && <div style={{ position: "absolute", left: minimal.left, top: positions.dividerY,
         width: design.interiorCover.layout.dividerWidth, height: 1, backgroundColor: colors.line, opacity: appearanceOpacity }} />}
@@ -96,19 +107,19 @@ function CoverScene({ scene, plan, source }: { scene: EditScene; plan: InteriorP
     </AbsoluteFill>;
   }
 
-  const positions = data.legacyLayout
-    ? legacyCoverTextPositions(data.metaLines.length, Boolean(data.title.trim()), data.divider)
-    : coverTextPositions(data.metaLines.length, Boolean(data.title.trim()), data.divider);
   const veil = coverVeilGradient(colors.veil, data.veilIntensity);
   return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
     <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
     {hasText && veil && <AbsoluteFill style={{ background: veil }} />}
-    {data.metaLines.map((line, index) => <Fitted key={line + index} text={layout[`cover-meta-${index}`]}
-      top={positions.metaTop + index * positions.metaStep} width={design.interiorCover.layout.metaWidth}
-      family={design.fonts.metadata} color={colors.meta} animate={false} />)}
+    {type && <Fitted text={type} top={positions.objectTypeTop!} width={design.interiorCover.layout.metaWidth}
+      family={design.fonts.metadata} color={colors.meta} animate={false} />}
+    {place && <Fitted text={place} top={positions.placeTop!} width={design.interiorCover.layout.metaWidth}
+      family={design.fonts.metadata} color={colors.meta} animate={false} />}
+    {project && <Fitted text={project} top={positions.projectTop!} width={design.interiorCover.layout.metaWidth}
+      family={design.fonts.metadata} color={colors.meta} animate={false} />}
     {positions.dividerY !== null && <div style={{ position: "absolute", left: titleX, top: positions.dividerY,
       width: design.interiorCover.layout.dividerWidth, height: 1, backgroundColor: colors.line }} />}
-    {positions.titleTop !== null && <Fitted text={layout["cover-title"]} top={positions.titleTop}
+    {positions.titleTop !== null && <Fitted text={title} top={positions.titleTop}
       width={design.interiorCover.layout.titleWidth} family={design.fonts.heading} color={colors.title}
       animate={data.textAppearance === "fade"} />}
   </AbsoluteFill>;

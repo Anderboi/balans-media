@@ -245,6 +245,10 @@ export function InteriorInputs({ settings, assets, urls, busy, music, musicAsset
               <input maxLength={40} value={settings.cover.objectType} placeholder="Частный интерьер"
                 onChange={(event) => update({ ...settings, cover: { ...settings.cover, objectType: event.target.value } })} />
             </label>
+            <label className="montage-check"><input type="checkbox" checked={settings.cover.showObjectType}
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover, showObjectType: event.target.checked } })} />
+              Показывать тип объекта
+            </label>
             <label className="montage-caption-field">Город
               <input maxLength={60} value={settings.cover.city} placeholder="Москва"
                 onChange={(event) => update({ ...settings, cover: { ...settings.cover, city: event.target.value } })} />

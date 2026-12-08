@@ -1,10 +1,8 @@
 import type { EditPlan } from "../lib/video/edit-plan";
 import type { FittedText } from "../lib/video/editorial-plan";
+import { coverTextLayout } from "@/lib/video/interior-cover";
 import { motionDesign as design } from "@/lib/video/motion-design";
-import { minimalCoverTextPositions } from "@/lib/video/interior-cover";
 import { editorialTextFitter } from "./editorial-typography";
-
-const mono = { lineHeightRatio: 30 / 22, letterSpacing: 22 * 0.12 };
 
 export async function prepareInteriorTypography(plan: EditPlan): Promise<EditPlan> {
   if (!plan.interior || plan.issues.some(({ level }) => level === "error")) return plan;
@@ -23,29 +21,51 @@ export async function prepareInteriorTypography(plan: EditPlan): Promise<EditPla
     return fitted;
   }
 
-  if (data.cover?.style === "minimal") {
+  const cover = data.cover;
+  if (cover && cover.style !== "pure") {
+    const minimalMode = cover.style === "minimal";
     const minimal = design.interiorCover.minimal;
-    const meta = fit("cover-meta-minimal", data.cover.metaLines.join("\n"), "Обложка · метаданные",
-      "IBM Plex Mono", minimal.meta.size, minimal.meta.min, minimal.meta.lines, minimal.meta.height,
-      minimal.width, { lineHeightRatio: minimal.meta.lineRatio, letterSpacing: minimal.meta.letterSpacing });
-    const metaHeight = meta ? meta.lines.length * meta.lineHeight : 0;
-    const hasMeta = Boolean(meta);
-    const hasTitle = Boolean(data.cover.title.trim());
-    const divider = data.cover.divider && hasMeta && hasTitle;
-    const verticalGap = hasMeta && hasTitle ? (divider ? minimal.dividerGap + minimal.titleGap : minimal.gap) : 0;
-    const titleBudget = Math.max(120, minimal.bottom - minimal.top - metaHeight - verticalGap);
-    const title = fit("cover-title", data.cover.title, "Обложка · заголовок", "Lora",
-      minimal.title.size, minimal.title.min, minimal.title.lines, Math.min(minimal.title.height, titleBudget), minimal.width);
-    if (title && !minimalCoverTextPositions(metaHeight, title.lines.length * title.lineHeight, hasMeta, true, divider).fits) {
-      issues.push({ level: "warning", message: "Обложка — текст не помещается в безопасную область Y 300–800. Сократите текст или уменьшите заголовок." });
+    const width = minimalMode ? minimal.width : design.interiorCover.layout.metaWidth;
+    const metadata = design.interiorCover.metadata;
+    const metaOptions = { lineHeightRatio: metadata.lineRatio, letterSpacing: metadata.size * 0.06 };
+    const objectType = cover.meta.showObjectType
+      ? fit("cover-object-type", cover.meta.objectType, "Обложка · тип объекта",
+        "IBM Plex Mono", metadata.typeSize, metadata.typeMin, metadata.typeLines, metadata.typeHeight, width,
+        { lineHeightRatio: metadata.lineRatio, letterSpacing: metadata.typeSize * 0.06 })
+      : undefined;
+    const place = fit("cover-place", cover.meta.place, "Обложка · город и площадь",
+      "IBM Plex Mono", metadata.size, metadata.min, metadata.lines, metadata.height, width, metaOptions);
+    const project = fit("cover-project", cover.meta.project, "Обложка · проект",
+      "IBM Plex Mono", metadata.size, metadata.min, metadata.lines, metadata.height, width, metaOptions);
+    const heights = {
+      objectType: objectType ? objectType.lines.length * objectType.lineHeight : 0,
+      place: place ? place.lines.length * place.lineHeight : 0,
+      project: project ? project.lines.length * project.lineHeight : 0,
+      title: 0,
+    };
+    const titleText = cover.title;
+    const hasTitle = Boolean(titleText.trim());
+    const divider = cover.divider;
+    const preliminary = coverTextLayout(cover.style, heights, hasTitle, divider);
+    const titleMax = minimalMode ? minimal.title.size : 104;
+    const titleMin = minimalMode ? minimal.title.min : 64;
+    const titleWidth = minimalMode ? minimal.width : design.interiorCover.layout.titleWidth;
+    const titleMaxHeight = minimalMode ? minimal.title.height : 340;
+    const titleHeightBudget = Math.max(120, Math.min(titleMaxHeight,
+      preliminary.maxBottom - (preliminary.titleTop ?? preliminary.metaBottom)));
+    const title = fit("cover-title", titleText, "Обложка · заголовок", "Lora",
+      titleMax, titleMin, 3, titleHeightBudget, titleWidth);
+    const final = coverTextLayout(cover.style, {
+      ...heights,
+      title: title ? title.lines.length * title.lineHeight : 0,
+    }, hasTitle, divider);
+    if (!final.fits) {
+      issues.push({ level: "warning", message: minimalMode
+        ? "Обложка — текст не помещается в безопасную область Y 300–800. Сократите текст или уменьшите заголовок."
+        : "Обложка — текст выходит за нижнюю границу кадра. Сократите метаданные или заголовок." });
     }
-  } else if (data.cover?.style !== "pure") {
-    (data.cover?.metaLines ?? []).forEach((line, index) => {
-      fit(`cover-meta-${index}`, line, `Обложка · метаданные ${index + 1}`,
-        "IBM Plex Mono", 22, 16, 1, 30, 864, mono);
-    });
-    fit("cover-title", data.cover?.title, "Обложка · заголовок", "Lora", 104, 64, 3, 340, 780);
   }
+
   fit("outro-phrase", data.outro?.phrase, "Финал · фраза", "Lora", 96, 56, 2, 220, 800);
   if (data.outro?.brand) {
     fit("outro-brand", data.outro.brand, "Финал · брендинг", "IBM Plex Mono",

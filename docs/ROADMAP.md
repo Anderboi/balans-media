@@ -1,6 +1,6 @@
 # План разработки
 
-Состояние зафиксировано на коммите `41a24f1`. Task 2B.02f добавила интенсивность движения и пресеты ритма Interior Showcase; остальные шаблоны и сцены не менялись. Миграция Bugfix 2B.02d всё ещё ожидает применения. Устройство проекта — в [ARCHITECTURE.md](ARCHITECTURE.md), обязательные проверки — в [TESTING.md](TESTING.md), история — в [PROGRESS.md](PROGRESS.md).
+Состояние зафиксировано на коммите `df99142`. Task 2B.02f.1 улучшила читаемость метаданных обложки Interior Showcase; остальные шаблоны и сцены не менялись. Миграция Bugfix 2B.02d всё ещё ожидает применения. Устройство проекта — в [ARCHITECTURE.md](ARCHITECTURE.md), обязательные проверки — в [TESTING.md](TESTING.md), история — в [PROGRESS.md](PROGRESS.md).
 
 ## MVP
 
@@ -46,6 +46,8 @@ Interior Showcase — второй производственный шаблон
 Обложка Interior Showcase поддерживает Editorial, Minimal и Pure; стиль хранится в проекте, старые проекты остаются Editorial. Описание — [2B.02e-COVER-HOOK.md](2B.02e-COVER-HOOK.md), кадры и MP4 — [docs/assets/2b02e](assets/2b02e).
 
 Интенсивность движения Interior Showcase — Soft / Medium / Strong; пресеты Portfolio / Editorial / Social применяются однократно и меняют только длительности и удары. Описание — [2B.02f-MOTION-PACING.md](2B.02f-MOTION-PACING.md), артефакты — [docs/assets/2b02f](assets/2b02f).
+
+Метаданные обложки Interior Showcase — IBM Plex Mono с иерархией 30/40 px, динамической высотой, переносом и переключателем типа объекта. Описание — [2B.02f1-COVER-READABILITY.md](2B.02f1-COVER-READABILITY.md), артефакты — [docs/assets/2b02f1](assets/2b02f1).
 
 Шаблон доступен в библиотеке системных шаблонов, в списке «Шаблон монтажа» и в превью материала. Сохранение и повторное открытие проекта требуют отдельной пользовательской приёмки: вход по magic link был недоступен из-за лимита писем Supabase.
 
