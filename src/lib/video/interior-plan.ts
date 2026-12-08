@@ -1,6 +1,7 @@
 import type { EditAudio, EditPlan, EditScene, PlanIssue } from "./edit-plan.ts";
 import type { FittedText } from "./editorial-plan.ts";
-import { editorialBrandName, exportPresets, interiorDefaults, newInteriorSettings, type InteriorMedia, type InteriorScene, type InteriorSceneKind, type VideoProject } from "./model.ts";
+import { editorialBrandName, exportPresets, interiorDefaults, newInteriorSettings, type InteriorCoverTheme, type InteriorMedia, type InteriorScene, type InteriorSceneKind, type VideoProject } from "./model.ts";
+import { coverMetadataLines, coverUsesLegacyLayout } from "./interior-cover.ts";
 import { interiorOutroVisible, planInteriorRhythm } from "./interior-rhythm.ts";
 
 export type InteriorPlanScene = {
@@ -13,7 +14,8 @@ export type InteriorPlanScene = {
 
 export type InteriorPlan = {
   cover: {
-    media: InteriorMedia; eyebrow: string; title: string; area: string; location: string; project: string;
+    media: InteriorMedia; title: string; metaLines: string[];
+    theme: InteriorCoverTheme; veilIntensity: number; divider: boolean; legacyLayout: boolean;
   } | null;
   scenes: InteriorPlanScene[];
   outro: { phrase: string; brand: string; media: InteriorMedia } | null;
@@ -108,8 +110,9 @@ export function buildInteriorPlan(project: VideoProject): EditPlan {
     });
     if (result.media) {
       coverPlan = {
-        media: result.media, eyebrow: config.cover.eyebrow, title: config.cover.title,
-        area: config.cover.area, location: config.cover.location, project: config.cover.project,
+        media: result.media, title: config.cover.title, metaLines: coverMetadataLines(config.cover),
+        theme: config.cover.theme, veilIntensity: config.cover.veilIntensity, divider: config.cover.divider,
+        legacyLayout: coverUsesLegacyLayout(config.cover),
       };
     }
   }

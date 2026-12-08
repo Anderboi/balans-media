@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { EditorialBrandingInputs, SecondsField } from "@/components/studio/editorial-inputs";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { changeSlideOrder } from "@/lib/studio-import";
+import { motionDesign } from "@/lib/video/motion-design";
 import { planInteriorRhythm } from "@/lib/video/interior-rhythm";
 import {
-  defaultInteriorRhythm, disabledEditorialBranding, editorialBeatCounts, interiorMotions, interiorSceneKinds,
+  defaultInteriorRhythm, disabledEditorialBranding, editorialBeatCounts, interiorCoverDefaults, interiorMotions, interiorSceneKinds,
   interiorSceneLabels, maxInteriorSceneMs, maxInteriorScenes, minInteriorSceneMs,
   newInteriorMedia, newInteriorScene, type InteriorMedia, type InteriorMotion, type InteriorRhythm,
-  type InteriorScene, type InteriorSceneKind, type InteriorSettings, type VideoAsset, type VideoProject,
+  type InteriorCoverTheme, type InteriorScene, type InteriorSceneKind, type InteriorSettings, type VideoAsset, type VideoProject,
 } from "@/lib/video/model";
 
 export type InteriorSlot = "cover" | "outro" | "music" | `scene:${string}` | `second:${string}`;
@@ -191,22 +192,45 @@ export function InteriorInputs({ settings, assets, urls, busy, music, musicAsset
             <textarea rows={2} maxLength={100} value={settings.cover.title} placeholder="Можно оставить пустым"
               onChange={(event) => update({ ...settings, cover: { ...settings.cover, title: event.target.value } })} />
           </label>
-          <label className="montage-caption-field">Надзаголовок
-            <input maxLength={40} value={settings.cover.eyebrow}
-              onChange={(event) => update({ ...settings, cover: { ...settings.cover, eyebrow: event.target.value } })} />
+          <label className="montage-caption-field">Название проекта
+            <input maxLength={80} value={settings.cover.projectName} placeholder="Сидней Сити"
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover, projectName: event.target.value } })} />
           </label>
-          <label className="montage-caption-field">Площадь
-            <input maxLength={40} value={settings.cover.area} placeholder="142 м²"
-              onChange={(event) => update({ ...settings, cover: { ...settings.cover, area: event.target.value } })} />
+          <label className="montage-caption-field">Тип объекта
+            <input maxLength={40} value={settings.cover.objectType} placeholder="Частный интерьер"
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover, objectType: event.target.value } })} />
           </label>
-          <label className="montage-caption-field">Локация
-            <input maxLength={60} value={settings.cover.location} placeholder="Подмосковье"
-              onChange={(event) => update({ ...settings, cover: { ...settings.cover, location: event.target.value } })} />
+          <label className="montage-caption-field">Город
+            <input maxLength={60} value={settings.cover.city} placeholder="Москва"
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover, city: event.target.value } })} />
           </label>
-          <label className="montage-caption-field">Проект
-            <input maxLength={80} value={settings.cover.project} placeholder="Проект бюро «Точка»"
-              onChange={(event) => update({ ...settings, cover: { ...settings.cover, project: event.target.value } })} />
+          <label className="montage-caption-field">Площадь, м²
+            <input type="number" min="0" max="100000" step="0.01" value={settings.cover.areaM2 ?? ""} placeholder="87"
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover,
+                areaM2: Number.isFinite(event.target.valueAsNumber) ? event.target.valueAsNumber : null } })} />
           </label>
+          <label className="montage-check"><input type="checkbox" checked={settings.cover.divider}
+            onChange={(event) => update({ ...settings, cover: { ...settings.cover, divider: event.target.checked } })} />
+            Разделительная линия
+          </label>
+          <label className="montage-caption-field">Тема обложки
+            <select value={settings.cover.theme}
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover, theme: event.target.value as InteriorCoverTheme } })}>
+              <option value="light">Светлая</option><option value="dark">Тёмная</option>
+            </select>
+          </label>
+          <label className="montage-caption-field">Интенсивность вуали · {settings.cover.veilIntensity}%
+            <input type="range" min={motionDesign.interiorCover.intensity.min} max={motionDesign.interiorCover.intensity.max}
+              step={motionDesign.interiorCover.intensity.step} value={settings.cover.veilIntensity}
+              onChange={(event) => update({ ...settings, cover: { ...settings.cover, veilIntensity: event.target.valueAsNumber } })} />
+          </label>
+          <Button variant="ghost" disabled={settings.cover.veilIntensity === interiorCoverDefaults.veilIntensity}
+            onClick={() => update({ ...settings, cover: { ...settings.cover, veilIntensity: interiorCoverDefaults.veilIntensity } })}>
+            Сбросить интенсивность
+          </Button>
+          {Boolean(settings.cover.eyebrow || settings.cover.area || settings.cover.location || settings.cover.project) && (
+            <p className="muted">Старые метаданные сохранены и используются, пока новые поля пусты.</p>
+          )}
           <p className="muted">Все поля необязательны. Пустая обложка без текста — чистый кадр.</p>
         </details>
         <MediaControls media={settings.cover.media} asset={coverAsset}

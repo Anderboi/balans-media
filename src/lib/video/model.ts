@@ -208,15 +208,30 @@ export const defaultInteriorRhythm: InteriorRhythm = {
   beats: { cover: 4, space: 4, detail: 3, perspective: 4, atmosphere: 6, outro: 4 },
 };
 
+export const interiorCoverThemes = ["light", "dark"] as const;
+export type InteriorCoverTheme = (typeof interiorCoverThemes)[number];
+export const interiorCoverDefaults = { divider: true, theme: "light" as const, veilIntensity: 100 };
+
 const interiorSchema = z.object({
   cover: z.object({
     enabled: z.boolean().default(true),
     media: interiorMediaSchema,
+    metadataVersion: z.union([z.literal(1), z.literal(2)]).default(1),
     eyebrow: z.string().max(40).default("Частный интерьер"),
     title: z.string().max(100).default(""),
+    /* Legacy string metadata. Kept for projects saved before Task 2B.02b. */
     area: z.string().max(40).default(""),
     location: z.string().max(60).default(""),
     project: z.string().max(80).default(""),
+    objectType: z.string().max(40).default(""),
+    city: z.string().max(60).default(""),
+    areaM2: z.number().min(0).max(100_000).nullable().default(null),
+    projectName: z.string().max(80).default(""),
+    divider: z.boolean().default(interiorCoverDefaults.divider),
+    theme: z.enum(interiorCoverThemes).default(interiorCoverDefaults.theme),
+    veilIntensity: z.number().int().min(0).max(100)
+      .refine((value) => value % 5 === 0, "Интенсивность вуали — с шагом 5%.")
+      .default(interiorCoverDefaults.veilIntensity),
   }),
   scenes: z.array(interiorSceneSchema).max(maxInteriorScenes),
   outro: z.object({
@@ -233,6 +248,7 @@ const interiorSchema = z.object({
   }),
 });
 export type InteriorSettings = z.infer<typeof interiorSchema>;
+export type InteriorCover = InteriorSettings["cover"];
 
 type InteriorMediaPreset = InteriorSceneKind | "cover" | "outro";
 
@@ -262,8 +278,11 @@ export function newInteriorScene(kind: InteriorSceneKind, assetId?: string): Int
 export function newInteriorSettings(): InteriorSettings {
   return {
     cover: {
-      enabled: true, media: newInteriorMedia("cover"), eyebrow: "Частный интерьер",
+      enabled: true, media: newInteriorMedia("cover"), metadataVersion: 2, eyebrow: "",
       title: "", area: "", location: "", project: "",
+      objectType: "Частный интерьер", city: "", areaM2: null, projectName: "",
+      divider: interiorCoverDefaults.divider, theme: interiorCoverDefaults.theme,
+      veilIntensity: interiorCoverDefaults.veilIntensity,
     },
     scenes: [],
     outro: { enabled: false, phrase: "", media: newInteriorMedia("outro"), branding: { ...disabledEditorialBranding } },

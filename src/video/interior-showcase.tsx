@@ -6,6 +6,7 @@ import type { FittedText } from "../lib/video/editorial-plan";
 import type { InteriorPlan } from "../lib/video/interior-plan";
 import { editorialTheme as theme } from "../lib/video/motion-design";
 import { motionDesign as design } from "../lib/video/motion-design";
+import { coverTextPositions, coverVeilGradient, legacyCoverTextPositions } from "../lib/video/interior-cover";
 import type { InteriorMedia, InteriorMotion } from "../lib/video/model";
 import type { VideoProps } from "./clay-story";
 import { SafeZoneGuides } from "./safe-zone-guides";
@@ -13,7 +14,7 @@ import { VideoAudio } from "./video-audio";
 
 const motion = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) } as const;
 const titleX = 120;
-const veil = "linear-gradient(180deg, rgba(243,240,232,0.96) 0px, rgba(243,240,232,0.90) 380px, rgba(243,240,232,0.62) 690px, rgba(243,240,232,0) 1080px)";
+const outroVeil = "linear-gradient(180deg, rgba(243,240,232,0.96) 0px, rgba(243,240,232,0.90) 380px, rgba(243,240,232,0.62) 690px, rgba(243,240,232,0) 1080px)";
 
 function interiorMotionAt(id: InteriorMotion, frame: number, duration: number) {
   const t = Math.min(1, Math.max(0, frame / Math.max(1, duration - 1)));
@@ -68,18 +69,22 @@ function CoverScene({ scene, plan, source }: { scene: EditScene; plan: InteriorP
   const data = plan.cover;
   const layout = plan.layout ?? {};
   if (!data) return null;
-  const meta = [data.eyebrow, data.area, data.location].filter(Boolean).join(" · ");
-  const hasText = Boolean(meta || data.title.trim() || data.project.trim());
+  const colors = design.interiorCover.themes[data.theme];
+  const positions = data.legacyLayout
+    ? legacyCoverTextPositions(data.metaLines.length, Boolean(data.title.trim()), data.divider)
+    : coverTextPositions(data.metaLines.length, Boolean(data.title.trim()), data.divider);
+  const veil = coverVeilGradient(colors.veil, data.veilIntensity);
+  const hasText = Boolean(data.metaLines.length || data.title.trim());
   return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
     <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
-    {hasText && <AbsoluteFill style={{ background: veil }} />}
-    {meta && <Fitted text={layout["cover-meta"]} top={276} width={864} family={design.fonts.metadata}
-      color={theme.muted} animate={false} />}
-    {data.project.trim() && <Fitted text={layout["cover-project"]} top={310} width={864} family={design.fonts.metadata}
-      color={theme.muted} animate={false} />}
-    {Boolean(meta || data.project.trim()) && <div style={{ position: "absolute", left: titleX, top: 352, width: 120, height: 1,
-      backgroundColor: theme.lines }} />}
-    <Fitted text={layout["cover-title"]} top={372} width={780} family={design.fonts.heading} />
+    {hasText && veil && <AbsoluteFill style={{ background: veil }} />}
+    {data.metaLines.map((line, index) => <Fitted key={line + index} text={layout[`cover-meta-${index}`]}
+      top={positions.metaTop + index * positions.metaStep} width={design.interiorCover.layout.metaWidth}
+      family={design.fonts.metadata} color={colors.meta} animate={false} />)}
+    {positions.dividerY !== null && <div style={{ position: "absolute", left: titleX, top: positions.dividerY,
+      width: design.interiorCover.layout.dividerWidth, height: 1, backgroundColor: colors.line }} />}
+    {positions.titleTop !== null && <Fitted text={layout["cover-title"]} top={positions.titleTop}
+      width={design.interiorCover.layout.titleWidth} family={design.fonts.heading} color={colors.title} />}
   </AbsoluteFill>;
 }
 
@@ -116,7 +121,7 @@ function OutroScene({ scene, plan, source }: { scene: EditScene; plan: InteriorP
   if (!data) return null;
   return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
     <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
-    {Boolean(data.phrase.trim() || data.brand) && <AbsoluteFill style={{ background: veil }} />}
+    {Boolean(data.phrase.trim() || data.brand) && <AbsoluteFill style={{ background: outroVeil }} />}
     <Fitted text={layout["outro-phrase"]} top={326} width={800} family={design.fonts.heading} />
     {data.brand && <>
       <div style={{ position: "absolute", left: titleX, top: 604, width: 216, height: 1, backgroundColor: theme.lines }} />

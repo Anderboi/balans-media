@@ -1,6 +1,6 @@
 # План разработки
 
-Состояние зафиксировано на коммите `aab9c79`. Task 2B.02a интегрировала Interior Showcase в production; остальные шаблоны не менялись. Устройство проекта — в [ARCHITECTURE.md](ARCHITECTURE.md), обязательные проверки — в [TESTING.md](TESTING.md), история — в [PROGRESS.md](PROGRESS.md).
+Состояние зафиксировано на коммите `0d79005`. Task 2B.02b уточнила обложку Interior Showcase; остальные шаблоны не менялись. Устройство проекта — в [ARCHITECTURE.md](ARCHITECTURE.md), обязательные проверки — в [TESTING.md](TESTING.md), история — в [PROGRESS.md](PROGRESS.md).
 
 ## MVP
 
@@ -37,9 +37,9 @@ Universal Scene Engine, Motion Lab и Template Builder сохраняются в
 | --- | --- | --- |
 | Material Composition | `material-editorial` | Production; не менять |
 | Material Composition Editorial V2 | `material-editorial-v2` | Production; не менять |
-| Interior Showcase | `interior-showcase` | Реализован в Task 2B.02a; ожидает пользовательской приёмки |
+| Interior Showcase | `interior-showcase` | Реализован в Task 2B.02a; обложка уточнена в Task 2B.02b; ожидает пользовательской приёмки |
 
-Interior Showcase — второй производственный шаблон: обложка, общий вид, деталь, перспектива из двух кадров, атмосфера и необязательный финал. Реализация, данные и проверки — в [2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md](2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md); исходная спецификация — в [2B.02-INTERIOR-SHOWCASE.md](2B.02-INTERIOR-SHOWCASE.md); кадры — в [docs/assets/2b02a](assets/2b02a).
+Interior Showcase — второй производственный шаблон: обложка, общий вид, деталь, перспектива из двух кадров, атмосфера и необязательный финал. Реализация, данные и проверки — в [2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md](2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md); оформление обложки — в [2B.02b-COVER-REFINEMENT.md](2B.02b-COVER-REFINEMENT.md); исходная спецификация — в [2B.02-INTERIOR-SHOWCASE.md](2B.02-INTERIOR-SHOWCASE.md); кадры — в [docs/assets/2b02a](assets/2b02a) и [docs/assets/2b02b](assets/2b02b).
 
 Шаблон доступен в библиотеке системных шаблонов, в списке «Шаблон монтажа» и в превью материала. Сохранение и повторное открытие проекта требуют отдельной пользовательской приёмки: вход по magic link был недоступен из-за лимита писем Supabase.
 

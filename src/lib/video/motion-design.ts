@@ -22,6 +22,15 @@ export const motionDesign = {
   outro: { ctaY: 478, progressY: 576, indexY: 600, indexWidth: 490, row: 44, number: 22,
     rowGap: 12, thumbnailX: 642, thumbnailWidth: 330, thumbnailHeight: 550, markY: 1512 },
   outroV2: { footerLineY: 1518, footerY: 1540, footerLine: 32, footerSize: 30, indicatorSize: 24, indicatorReserve: 140 },
+  interiorCover: {
+    layout: { left: 120, top: 276, metaStep: 34, metaWidth: 864, dividerWidth: 120, titleWidth: 780, dividerGap: 14, titleGap: 26 },
+    gradient: { middle: 380, soft: 690, end: 1080, alphas: [0.96, 0.90, 0.62, 0] as const },
+    intensity: { min: 0, max: 100, step: 5, default: 100 },
+    themes: {
+      light: { veil: "#F3F0E8", title: "#201F1B", meta: "#706A60", line: "#706A60" },
+      dark: { veil: "#201F1B", title: "#F3F0E8", meta: "#B9B3A7", line: "#B9B3A7" },
+    },
+  },
 } as const;
 
 export const sceneThemes = { editorial: { title: "Тёплая бумага", ...editorialTheme } } as const;
