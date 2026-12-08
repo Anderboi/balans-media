@@ -24,11 +24,18 @@ export const motionDesign = {
   outroV2: { footerLineY: 1518, footerY: 1540, footerLine: 32, footerSize: 30, indicatorSize: 24, indicatorReserve: 140 },
   interiorCover: {
     layout: { left: 120, top: 276, metaStep: 34, metaWidth: 864, dividerWidth: 120, titleWidth: 780, dividerGap: 14, titleGap: 26 },
+    minimal: {
+      left: 120, top: 300, bottom: 800, width: 840, gap: 24, dividerGap: 16, titleGap: 18,
+      shadowPadX: 48, shadowPadY: 40,
+      meta: { size: 40, min: 36, lines: 4, height: 220, lineRatio: 1.3, letterSpacing: 2.4 },
+      title: { size: 96, min: 56, lines: 3, height: 300 },
+      shadow: { alphas: [0.55, 0.4, 0] as const },
+    },
     gradient: { middle: 380, soft: 690, end: 1080, alphas: [0.96, 0.90, 0.62, 0] as const },
     intensity: { min: 0, max: 100, step: 5, default: 100 },
     themes: {
-      light: { veil: "#F3F0E8", title: "#201F1B", meta: "#706A60", line: "#706A60" },
-      dark: { veil: "#201F1B", title: "#F3F0E8", meta: "#B9B3A7", line: "#B9B3A7" },
+      light: { veil: "#F3F0E8", title: "#201F1B", meta: "#706A60", minimalMeta: "#706A60", shadow: 0.32, line: "#706A60" },
+      dark: { veil: "#201F1B", title: "#F3F0E8", meta: "#B9B3A7", minimalMeta: "#E3DCCD", shadow: 0.45, line: "#B9B3A7" },
     },
   },
 } as const;

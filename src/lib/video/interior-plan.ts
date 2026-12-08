@@ -1,7 +1,7 @@
 import type { EditAudio, EditPlan, EditScene, PlanIssue } from "./edit-plan.ts";
 import type { FittedText } from "./editorial-plan.ts";
 import { editorialBrandName, exportPresets, interiorDefaults, newInteriorSettings, type InteriorCoverTheme, type InteriorMedia, type InteriorScene, type InteriorSceneKind, type VideoProject } from "./model.ts";
-import { coverMetadataLines, coverUsesLegacyLayout } from "./interior-cover.ts";
+import { coverMetadataLines, coverMinimalMetadataLines, coverReadingMinimumMs, coverUsesLegacyLayout } from "./interior-cover.ts";
 import { interiorOutroVisible, planInteriorRhythm } from "./interior-rhythm.ts";
 
 export type InteriorPlanScene = {
@@ -16,6 +16,7 @@ export type InteriorPlan = {
   cover: {
     media: InteriorMedia; title: string; metaLines: string[];
     theme: InteriorCoverTheme; veilIntensity: number; divider: boolean; legacyLayout: boolean;
+    style: "editorial" | "minimal" | "pure"; textAppearance: "instant" | "fade";
   } | null;
   scenes: InteriorPlanScene[];
   outro: { phrase: string; brand: string; media: InteriorMedia } | null;
@@ -109,11 +110,18 @@ export function buildInteriorPlan(project: VideoProject): EditPlan {
       key: "interior-cover", label: "Обложка", title: config.cover.title, media: config.cover.media,
     });
     if (result.media) {
+      const style = config.cover.style;
+      const metaLines = style === "minimal" ? coverMinimalMetadataLines(config.cover) : coverMetadataLines(config.cover);
       coverPlan = {
-        media: result.media, title: config.cover.title, metaLines: coverMetadataLines(config.cover),
+        media: result.media, title: config.cover.title, metaLines,
         theme: config.cover.theme, veilIntensity: config.cover.veilIntensity, divider: config.cover.divider,
-        legacyLayout: coverUsesLegacyLayout(config.cover),
+        legacyLayout: style === "editorial" && coverUsesLegacyLayout(config.cover),
+        style, textAppearance: config.cover.textAppearance,
       };
+      const readingMs = style === "minimal" ? coverReadingMinimumMs(config.cover) : 0;
+      if (readingMs && result.scene && result.scene.duration / fps * 1000 < readingMs) {
+        warning(`Обложка — для выбранного текста рекомендуется не меньше ${(readingMs / 1000).toFixed(1).replace(".", ",")} с чтения.`);
+      }
     }
   }
 

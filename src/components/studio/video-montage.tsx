@@ -128,6 +128,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const pickMode = useRef<PickMode>({ role: "scenes" });
   const pending = useRef(false);
   const abort = useRef<AbortController>(null);
+  const previewTimer = useRef<number>(undefined);
+  const previewToken = useRef(0);
   const urls = useFileUrls(files);
   const { hidden: hiddenTemplates } = useTemplateVisibility(userId, workspaceId);
   const activeTemplates = Object.keys(motionTemplates).filter((id) => !hiddenTemplates.has(id)).length;
@@ -399,8 +401,24 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     setDraft((current) => withoutUnusedAssets({ ...current, editorial: value }));
   }
 
+  useEffect(() => () => {
+    if (previewTimer.current !== undefined) window.clearTimeout(previewTimer.current);
+  }, []);
+
   function changeInterior(value: InteriorSettings) {
-    setDraft((current) => withoutUnusedAssets({ ...current, interior: value }));
+    const nextProject = withoutUnusedAssets({ ...draft, interior: value });
+    setDraft(nextProject);
+    if (restoring || working) return;
+    if (previewTimer.current !== undefined) window.clearTimeout(previewTimer.current);
+    const token = ++previewToken.current;
+    previewTimer.current = window.setTimeout(() => {
+      const validation = videoProjectSchema.safeParse(nextProject);
+      if (!validation.success) return;
+      const plan = template.build(validation.data);
+      void prepareInteriorTypography(plan).then((prepared) => {
+        if (token === previewToken.current) setAssembly({ project: nextProject, plan: prepared });
+      }).catch(() => undefined);
+    }, 120);
   }
 
   function changeRhythm(value: EditorialRhythm) {

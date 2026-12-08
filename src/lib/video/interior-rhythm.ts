@@ -2,6 +2,7 @@ import {
   buildEditorialRhythm, type EditorialRhythmPlan, type EditorialRhythmScene,
   type EditorialRhythmSceneSpec,
 } from "./editorial-rhythm.ts";
+import { coverReadingMinimumMs } from "./interior-cover.ts";
 import {
   defaultInteriorRhythm, editorialBrandName, interiorSceneLabels,
   type InteriorRhythm, type InteriorSceneKind, type InteriorSettings,
@@ -11,6 +12,13 @@ import {
 export const interiorSceneMinimums = {
   cover: 2000, space: 1200, detail: 1600, perspective: 1600, atmosphere: 2000, outro: 1800,
 } as const;
+
+/** Pure and short Minimal covers may start at 1.5 s; Editorial keeps 2 s. */
+export function interiorCoverMinimumMs(settings: InteriorSettings) {
+  if (settings.cover.style === "pure") return 1500;
+  if (settings.cover.style === "minimal") return coverReadingMinimumMs(settings.cover);
+  return interiorSceneMinimums.cover;
+}
 
 export type InteriorRhythmSlot = {
   id: string;
@@ -36,7 +44,7 @@ export function planInteriorRhythm(settings: InteriorSettings, fps: number): Int
   if (settings.cover.enabled) {
     entries.push({
       id: "interior-cover", kind: "cover", label: "Обложка",
-      spec: { type: "intro", label: "Обложка", requestedBeats: rhythm.beats.cover, minimumMs: interiorSceneMinimums.cover },
+      spec: { type: "intro", label: "Обложка", requestedBeats: rhythm.beats.cover, minimumMs: interiorCoverMinimumMs(settings) },
     });
   }
   for (const scene of settings.scenes) {

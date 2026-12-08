@@ -1,7 +1,7 @@
 import { motionDesign } from "./motion-design.ts";
 import type { InteriorCover } from "./model.ts";
 
-const { layout, gradient } = motionDesign.interiorCover;
+const { layout, gradient, minimal } = motionDesign.interiorCover;
 
 /** Formats a numeric area without adding a unit twice or trailing zeros. */
 export function formatAreaM2(value: number): string {
@@ -36,6 +36,55 @@ export function coverMetadataLines(cover: InteriorCover): string[] {
 export function coverUsesLegacyLayout(cover: InteriorCover): boolean {
   return cover.metadataVersion === 1 && !cover.objectType.trim() && !cover.city.trim()
     && cover.areaM2 === null && !cover.projectName.trim();
+}
+
+/** Minimal omits a project line that would repeat the title. */
+export function coverMinimalMetadataLines(cover: InteriorCover): string[] {
+  let lines = coverMetadataLines(cover);
+  const title = cover.title.trim().toLocaleLowerCase("ru-RU");
+  const project = (cover.projectName.trim() || cover.project.trim()).toLocaleLowerCase("ru-RU");
+  if (title && project && project === title && lines.length >= 2) lines = lines.slice(0, -1);
+
+  // The 40 px mono line has a narrow measure. Split a long city/area pair
+  // instead of letting the separator dangle at the end of a wrapped line.
+  const hasType = Boolean(cover.objectType.trim() || cover.eyebrow.trim());
+  const placeIndex = hasType ? 1 : 0;
+  const place = lines[placeIndex];
+  if (cover.style === "minimal" && place?.includes(" · ") && place.length > 32) {
+    const split = place.lastIndexOf(" · ");
+    lines = [...lines.slice(0, placeIndex), place.slice(0, split), place.slice(split + 3), ...lines.slice(placeIndex + 1)];
+  }
+  return lines;
+}
+
+/** Reading time for the new Minimal cover; Editorial keeps its legacy timing. */
+export function coverReadingMinimumMs(cover: InteriorCover): number {
+  if (cover.style === "editorial") return 2000;
+  if (cover.style === "pure") return 1500;
+  const characters = cover.title.trim().length + coverMinimalMetadataLines(cover).join(" ").length;
+  return Math.min(6000, Math.max(1500, 1500 + Math.max(0, characters - 24) * 35));
+}
+
+export function minimalCoverTextPositions(metaHeight: number, titleHeight: number,
+  hasMeta: boolean, hasTitle: boolean, divider: boolean) {
+  const metaTop = minimal.top;
+  const metaBottom = hasMeta ? metaTop + metaHeight : metaTop;
+  const dividerY = hasMeta && hasTitle && divider ? metaBottom + minimal.dividerGap : null;
+  const titleTop = !hasTitle ? null : hasMeta ? (dividerY ?? metaBottom) + (dividerY ? minimal.titleGap : minimal.gap) : metaTop;
+  const textBottom = hasTitle && titleTop !== null ? titleTop + titleHeight : metaBottom;
+  return { metaTop, metaBottom, dividerY, titleTop, textBottom, fits: textBottom <= minimal.bottom };
+}
+
+export function minimalCoverShadowGradient(color: string, intensity: number, scale = 1): { background: string; maskImage: string } | null {
+  const opacity = Math.min(1, Math.max(0, intensity / 100));
+  if (opacity <= 0) return null;
+  const { r, g, b } = hexToRgb(color);
+  const alpha = (value: number) => Number((value * opacity * scale).toFixed(4));
+  return {
+    background: `radial-gradient(ellipse closest-side at 50% 40%, rgba(${r},${g},${b},${alpha(minimal.shadow.alphas[0])}) 0%, `
+      + `rgba(${r},${g},${b},${alpha(minimal.shadow.alphas[1])}) 65%, rgba(${r},${g},${b},0) 100%)`,
+    maskImage: "none",
+  };
 }
 
 export function coverHasText(cover: InteriorCover): boolean {

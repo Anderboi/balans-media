@@ -210,7 +210,15 @@ export const defaultInteriorRhythm: InteriorRhythm = {
 
 export const interiorCoverThemes = ["light", "dark"] as const;
 export type InteriorCoverTheme = (typeof interiorCoverThemes)[number];
-export const interiorCoverDefaults = { divider: true, theme: "light" as const, veilIntensity: 100 };
+export const interiorCoverStyles = ["editorial", "minimal", "pure"] as const;
+export type InteriorCoverStyle = (typeof interiorCoverStyles)[number];
+export const interiorCoverAppearances = ["instant", "fade"] as const;
+export type InteriorCoverAppearance = (typeof interiorCoverAppearances)[number];
+export const interiorCoverDefaults = {
+  divider: true, theme: "light" as const, veilIntensity: 100,
+  style: "editorial" as const, textAppearance: "fade" as const,
+};
+export const minInteriorCoverMs = 1500;
 
 const interiorSchema = z.object({
   cover: z.object({
@@ -227,6 +235,8 @@ const interiorSchema = z.object({
     city: z.string().max(60).default(""),
     areaM2: z.number().min(0).max(100_000).nullable().default(null),
     projectName: z.string().max(80).default(""),
+    style: z.enum(interiorCoverStyles).default(interiorCoverDefaults.style),
+    textAppearance: z.enum(interiorCoverAppearances).default(interiorCoverDefaults.textAppearance),
     divider: z.boolean().default(interiorCoverDefaults.divider),
     theme: z.enum(interiorCoverThemes).default(interiorCoverDefaults.theme),
     veilIntensity: z.number().int().min(0).max(100)
@@ -281,6 +291,7 @@ export function newInteriorSettings(): InteriorSettings {
       enabled: true, media: newInteriorMedia("cover"), metadataVersion: 2, eyebrow: "",
       title: "", area: "", location: "", project: "",
       objectType: "Частный интерьер", city: "", areaM2: null, projectName: "",
+      style: interiorCoverDefaults.style, textAppearance: interiorCoverDefaults.textAppearance,
       divider: interiorCoverDefaults.divider, theme: interiorCoverDefaults.theme,
       veilIntensity: interiorCoverDefaults.veilIntensity,
     },
