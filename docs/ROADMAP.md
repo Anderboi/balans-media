@@ -1,6 +1,6 @@
 # План разработки
 
-Состояние зафиксировано на коммите `0d79005`. Task 2B.02b уточнила обложку Interior Showcase; остальные шаблоны не менялись. Устройство проекта — в [ARCHITECTURE.md](ARCHITECTURE.md), обязательные проверки — в [TESTING.md](TESTING.md), история — в [PROGRESS.md](PROGRESS.md).
+Состояние зафиксировано на коммите `fe43fec`. Task 2B.02c добавила управление видимостью шаблонов; композиции и реестр шаблонов не менялись. Устройство проекта — в [ARCHITECTURE.md](ARCHITECTURE.md), обязательные проверки — в [TESTING.md](TESTING.md), история — в [PROGRESS.md](PROGRESS.md).
 
 ## MVP
 
@@ -40,6 +40,8 @@ Universal Scene Engine, Motion Lab и Template Builder сохраняются в
 | Interior Showcase | `interior-showcase` | Реализован в Task 2B.02a; обложка уточнена в Task 2B.02b; ожидает пользовательской приёмки |
 
 Interior Showcase — второй производственный шаблон: обложка, общий вид, деталь, перспектива из двух кадров, атмосфера и необязательный финал. Реализация, данные и проверки — в [2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md](2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md); оформление обложки — в [2B.02b-COVER-REFINEMENT.md](2B.02b-COVER-REFINEMENT.md); исходная спецификация — в [2B.02-INTERIOR-SHOWCASE.md](2B.02-INTERIOR-SHOWCASE.md); кадры — в [docs/assets/2b02a](assets/2b02a) и [docs/assets/2b02b](assets/2b02b).
+
+Видимость шаблонов — пользовательская настройка интерфейса: скрытые шаблоны исчезают из списков создания, но остаются в библиотеке. Хранение — локальный ключ пользователя и workspace; Supabase schema не менялась. Описание — в [2B.02c-TEMPLATE-VISIBILITY.md](2B.02c-TEMPLATE-VISIBILITY.md), артефакты — в [docs/assets/2b02c](assets/2b02c).
 
 Шаблон доступен в библиотеке системных шаблонов, в списке «Шаблон монтажа» и в превью материала. Сохранение и повторное открытие проекта требуют отдельной пользовательской приёмки: вход по magic link был недоступен из-за лимита писем Supabase.
 

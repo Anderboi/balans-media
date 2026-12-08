@@ -15,6 +15,7 @@ import { EditorSaveStatus } from "@/components/studio/editor-save-status";
 import { LocalDraftBanner } from "@/components/studio/local-draft-banner";
 import { WorkspaceFolderControl, useWorkspaceFolder } from "@/components/studio/workspace-folder";
 import { useEditorAutosave } from "@/components/studio/use-editor-autosave";
+import { useTemplateVisibility } from "@/components/studio/use-template-visibility";
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
 import { contentPath, folderName } from "@/lib/file-layout";
@@ -27,6 +28,7 @@ import { defaultEditorialRhythm, defaultMaterialsV2, editorialBeatCounts, editor
 import { planEditorialRhythm, type EditorialRhythmScene } from "@/lib/video/editorial-rhythm";
 import { platformGuideDisclaimer, safeZoneHints, safeZoneLabels, safeZoneModes, type SafeZoneMode } from "@/lib/video/safe-zones";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
+import { templateChoiceItems } from "@/lib/video/template-visibility";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates, videoComposition } from "@/video/registry";
 import { prepareEditorialTypography } from "@/video/editorial-typography";
@@ -127,6 +129,10 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const pending = useRef(false);
   const abort = useRef<AbortController>(null);
   const urls = useFileUrls(files);
+  const { hidden: hiddenTemplates } = useTemplateVisibility(userId, workspaceId);
+  const activeTemplates = Object.keys(motionTemplates).filter((id) => !hiddenTemplates.has(id)).length;
+  const templateChoices = templateChoiceItems(Object.entries(motionTemplates).map(([id, item]) => ({ id, title: item.title })),
+    hiddenTemplates, draft.motionTemplateId);
   const template = motionTemplates[draft.motionTemplateId];
   const version2 = draft.motionTemplateId === materialsV2Template;
   const editorialV2 = draft.motionTemplateId === editorialV2Template;
@@ -599,7 +605,13 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               ) ? next.defaults.title : value.title,
             }));
             setAssembly(undefined);
-          }}>{Object.entries(motionTemplates).map(([key, item]) => <option key={key} value={key}>{item.title}</option>)}</select>
+          }}>{templateChoices.map((item) => <option key={item.id} value={item.id}>{item.title}{hiddenTemplates.has(item.id) ? " · скрыт" : ""}</option>)}</select>
+          {activeTemplates > 0 && hiddenTemplates.size > 0 && <p className="muted">Доступно {activeTemplates} из {Object.keys(motionTemplates).length} шаблонов.
+            {" "}<Link href="/studio/templates">Изменить видимость</Link></p>}
+          {activeTemplates === 0 && <p className="studio-empty">Все шаблоны скрыты. <Link href="/studio/templates">Управление шаблонами</Link></p>}
+          {activeTemplates > 0 && hiddenTemplates.has(draft.motionTemplateId) && <p className="muted">
+            Текущий шаблон скрыт, но проект продолжает работать. <Link href="/studio/templates">Управление шаблонами</Link>
+          </p>}
           <label htmlFor="motion-preset">Формат MP4</label>
           <select id="motion-preset" value={draft.preset} onChange={(event) => setDraft({ ...draft, preset: event.target.value as VideoProject["preset"] })}>
             {template.formats.map((key) => <option key={key} value={key}>{exportPresets[key].label}{key === "vertical" && materials ? " · 30 FPS" : ""}</option>)}

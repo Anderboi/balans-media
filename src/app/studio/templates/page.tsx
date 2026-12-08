@@ -28,7 +28,7 @@ export default async function TemplatesPage({ searchParams }: {
 
   async function content() {
     if (!client || !user) return <p className="studio-empty">Войдите в рабочую область, чтобы сохранять шаблоны.</p>;
-    if (!edit && !copy) return <TemplateLibrary userId={user.id} templates={workspace ? await listVideoTemplates(client, workspace) : []} />;
+    if (!edit && !copy) return <TemplateLibrary userId={user.id} workspaceId={workspace ?? undefined} templates={workspace ? await listVideoTemplates(client, workspace) : []} />;
     const source = copy ?? edit;
     const valid = z.uuid().safeParse(source);
     const record = valid.success && workspace ? await readVideoTemplate(client, workspace, valid.data) : null;
