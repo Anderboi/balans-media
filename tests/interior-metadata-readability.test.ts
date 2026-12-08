@@ -32,6 +32,8 @@ test("metadata typography is hierarchical", () => {
     { size: 36, min: 34, lineRatio: 1.26 });
   assert.equal(metadata.typeLetterSpacing, 0.12);
   assert.equal(metadata.letterSpacing, 0.04);
+  assert.equal(motionDesign.interiorCover.layout.titleSize, 140);
+  assert.equal(motionDesign.interiorCover.minimal.title.size, 140);
 });
 
 test("new projects hide objectType by default, old projects keep it visible", () => {

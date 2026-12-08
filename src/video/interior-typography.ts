@@ -55,10 +55,10 @@ export async function prepareInteriorTypography(plan: EditPlan): Promise<EditPla
     const hasTitle = Boolean(titleText.trim());
     const divider = cover.divider;
     const preliminary = coverTextLayout(cover.style, heights, hasTitle, divider);
-    const titleMax = minimalMode ? minimal.title.size : 104;
-    const titleMin = minimalMode ? minimal.title.min : 64;
+    const titleMax = minimalMode ? minimal.title.size : design.interiorCover.layout.titleSize;
+    const titleMin = minimalMode ? minimal.title.min : design.interiorCover.layout.titleMin;
     const titleWidth = minimalMode ? minimal.width : design.interiorCover.layout.titleWidth;
-    const titleMaxHeight = minimalMode ? minimal.title.height : 340;
+    const titleMaxHeight = minimalMode ? minimal.title.height : design.interiorCover.layout.titleHeight;
     const titleHeightBudget = Math.max(120, Math.min(titleMaxHeight,
       preliminary.maxBottom - (preliminary.titleTop ?? preliminary.metaBottom)));
     const title = fit("cover-title", titleText, "Обложка · заголовок", "Lora",

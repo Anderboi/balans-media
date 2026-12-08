@@ -25,12 +25,12 @@ export const motionDesign = {
   interiorCover: {
     metadata: { typeSize: 26, typeMin: 24, typeLines: 2, typeHeight: 68, typeLetterSpacing: 0.12,
       size: 36, min: 34, lines: 3, height: 140, letterSpacing: 0.04, lineRatio: 1.26 },
-    layout: { left: 120, top: 276, metaStep: 34, metaWidth: 864, dividerWidth: 120, titleWidth: 780, dividerGap: 14, titleGap: 26 },
+    layout: { left: 120, top: 276, metaStep: 34, metaWidth: 864, dividerWidth: 120, titleWidth: 780, titleSize: 140, titleMin: 64, titleHeight: 420, dividerGap: 14, titleGap: 26 },
     minimal: {
       left: 120, top: 300, bottom: 800, width: 840, gap: 24, dividerGap: 16, titleGap: 18,
       shadowPadX: 48, shadowPadY: 40,
       meta: { size: 40, min: 36, lines: 4, height: 220, lineRatio: 1.3, letterSpacing: 2.4 },
-      title: { size: 96, min: 56, lines: 3, height: 300 },
+      title: { size: 140, min: 64, lines: 3, height: 420 },
       shadow: { alphas: [0.55, 0.4, 0] as const },
     },
     gradient: { middle: 380, soft: 690, end: 1080, alphas: [0.96, 0.90, 0.62, 0] as const },
