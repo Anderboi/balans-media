@@ -4,13 +4,13 @@ import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
 import { changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
+import { conflictMessage, materialUpdateFields, saveFailureMessage, unexpectedMessage, validationErrorMessage } from "@/lib/studio-save";
 import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
 import { clientFor } from "@/lib/supabase/server";
 import { readSourceIdea } from "@/lib/supabase/studio";
 
 const sessionError = "Сеанс изменился. Войдите снова.";
 const saveError = "Не удалось сохранить изменения. Попробуйте ещё раз.";
-const conflict = "Данные изменились в другом окне. Скопируйте свой текст и обновите страницу.";
 const badInput = "Проверьте длину и формат полей.";
 
 export async function removeStudioMaterial(userId: string, input: unknown) {
@@ -52,7 +52,7 @@ export async function createStudioPackage(userId: string, input: unknown) {
     }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
     return { error: error ? saveError : null };
   } catch {
-    return { error: saveError };
+    return { error: unexpectedMessage };
   }
 }
 
@@ -150,7 +150,7 @@ export async function importStudioMaterial(userId: string, input: unknown) {
 
 export async function saveStudioMaterial(userId: string, input: unknown) {
   const parsed = saveItemSchema.safeParse(input);
-  if (!parsed.success) return { error: badInput };
+  if (!parsed.success) return { error: validationErrorMessage(parsed.error) };
   const supabase = await clientFor(userId);
   if (!supabase) return { error: sessionError };
   const material = parsed.data;
@@ -167,20 +167,15 @@ export async function saveStudioMaterial(userId: string, input: unknown) {
     const workspaceId = await findWorkspace(supabase, userId);
     if (!workspaceId) return { error: sessionError };
     const { data, error } = await supabase.from("content_items").update({
-      title: material.title,
-      status: material.status,
-      source_url: "sourceUrl" in material ? material.sourceUrl ?? null : null,
-      document: material.format === "article" ? material.document
-        : material.format === "carousel" && material.slides ? { type: "carousel", slides: material.slides } : null,
-      text_body: material.format === "post" ? material.text : "",
+      ...materialUpdateFields(material),
       revision: material.revision + 1,
       updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspaceId).eq("id", material.id)
       .eq("format", material.format).eq("revision", material.revision).select("revision").maybeSingle();
-    if (error) return { error: saveError };
-    return data ? { error: null } : { error: conflict };
+    if (error) return { error: saveFailureMessage(error) };
+    return data ? { error: null } : { error: conflictMessage };
   } catch {
-    return { error: saveError };
+    return { error: unexpectedMessage };
   }
 }
 
@@ -198,14 +193,14 @@ export async function saveStudioVariant(userId: string, input: unknown) {
       const { error } = await supabase.from("content_variants").insert({
         workspace_id: workspaceId, item_id: variant.itemId, platform_key: variant.platform, ...fields,
       });
-      return { error: error?.code === "23505" ? conflict : error ? saveError : null };
+      return { error: error ? saveFailureMessage(error) : null };
     }
     const { data, error } = await supabase.from("content_variants").update({
       ...fields, revision: variant.revision + 1, updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspaceId).eq("item_id", variant.itemId).eq("platform_key", variant.platform)
       .eq("revision", variant.revision).select("revision").maybeSingle();
-    if (error) return { error: saveError };
-    return data ? { error: null } : { error: conflict };
+    if (error) return { error: saveFailureMessage(error) };
+    return data ? { error: null } : { error: conflictMessage };
   } catch {
     return { error: saveError };
   }

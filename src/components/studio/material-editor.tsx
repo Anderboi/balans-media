@@ -14,6 +14,7 @@ import { ensurePackageFolders, resolveMediaRoot, saveRootFile } from "@/lib/medi
 import { displayDate, httpsLinkSchema, type Publication } from "@/lib/publications";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { documentFromNote, formats, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
+import { networkMessage } from "@/lib/studio-save";
 import type { VideoAsset } from "@/lib/video/model";
 
 function VariantEditor({ userId, itemId, platform, initial, publication, today, allowEmpty, expanded }: {
@@ -134,7 +135,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
       if (result.error) setError(result.error);
       else setSaved({ draft, revision: saved.revision + 1 });
     } catch {
-      setError("Не удалось сохранить материал. Попробуйте ещё раз.");
+      setError(networkMessage);
     } finally {
       busy.current = false;
       setPending(false);
