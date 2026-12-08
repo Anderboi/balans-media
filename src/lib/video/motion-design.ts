@@ -23,7 +23,8 @@ export const motionDesign = {
     rowGap: 12, thumbnailX: 642, thumbnailWidth: 330, thumbnailHeight: 550, markY: 1512 },
   outroV2: { footerLineY: 1518, footerY: 1540, footerLine: 32, footerSize: 30, indicatorSize: 24, indicatorReserve: 140 },
   interiorCover: {
-    metadata: { typeSize: 30, typeMin: 28, typeLines: 2, typeHeight: 78, size: 40, min: 36, lines: 3, height: 156, lineRatio: 1.3 },
+    metadata: { typeSize: 26, typeMin: 24, typeLines: 2, typeHeight: 68, typeLetterSpacing: 0.12,
+      size: 36, min: 34, lines: 3, height: 140, letterSpacing: 0.04, lineRatio: 1.26 },
     layout: { left: 120, top: 276, metaStep: 34, metaWidth: 864, dividerWidth: 120, titleWidth: 780, dividerGap: 14, titleGap: 26 },
     minimal: {
       left: 120, top: 300, bottom: 800, width: 840, gap: 24, dividerGap: 16, titleGap: 18,

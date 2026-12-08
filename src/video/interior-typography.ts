@@ -27,16 +27,24 @@ export async function prepareInteriorTypography(plan: EditPlan): Promise<EditPla
     const minimal = design.interiorCover.minimal;
     const width = minimalMode ? minimal.width : design.interiorCover.layout.metaWidth;
     const metadata = design.interiorCover.metadata;
-    const metaOptions = { lineHeightRatio: metadata.lineRatio, letterSpacing: metadata.size * 0.06 };
+    const metaOptions = { lineHeightRatio: metadata.lineRatio, letterSpacing: metadata.size * metadata.letterSpacing };
+    const withSpacing = (fitted: FittedText | undefined, em: number) => fitted
+      ? { ...fitted, letterSpacing: fitted.size * em } : undefined;
     const objectType = cover.meta.showObjectType
-      ? fit("cover-object-type", cover.meta.objectType, "Обложка · тип объекта",
+      ? withSpacing(fit("cover-object-type", cover.meta.objectType, "Обложка · тип объекта",
         "IBM Plex Mono", metadata.typeSize, metadata.typeMin, metadata.typeLines, metadata.typeHeight, width,
-        { lineHeightRatio: metadata.lineRatio, letterSpacing: metadata.typeSize * 0.06 })
+        { lineHeightRatio: metadata.lineRatio, letterSpacing: metadata.typeSize * metadata.typeLetterSpacing }),
+      metadata.typeLetterSpacing)
       : undefined;
-    const place = fit("cover-place", cover.meta.place, "Обложка · город и площадь",
-      "IBM Plex Mono", metadata.size, metadata.min, metadata.lines, metadata.height, width, metaOptions);
-    const project = fit("cover-project", cover.meta.project, "Обложка · проект",
-      "IBM Plex Mono", metadata.size, metadata.min, metadata.lines, metadata.height, width, metaOptions);
+    const place = withSpacing(fit("cover-place", cover.meta.place, "Обложка · город и площадь",
+      "IBM Plex Mono", metadata.size, metadata.min, metadata.lines, metadata.height, width, metaOptions),
+    metadata.letterSpacing);
+    const project = withSpacing(fit("cover-project", cover.meta.project, "Обложка · проект",
+      "IBM Plex Mono", metadata.size, metadata.min, metadata.lines, metadata.height, width, metaOptions),
+    metadata.letterSpacing);
+    if (objectType) layout["cover-object-type"] = objectType;
+    if (place) layout["cover-place"] = place;
+    if (project) layout["cover-project"] = project;
     const heights = {
       objectType: objectType ? objectType.lines.length * objectType.lineHeight : 0,
       place: place ? place.lines.length * place.lineHeight : 0,

@@ -45,7 +45,8 @@ function Fitted({ text, top, left = titleX, width, family, color = theme.text, d
   if (!text?.lines.length) return null;
   const opacity = fade ? interpolate(frame, [0, 12], [0, 1], motion) : 1;
   return <div style={{ position: "absolute", left, top, width, fontFamily: family, fontWeight: 400,
-    fontSize: text.size, lineHeight: `${text.lineHeight}px`, color, opacity }}>
+    fontSize: text.size, lineHeight: `${text.lineHeight}px`, letterSpacing: text.letterSpacing ? `${text.letterSpacing}px` : undefined,
+    color, opacity }}>
     {text.lines.map((line, index) => {
       const start = delay + index * 4;
       const shift = animate ? interpolate(frame, [start, start + 10], [100, 0], motion) : 0;

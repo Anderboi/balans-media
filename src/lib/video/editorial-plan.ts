@@ -3,7 +3,7 @@ import type { EditAudio, EditPlan, EditScene, PlanIssue } from "./edit-plan.ts";
 import { editorialOutroDurationMs, planEditorialRhythm } from "./editorial-rhythm.ts";
 
 export const editorialWipeFrames = 12;
-export type FittedText = { lines: string[]; size: number; lineHeight: number };
+export type FittedText = { lines: string[]; size: number; lineHeight: number; letterSpacing?: number };
 export { editorialTheme } from "./motion-design.ts";
 export { splitEditorialOutroItems } from "./editorial-rhythm.ts";
 

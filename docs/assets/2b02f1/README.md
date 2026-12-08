@@ -6,7 +6,9 @@
 | --- | --- |
 | [readability-sheet.png](readability-sheet.png) | Editorial/Minimal Light/Dark, длинные метаданные, многострочный заголовок, с типом и без, без метаданных, без заголовка, Instagram/TikTok |
 | [before-after-phone.png](before-after-phone.png) | Editorial и Minimal до/после, ширина 360 px |
-| [object-type-phone.png](object-type-phone.png) | С типом объекта / без типа, ширина 360 px |
+| [object-type-with.png](object-type-with.png) | С типом объекта, 1080 × 1920 |
+| [object-type-without.png](object-type-without.png) | Без типа объекта, 1080 × 1920 |
+| [object-type-phone.png](object-type-phone.png) | С типом / без типа на экране телефона, ширина 360 px |
 | [settings-default.png](settings-default.png) | «Показывать тип объекта» выключен — состояние нового проекта |
 | [settings.png](settings.png) | Переключатель включён, значение objectType сохранено |
 | [frames/](frames/) | Отдельные кадры 1080 × 1920: темы, длинный текст, отсутствие полей, safe zones |
@@ -14,8 +16,8 @@
 ## Что проверено по кадрам
 
 - Editorial Light / Dark и Minimal Light / Dark.
-- Тип объекта 30 px; город, площадь и проект 40 px; line-height 1.3.
-- Перенос длинных метаданных без уменьшения ниже 36 px.
+- Тип объекта 26 px / 0.12em; город, площадь и дескриптор 36 px / 0.04em; line-height 1.26.
+- Перенос длинных метаданных без уменьшения ниже 34 px.
 - Многострочный заголовок Lora; заголовок и его размеры не менялись.
 - Динамические отступы: без типа, без метаданных, без заголовка.
 - Отсутствие дублирования проекта.

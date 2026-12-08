@@ -27,9 +27,11 @@ function project(overrides: Partial<InteriorCover> = {}): VideoProject {
 test("metadata typography is hierarchical", () => {
   const metadata = motionDesign.interiorCover.metadata;
   assert.deepEqual({ typeSize: metadata.typeSize, typeMin: metadata.typeMin },
-    { typeSize: 30, typeMin: 28 });
+    { typeSize: 26, typeMin: 24 });
   assert.deepEqual({ size: metadata.size, min: metadata.min, lineRatio: metadata.lineRatio },
-    { size: 40, min: 36, lineRatio: 1.3 });
+    { size: 36, min: 34, lineRatio: 1.26 });
+  assert.equal(metadata.typeLetterSpacing, 0.12);
+  assert.equal(metadata.letterSpacing, 0.04);
 });
 
 test("new projects hide objectType by default, old projects keep it visible", () => {
