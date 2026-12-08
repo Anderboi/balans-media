@@ -137,7 +137,7 @@ SceneSpec (JSON, Zod)
 
 Preview-only направляющие безопасных зон (`off`, `balans`, `instagram`, `tiktok`) — отдельный SVG-слой `SafeZoneGuides` внутри `MaterialEditorialV2`. Он принимает `safeZone` из `VideoProps`, рисуется поверх сцен, масштабируется вместе с `Player` и не входит в `EditPlan`; `browserRenderProvider` получает только `{ plan, urls }`. Геометрия и подписи — в `src/lib/video/safe-zones.ts`; Universal Scene Engine и Layout не расширяются.
 
-BPM-синхронизация Editorial V2 — настройки `editorial.music.rhythm` и чистый планировщик `src/lib/video/editorial-rhythm.ts`. Он строит абсолютные музыкальные границы от `music.startMs` и `firstBeatMs`, увеличивает сцены до читаемого минимума и один раз округляет каждую абсолютную границу в кадры; `buildEditorialPlanV2` использует те же сцены, что и редактор для сводки. V1 не читает `rhythm`, старые V2-проекты без него сохраняют прежние длительности.
+BPM-синхронизация Editorial V2 — настройки `editorial.music.rhythm` и чистый планировщик `src/lib/video/editorial-rhythm.ts`. Он строит абсолютные музыкальные границы от `music.startMs` и `firstBeatMs`, увеличивает сцены до читаемого минимума и один раз округляет каждую абсолютную границу в кадры; `buildEditorialPlanV2` использует те же сцены, что и редактор для сводки. `bpm` допускает 0,1; `syncOffsetMs` (−250…+250, шаг 10) сдвигает абсолютные границы, поэтому между сценами 1+ он сокращается в разности и не накапливается. В sync-режиме изображение меняется прямой склейкой (`revealFrames: 0`, Outro без opacity-фейда), чтобы визуальная смена попадала на удар; вне sync-режима и в V1 сохранены прежние wipe/opacity. V1 не читает `rhythm`, старые V2-проекты без него сохраняют прежние длительности.
 
 ### Рендер сцены
 

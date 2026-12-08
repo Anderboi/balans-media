@@ -36,6 +36,11 @@ type Assembly = { project: VideoProject; plan: EditPlan };
 
 const rhythmSeconds = (ms: number) => `${(ms / 1000).toFixed(2).replace(".", ",")} с`;
 
+function formatSyncOffset(value: number) {
+  if (value === 0) return "0 мс";
+  return `${value > 0 ? "+" : "−"}${Math.abs(value)} мс · ${value < 0 ? "раньше удара" : "позже удара"}`;
+}
+
 function describeRhythmScene(scene: EditorialRhythmScene) {
   const beats = scene.corrected ? `${scene.requestedBeats} → ${scene.actualBeats}` : `${scene.actualBeats}`;
   const correction = scene.corrected ? ` · мин. ${rhythmSeconds(scene.minimumMs)}` : "";
@@ -347,6 +352,11 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     changeRhythm({ ...rhythmSettings, beats: { ...rhythmSettings.beats, [field]: value } });
   }
 
+  function changeSyncOffset(value: number) {
+    const clamped = Math.max(-250, Math.min(250, Math.round(value / 10) * 10));
+    changeRhythm({ ...rhythmSettings, syncOffsetMs: clamped });
+  }
+
   async function assemble() {
     setNotice(undefined);
     const validation = videoProjectSchema.safeParse(draft);
@@ -633,18 +643,29 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
             <label className="montage-check"><input type="checkbox" checked={rhythmSettings.enabled}
               onChange={(event) => changeRhythm({ ...rhythmSettings, enabled: event.target.checked })} />
               Синхронизировать сцены с музыкой</label>
+            <p className="muted">В синхронизированном режиме сцены меняются прямой склейкой: изображение появляется на ударе, без wipe-анимации. Смещение ниже уточняет границу.</p>
             <label className="montage-caption-field">Темп, BPM
-              <input type="number" min="50" max="180" step="1" value={rhythmSettings.bpm}
+              <input type="number" min="50" max="180" step="0.1" value={rhythmSettings.bpm}
                 onChange={(event) => {
                   const value = event.target.valueAsNumber;
-                  if (Number.isFinite(value)) changeRhythm({ ...rhythmSettings, bpm: Math.round(value) });
+                  if (Number.isFinite(value)) changeRhythm({ ...rhythmSettings, bpm: Math.round(value * 10) / 10 });
                 }} />
             </label>
             {bpmOutOfRange && <p className="form-error">BPM должен быть от 50 до 180.</p>}
-            {rhythmPlan && <p className="muted">Один удар — {Math.round(rhythmPlan.beatDurationMs)} мс.</p>}
+            {rhythmPlan && <p className="muted">Один удар — {rhythmPlan.beatDurationMs.toFixed(1).replace(".", ",")} мс.</p>}
             <SecondsField label="Первая доля в файле, с" value={rhythmSettings.firstBeatMs} min={0}
               max={musicAsset?.durationMs ?? undefined}
               onChange={(value) => changeRhythm({ ...rhythmSettings, firstBeatMs: value ?? 0 })} />
+            <label className="montage-caption-field">Смещение склейки · {formatSyncOffset(rhythmSettings.syncOffsetMs)}
+              <input type="range" min="-250" max="250" step="10" value={rhythmSettings.syncOffsetMs}
+                onChange={(event) => changeSyncOffset(event.target.valueAsNumber)} />
+            </label>
+            <div className="studio-actions">
+              <Button variant="ghost" onClick={() => changeSyncOffset(rhythmSettings.syncOffsetMs - 10)}>−10 мс</Button>
+              <Button variant="ghost" onClick={() => changeSyncOffset(rhythmSettings.syncOffsetMs + 10)}>+10 мс</Button>
+              <Button variant="ghost" onClick={() => changeSyncOffset(0)}>Сбросить</Button>
+            </div>
+            <p className="muted">Отрицательное значение — смена кадра раньше удара, положительное — позже. Смещение применяется к границам сцен.</p>
             <label className="montage-caption-field">
               Intro{rhythmSettings.enabled && introRhythm ? ` · ${describeRhythmScene(introRhythm)}` : ""}
               <select value={rhythmSettings.beats.intro} disabled={bpmOutOfRange}
@@ -678,6 +699,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
             </label>
             {rhythmSettings.enabled && rhythmPlan && <>
               <p className="muted">Первая доля в ролике: {rhythmSeconds(rhythmPlan.leadInMs)} · всего {rhythmPlan.totalBeats} ударов.</p>
+              <p className="muted">Смещение: {formatSyncOffset(rhythmPlan.syncOffsetMs)}</p>
               <p className="muted">Intro: {introRhythm ? describeRhythmScene(introRhythm) : "—"}</p>
               <p className="muted">Board: {boardRhythm ? describeRhythmScene(boardRhythm) : "—"}</p>
               <p className="muted">Material Detail: {detailRhythms.length} × {detailRhythms[0] ? describeRhythmScene(detailRhythms[0]) : "—"}</p>

@@ -64,7 +64,7 @@ function rhythmFor(project: VideoProject) {
 test("new V2 projects default to 120 BPM, four/four/four/eight beats and sync off", () => {
   const settings = newEditorialSettingsV2();
   assert.deepEqual(settings.music.rhythm, {
-    enabled: false, bpm: 120, firstBeatMs: 0,
+    enabled: false, bpm: 120, firstBeatMs: 0, syncOffsetMs: 0,
     beats: { intro: 4, board: 4, detail: 4, outro: 8 },
   });
   assert.equal("rhythm" in newEditorialSettings().music, false);
@@ -260,5 +260,92 @@ test("rhythm schema rejects out-of-range BPM, beats and negative first beat", ()
   const partial = { ...base, editorial: { ...base.editorial, music: { ...base.editorial?.music, rhythm: { enabled: true, bpm: 90 } } } };
   const parsed = videoProjectSchema.parse(partial);
   assert.equal(parsed.editorial?.music.rhythm?.firstBeatMs, 0);
+  assert.equal(parsed.editorial?.music.rhythm?.syncOffsetMs, 0);
   assert.deepEqual(parsed.editorial?.music.rhythm?.beats, { intro: 4, board: 4, detail: 4, outro: 8 });
+});
+
+test("synced Editorial V2 cuts directly on the beat while sync off keeps the wipe", () => {
+  const synced = planFor(projectFor(shortNames.slice(0, 4), { rhythm: rhythm() }));
+  assert.equal(synced.scenes.find(({ id }) => id === "editorial-intro")?.revealFrames, 0);
+  assert.equal(synced.scenes[2].revealFrames, 0);
+  assert.equal(synced.scenes.at(-1)?.revealFrames, 0);
+  const legacy = planFor(projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ enabled: false }) }));
+  assert.equal(legacy.scenes.find(({ id }) => id === "editorial-intro")?.revealFrames, 12);
+  assert.equal(legacy.scenes[2].revealFrames, 12);
+  assert.equal(legacy.scenes.at(-1)?.revealFrames, undefined);
+});
+
+test("fractional BPM is accepted and used for the beat grid", () => {
+  const project = projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ bpm: 127.5 }) });
+  const result = rhythmFor(project);
+  assert.equal(result.plan.beatDurationMs, 60000 / 127.5);
+  assert.equal(videoProjectSchema.safeParse(project).success, true);
+  const invalid = { ...project, editorial: { ...project.editorial, music: { ...project.editorial?.music,
+    rhythm: rhythm({ bpm: 127.55 }) } } };
+  assert.equal(videoProjectSchema.safeParse(invalid).success, false);
+});
+
+test("syncOffsetMs shifts every internal boundary without accumulating", () => {
+  const base = projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ bpm: 120 }) });
+  const plus = projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ bpm: 120, syncOffsetMs: 100 }) });
+  const minus = projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ bpm: 120, syncOffsetMs: -100 }) });
+
+  const plusPlan = rhythmFor(plus).plan;
+  assert.equal(plusPlan.scenes[0].endMs, 2100);
+  assert.equal(plusPlan.scenes[0].durationFrames, 63);
+  assert.equal(plusPlan.scenes[1].endMs - plusPlan.scenes[1].startMs, 2000);
+  assert.equal(plusPlan.scenes[1].durationFrames, 60);
+  assert.equal(plusPlan.totalMs, 16100);
+  assert.equal(plusPlan.totalFrames, 483);
+
+  const minusPlan = rhythmFor(minus).plan;
+  assert.equal(minusPlan.scenes[0].actualBeats, 6);
+  assert.equal(minusPlan.scenes[0].endMs, 2900);
+  assert.equal(minusPlan.scenes[1].endMs - minusPlan.scenes[1].startMs, 2000);
+  assert.equal(minusPlan.scenes[1].durationFrames, 60);
+  assert.equal(minusPlan.totalMs, 16900);
+  assert.equal(minusPlan.totalFrames, 507);
+
+  const basePlan = rhythmFor(base).plan;
+  assert.equal(plusPlan.totalBeats, basePlan.totalBeats);
+  assert.equal(minusPlan.totalBeats, basePlan.totalBeats + 2);
+});
+
+test("negative offset cannot violate the first-scene reading minimum", () => {
+  const project = projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ bpm: 180, syncOffsetMs: -250 }) });
+  const result = rhythmFor(project).plan;
+  const first = result.scenes[0];
+  assert.equal(first.actualBeats, 8);
+  assert.ok(first.endMs - first.startMs >= 2000);
+  assert.ok(first.durationFrames > 0);
+  assert.deepEqual(result.scenes.slice(1).map(({ durationFrames }) => durationFrames).every((frames) => frames > 0), true);
+});
+
+test("sync offset schema enforces range and 10 ms step", () => {
+  const base = projectFor(shortNames.slice(0, 2), { rhythm: rhythm() });
+  for (const accepted of [-250, -10, 0, 10, 250]) {
+    const project = { ...base, editorial: { ...base.editorial, music: { ...base.editorial?.music,
+      rhythm: rhythm({ syncOffsetMs: accepted }) } } };
+    assert.equal(videoProjectSchema.safeParse(project).success, true, `${accepted} ms`);
+  }
+  for (const rejected of [-260, -5, 5, 260]) {
+    const project = { ...base, editorial: { ...base.editorial, music: { ...base.editorial?.music,
+      rhythm: rhythm({ syncOffsetMs: rejected }) } } };
+    assert.equal(videoProjectSchema.safeParse(project).success, false, `${rejected} ms`);
+  }
+});
+
+test("fractional BPM and offset keep absolute frame boundaries within one frame", () => {
+  const project = projectFor(shortNames.slice(0, 4), { rhythm: rhythm({ bpm: 127.5, syncOffsetMs: 30 }) });
+  const result = rhythmFor(project).plan;
+  const beatMs = 60000 / 127.5;
+  let beatIndex = 0;
+  for (const scene of result.scenes) {
+    beatIndex += scene.actualBeats;
+    const expectedEnd = result.leadInMs + beatIndex * beatMs + result.syncOffsetMs;
+    assert.ok(Math.abs(scene.endMs - expectedEnd) < 1e-9);
+    assert.equal(scene.fromFrame + scene.durationFrames, Math.round(scene.endMs * 30 / 1000));
+    assert.ok(Math.abs((scene.fromFrame + scene.durationFrames) - scene.endMs * 30 / 1000) <= 0.5 + 1e-9);
+  }
+  assert.equal(result.scenes.reduce((total, scene) => total + scene.durationFrames, 0), result.totalFrames);
 });

@@ -1,0 +1,301 @@
+{
+  "name": "two-cards-128",
+  "duration": 1193,
+  "fps": 30,
+  "scenes": [
+    {
+      "id": "editorial-intro",
+      "from": 0,
+      "duration": 68
+    },
+    {
+      "id": "editorial-board",
+      "from": 68,
+      "duration": 57
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000208",
+      "from": 125,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000209",
+      "from": 209,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000210",
+      "from": 293,
+      "duration": 85
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000211",
+      "from": 378,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000212",
+      "from": 462,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000213",
+      "from": 546,
+      "duration": 85
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000214",
+      "from": 631,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000215",
+      "from": 715,
+      "duration": 85
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000216",
+      "from": 800,
+      "duration": 84
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000217",
+      "from": 884,
+      "duration": 84
+    },
+    {
+      "id": "editorial-outro-1",
+      "from": 968,
+      "duration": 113
+    },
+    {
+      "id": "editorial-outro-2",
+      "from": 1081,
+      "duration": 112
+    }
+  ],
+  "rhythm": {
+    "enabled": true,
+    "bpm": 128,
+    "firstBeatMs": 500,
+    "musicStartMs": 0,
+    "syncOffsetMs": -100,
+    "beatDurationMs": 468.75,
+    "leadInMs": 500,
+    "scenes": [
+      {
+        "type": "intro",
+        "label": "Обложка",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 4,
+        "startMs": 0,
+        "endMs": 2275,
+        "fromFrame": 0,
+        "durationFrames": 68,
+        "corrected": false
+      },
+      {
+        "type": "board",
+        "label": "Общая композиция",
+        "requestedBeats": 4,
+        "minimumMs": 1200,
+        "actualBeats": 4,
+        "startMs": 2275,
+        "endMs": 4150,
+        "fromFrame": 68,
+        "durationFrames": 57,
+        "corrected": false
+      },
+      {
+        "type": "detail",
+        "label": "Материал 1",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 4150,
+        "endMs": 6962.5,
+        "fromFrame": 125,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 2",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 6962.5,
+        "endMs": 9775,
+        "fromFrame": 209,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 3",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 9775,
+        "endMs": 12587.5,
+        "fromFrame": 293,
+        "durationFrames": 85,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 4",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 12587.5,
+        "endMs": 15400,
+        "fromFrame": 378,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 5",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 15400,
+        "endMs": 18212.5,
+        "fromFrame": 462,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 6",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 18212.5,
+        "endMs": 21025,
+        "fromFrame": 546,
+        "durationFrames": 85,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 7",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 21025,
+        "endMs": 23837.5,
+        "fromFrame": 631,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 8",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 23837.5,
+        "endMs": 26650,
+        "fromFrame": 715,
+        "durationFrames": 85,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 9",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 26650,
+        "endMs": 29462.5,
+        "fromFrame": 800,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "detail",
+        "label": "Материал 10",
+        "requestedBeats": 4,
+        "minimumMs": 2000,
+        "actualBeats": 6,
+        "startMs": 29462.5,
+        "endMs": 32275,
+        "fromFrame": 884,
+        "durationFrames": 84,
+        "corrected": true
+      },
+      {
+        "type": "outro",
+        "label": "Финал 1",
+        "requestedBeats": 8,
+        "minimumMs": 3600,
+        "actualBeats": 8,
+        "startMs": 32275,
+        "endMs": 36025,
+        "fromFrame": 968,
+        "durationFrames": 113,
+        "corrected": false
+      },
+      {
+        "type": "outro",
+        "label": "Финал 2",
+        "requestedBeats": 8,
+        "minimumMs": 3600,
+        "actualBeats": 8,
+        "startMs": 36025,
+        "endMs": 39775,
+        "fromFrame": 1081,
+        "durationFrames": 112,
+        "corrected": false
+      }
+    ],
+    "totalMs": 39775,
+    "totalFrames": 1193,
+    "totalBeats": 84,
+    "issues": [
+      {
+        "level": "warning",
+        "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 3: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 4: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 5: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 6: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 7: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 8: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 9: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      },
+      {
+        "level": "warning",
+        "message": "Материал 10: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+      }
+    ]
+  }
+}

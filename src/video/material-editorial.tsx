@@ -51,7 +51,8 @@ function Progress({ count, index, duration, top = theme.progressY }: { count: nu
 function SceneMedia({ scene, source }: { scene: EditScene; source?: string }) {
   const frame = useCurrentFrame();
   const height = 1920 - theme.mediaY;
-  const hidden = interpolate(frame, [0, scene.revealFrames ?? editorialWipeFrames], [height, 0], motion);
+  const revealFrames = scene.revealFrames ?? editorialWipeFrames;
+  const hidden = revealFrames > 0 ? interpolate(frame, [0, revealFrames], [height, 0], motion) : 0;
   const scale = interpolate(frame, [0, scene.duration - 1], [...(scene.scale ?? [1, 1])], motion);
   const position = `${scene.focusX}% ${scene.focusY}%`;
   const style = { width: "100%", height: "100%", objectFit: scene.fit, objectPosition: position };

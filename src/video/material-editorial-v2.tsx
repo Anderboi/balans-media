@@ -76,14 +76,14 @@ function OutroBoard({ scene, source }: { scene?: EditScene; source?: string }) {
   return <Img src={source} style={style} />;
 }
 
-function OutroCard({ card, items, source, board, layout, branding }: {
+function OutroCard({ card, items, source, board, layout, branding, direct }: {
   card: EditorialOutroCard; items: CardItem[]; source?: string; board?: EditScene;
-  layout: Record<string, FittedText>; branding?: EditorialBranding;
+  layout: Record<string, FittedText>; branding?: EditorialBranding; direct?: boolean;
 }) {
   const frame = useCurrentFrame();
   const { twoColumns, imageHeight, listTop, baseRow } = cardGeometry(card, items);
-  const imageOpacity = interpolate(frame, [4, 18], [0, 1], motion);
-  const imageScale = interpolate(frame, [4, 18], [1, 1.02], motion);
+  const imageOpacity = direct ? 1 : interpolate(frame, [4, 18], [0, 1], motion);
+  const imageScale = direct ? 1 : interpolate(frame, [4, 18], [1, 1.02], motion);
   const columns = twoColumns ? 2 : 1;
   const columnWidth = twoColumns ? 412 : 864;
   const rows: CardItem[][] = [];
@@ -142,6 +142,7 @@ export function MaterialEditorialV2({ plan, urls, safeZone }: VideoProps) {
         {scene.id === "editorial-intro" ? <IntroScene scene={scene} source={sceneSource} layout={layout} count={itemScenes.length} />
           : scene.id === "editorial-board" ? <BoardScene scene={scene} source={sceneSource} />
             : card ? <OutroCard card={card} source={source} board={board} layout={layout} branding={editorial?.branding}
+              direct={scene.revealFrames === 0}
               items={card.itemIds.flatMap((id) => {
                 const item = itemsById.get(id);
                 return item ? [{ scene: item, name: item.title, fitted: layout[`outro-v2-index-${item.id}`] }] : [];

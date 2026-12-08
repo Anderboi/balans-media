@@ -30,6 +30,7 @@ export type EditorialRhythmPlan = {
   bpm: number;
   firstBeatMs: number;
   musicStartMs: number;
+  syncOffsetMs: number;
   beatDurationMs: number;
   leadInMs: number;
   scenes: EditorialRhythmScene[];
@@ -73,10 +74,11 @@ function nextBeatCount(current: EditorialBeatCount): EditorialBeatCount {
 }
 
 export function buildEditorialRhythm(input: {
-  enabled: boolean; bpm: number; firstBeatMs: number; musicStartMs: number;
+  enabled: boolean; bpm: number; firstBeatMs: number; musicStartMs: number; syncOffsetMs?: number;
   scenes: EditorialRhythmSceneSpec[]; fps: number;
 }): EditorialRhythmPlan {
   const beatMs = beatDurationMs(input.bpm);
+  const syncOffsetMs = input.syncOffsetMs ?? 0;
   const offsetMs = input.firstBeatMs - input.musicStartMs;
   const leadInMs = offsetMs >= 0 ? offsetMs : ((offsetMs % beatMs) + beatMs) % beatMs;
   const issues: PlanIssue[] = [];
@@ -84,18 +86,22 @@ export function buildEditorialRhythm(input: {
   let previousEndMs = 0;
   let previousFrame = 0;
   let totalBeats = 0;
+  let rawBoundaryMs = 0;
 
   input.scenes.forEach((spec, index) => {
     const startMs = index === 0 ? 0 : previousEndMs;
     const durationFor = (beats: EditorialBeatCount) => index === 0
-      ? leadInMs + beats * beatMs
+      ? leadInMs + beats * beatMs + syncOffsetMs
       : beats * beatMs;
     let actualBeats = spec.requestedBeats;
     while (durationFor(actualBeats) < spec.minimumMs && actualBeats < 16) {
       actualBeats = nextBeatCount(actualBeats);
     }
-    const durationMs = durationFor(actualBeats);
-    const endMs = startMs + durationMs;
+    // Offset is applied to every absolute boundary. Between scenes 1+ it cancels
+    // out in the duration; only the first scene and the total shift.
+    rawBoundaryMs += (index === 0 ? leadInMs : 0) + actualBeats * beatMs;
+    const endMs = rawBoundaryMs + syncOffsetMs;
+    const durationMs = endMs - startMs;
     const endFrame = Math.round(endMs * input.fps / 1000);
     const fromFrame = index === 0 ? 0 : previousFrame;
     const corrected = actualBeats !== spec.requestedBeats;
@@ -122,7 +128,7 @@ export function buildEditorialRhythm(input: {
 
   return {
     enabled: input.enabled, bpm: input.bpm, firstBeatMs: input.firstBeatMs,
-    musicStartMs: input.musicStartMs, beatDurationMs: beatMs, leadInMs,
+    musicStartMs: input.musicStartMs, syncOffsetMs, beatDurationMs: beatMs, leadInMs,
     scenes, totalMs: previousEndMs, totalFrames: previousFrame, totalBeats, issues,
   };
 }
@@ -148,7 +154,8 @@ export function planEditorialRhythm(settings: EditorialSettings, fps: number): E
     cards, rhythm,
     plan: buildEditorialRhythm({
       enabled: rhythm.enabled, bpm: rhythm.bpm, firstBeatMs: rhythm.firstBeatMs,
-      musicStartMs: settings.music.startMs, scenes, fps,
+      musicStartMs: settings.music.startMs, syncOffsetMs: rhythm.syncOffsetMs,
+      scenes, fps,
     }),
   };
 }

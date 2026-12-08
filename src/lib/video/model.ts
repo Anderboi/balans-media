@@ -63,14 +63,20 @@ const editorialRhythmBeatsSchema = z.object({
 });
 const editorialRhythmSchema = z.object({
   enabled: z.boolean().default(false),
-  bpm: z.number().int().min(50).max(180).default(120),
+  bpm: z.number().min(50).max(180)
+    .refine((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9, "BPM — с точностью до 0,1.")
+    .default(120),
   firstBeatMs: z.number().int().min(0).max(86_400_000).default(0),
+  syncOffsetMs: z.number().int().min(-250).max(250)
+    .refine((value) => value % 10 === 0, "Смещение — с шагом 10 мс.")
+    .default(0),
   beats: editorialRhythmBeatsSchema.default({ intro: 4, board: 4, detail: 4, outro: 8 }),
 });
 export type EditorialRhythm = z.infer<typeof editorialRhythmSchema>;
 export type EditorialBeats = EditorialRhythm["beats"];
 export const defaultEditorialRhythm: EditorialRhythm = {
-  enabled: false, bpm: 120, firstBeatMs: 0, beats: { intro: 4, board: 4, detail: 4, outro: 8 },
+  enabled: false, bpm: 120, firstBeatMs: 0, syncOffsetMs: 0,
+  beats: { intro: 4, board: 4, detail: 4, outro: 8 },
 };
 
 export const editorialBrandAligns = ["left", "center", "right"] as const;

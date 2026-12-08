@@ -1,0 +1,1001 @@
+{
+  "exportedAt": "2026-12-08T06:08:50.078Z",
+  "results": {
+    "existing-128": {
+      "duration": 409,
+      "fps": 30,
+      "size": 2123580,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 128,
+        "firstBeatMs": 500,
+        "musicStartMs": 0,
+        "syncOffsetMs": 0,
+        "beatDurationMs": 468.75,
+        "leadInMs": 500,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 2375,
+            "fromFrame": 0,
+            "durationFrames": 71,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 2375,
+            "endMs": 4250,
+            "fromFrame": 71,
+            "durationFrames": 57,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 4250,
+            "endMs": 7062.5,
+            "fromFrame": 128,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 7062.5,
+            "endMs": 9875,
+            "fromFrame": 212,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 9875,
+            "endMs": 13625,
+            "fromFrame": 296,
+            "durationFrames": 113,
+            "corrected": false
+          }
+        ],
+        "totalMs": 13625,
+        "totalFrames": 409,
+        "totalBeats": 28,
+        "issues": [
+          {
+            "level": "warning",
+            "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          },
+          {
+            "level": "warning",
+            "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          }
+        ]
+      }
+    },
+    "direct-128": {
+      "duration": 409,
+      "fps": 30,
+      "size": 2004419,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 128,
+        "firstBeatMs": 500,
+        "musicStartMs": 0,
+        "syncOffsetMs": 0,
+        "beatDurationMs": 468.75,
+        "leadInMs": 500,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 2375,
+            "fromFrame": 0,
+            "durationFrames": 71,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 2375,
+            "endMs": 4250,
+            "fromFrame": 71,
+            "durationFrames": 57,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 4250,
+            "endMs": 7062.5,
+            "fromFrame": 128,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 7062.5,
+            "endMs": 9875,
+            "fromFrame": 212,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 9875,
+            "endMs": 13625,
+            "fromFrame": 296,
+            "durationFrames": 113,
+            "corrected": false
+          }
+        ],
+        "totalMs": 13625,
+        "totalFrames": 409,
+        "totalBeats": 28,
+        "issues": [
+          {
+            "level": "warning",
+            "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          },
+          {
+            "level": "warning",
+            "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          }
+        ]
+      }
+    },
+    "offset-minus-128": {
+      "duration": 406,
+      "fps": 30,
+      "size": 1998395,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 128,
+        "firstBeatMs": 500,
+        "musicStartMs": 0,
+        "syncOffsetMs": -100,
+        "beatDurationMs": 468.75,
+        "leadInMs": 500,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 2275,
+            "fromFrame": 0,
+            "durationFrames": 68,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 2275,
+            "endMs": 4150,
+            "fromFrame": 68,
+            "durationFrames": 57,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 4150,
+            "endMs": 6962.5,
+            "fromFrame": 125,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 6962.5,
+            "endMs": 9775,
+            "fromFrame": 209,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 9775,
+            "endMs": 13525,
+            "fromFrame": 293,
+            "durationFrames": 113,
+            "corrected": false
+          }
+        ],
+        "totalMs": 13525,
+        "totalFrames": 406,
+        "totalBeats": 28,
+        "issues": [
+          {
+            "level": "warning",
+            "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          },
+          {
+            "level": "warning",
+            "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          }
+        ]
+      }
+    },
+    "offset-plus-128": {
+      "duration": 412,
+      "fps": 30,
+      "size": 2009494,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 128,
+        "firstBeatMs": 500,
+        "musicStartMs": 0,
+        "syncOffsetMs": 100,
+        "beatDurationMs": 468.75,
+        "leadInMs": 500,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 2475,
+            "fromFrame": 0,
+            "durationFrames": 74,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 2475,
+            "endMs": 4350,
+            "fromFrame": 74,
+            "durationFrames": 57,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 4350,
+            "endMs": 7162.5,
+            "fromFrame": 131,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 7162.5,
+            "endMs": 9975,
+            "fromFrame": 215,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 9975,
+            "endMs": 13725,
+            "fromFrame": 299,
+            "durationFrames": 113,
+            "corrected": false
+          }
+        ],
+        "totalMs": 13725,
+        "totalFrames": 412,
+        "totalBeats": 28,
+        "issues": [
+          {
+            "level": "warning",
+            "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          },
+          {
+            "level": "warning",
+            "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          }
+        ]
+      }
+    },
+    "fractional-1275": {
+      "duration": 410,
+      "fps": 30,
+      "size": 2002176,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 127.5,
+        "firstBeatMs": 500,
+        "musicStartMs": 0,
+        "syncOffsetMs": 0,
+        "beatDurationMs": 470.5882352941176,
+        "leadInMs": 500,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 2382.3529411764703,
+            "fromFrame": 0,
+            "durationFrames": 71,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 2382.3529411764703,
+            "endMs": 4264.7058823529405,
+            "fromFrame": 71,
+            "durationFrames": 57,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 4264.7058823529405,
+            "endMs": 7088.235294117647,
+            "fromFrame": 128,
+            "durationFrames": 85,
+            "corrected": true
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 6,
+            "startMs": 7088.235294117647,
+            "endMs": 9911.764705882353,
+            "fromFrame": 213,
+            "durationFrames": 84,
+            "corrected": true
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 9911.764705882353,
+            "endMs": 13676.470588235294,
+            "fromFrame": 297,
+            "durationFrames": 113,
+            "corrected": false
+          }
+        ],
+        "totalMs": 13676.470588235294,
+        "totalFrames": 410,
+        "totalBeats": 28,
+        "issues": [
+          {
+            "level": "warning",
+            "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          },
+          {
+            "level": "warning",
+            "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+          }
+        ]
+      }
+    },
+    "bpm-90": {
+      "duration": 495,
+      "fps": 30,
+      "size": 2241149,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 90,
+        "firstBeatMs": 500,
+        "musicStartMs": 0,
+        "syncOffsetMs": 0,
+        "beatDurationMs": 666.6666666666666,
+        "leadInMs": 500,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 3166.6666666666665,
+            "fromFrame": 0,
+            "durationFrames": 95,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 3166.6666666666665,
+            "endMs": 5833.333333333333,
+            "fromFrame": 95,
+            "durationFrames": 80,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 5833.333333333333,
+            "endMs": 8500,
+            "fromFrame": 175,
+            "durationFrames": 80,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 8500,
+            "endMs": 11166.666666666666,
+            "fromFrame": 255,
+            "durationFrames": 80,
+            "corrected": false
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 11166.666666666666,
+            "endMs": 16500,
+            "fromFrame": 335,
+            "durationFrames": 160,
+            "corrected": false
+          }
+        ],
+        "totalMs": 16500,
+        "totalFrames": 495,
+        "totalBeats": 24,
+        "issues": []
+      }
+    },
+    "music-120": {
+      "duration": 360,
+      "fps": 30,
+      "size": 1881252,
+      "rhythm": {
+        "enabled": true,
+        "bpm": 120,
+        "firstBeatMs": 500,
+        "musicStartMs": 500,
+        "syncOffsetMs": 0,
+        "beatDurationMs": 500,
+        "leadInMs": 0,
+        "scenes": [
+          {
+            "type": "intro",
+            "label": "Обложка",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 0,
+            "endMs": 2000,
+            "fromFrame": 0,
+            "durationFrames": 60,
+            "corrected": false
+          },
+          {
+            "type": "board",
+            "label": "Общая композиция",
+            "requestedBeats": 4,
+            "minimumMs": 1200,
+            "actualBeats": 4,
+            "startMs": 2000,
+            "endMs": 4000,
+            "fromFrame": 60,
+            "durationFrames": 60,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 1",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 4000,
+            "endMs": 6000,
+            "fromFrame": 120,
+            "durationFrames": 60,
+            "corrected": false
+          },
+          {
+            "type": "detail",
+            "label": "Материал 2",
+            "requestedBeats": 4,
+            "minimumMs": 2000,
+            "actualBeats": 4,
+            "startMs": 6000,
+            "endMs": 8000,
+            "fromFrame": 180,
+            "durationFrames": 60,
+            "corrected": false
+          },
+          {
+            "type": "outro",
+            "label": "Финал",
+            "requestedBeats": 8,
+            "minimumMs": 3067,
+            "actualBeats": 8,
+            "startMs": 8000,
+            "endMs": 12000,
+            "fromFrame": 240,
+            "durationFrames": 120,
+            "corrected": false
+          }
+        ],
+        "totalMs": 12000,
+        "totalFrames": 360,
+        "totalBeats": 24,
+        "issues": []
+      }
+    }
+  },
+  "visualCut": {
+    "frame": 128,
+    "time": 4.266666666666667,
+    "beatTime": 4.25,
+    "deltaMs": 16.666666666666607
+  },
+  "outroVisualCut": {
+    "frame": 296,
+    "time": 9.866666666666667,
+    "beatTime": 9.875,
+    "deltaMs": -8.33333333333286
+  },
+  "audioOnsets": [
+    {
+      "index": 0,
+      "expected": 0.5,
+      "actual": 0.5094583333333333,
+      "deltaMs": 9.458333333333346
+    },
+    {
+      "index": 1,
+      "expected": 0.96875,
+      "actual": 0.9775833333333332,
+      "deltaMs": 8.833333333333249
+    },
+    {
+      "index": 2,
+      "expected": 1.4375,
+      "actual": 1.44575,
+      "deltaMs": 8.25000000000009
+    },
+    {
+      "index": 3,
+      "expected": 1.90625,
+      "actual": 1.9139166666666667,
+      "deltaMs": 7.6666666666667105
+    },
+    {
+      "index": 4,
+      "expected": 2.375,
+      "actual": 2.382125,
+      "deltaMs": 7.124999999999826
+    },
+    {
+      "index": 5,
+      "expected": 2.84375,
+      "actual": 2.8502916666666667,
+      "deltaMs": 6.541666666666668
+    },
+    {
+      "index": 6,
+      "expected": 3.3125,
+      "actual": 3.3184583333333335,
+      "deltaMs": 5.95833333333351
+    },
+    {
+      "index": 7,
+      "expected": 3.78125,
+      "actual": 3.786625,
+      "deltaMs": 5.374999999999908
+    }
+  ],
+  "fractionalAudioOnsets": [
+    {
+      "index": 0,
+      "expected": 0.5,
+      "actual": 0.5094583333333333,
+      "deltaMs": 9.458333333333346
+    },
+    {
+      "index": 1,
+      "expected": 0.9705882352941176,
+      "actual": 0.98125,
+      "deltaMs": 10.661764705882316
+    },
+    {
+      "index": 2,
+      "expected": 1.4411764705882353,
+      "actual": 1.453125,
+      "deltaMs": 11.948529411764719
+    },
+    {
+      "index": 3,
+      "expected": 1.9117647058823528,
+      "actual": 1.9249583333333333,
+      "deltaMs": 13.193627450980516
+    },
+    {
+      "index": 4,
+      "expected": 2.3823529411764706,
+      "actual": 2.3967916666666667,
+      "deltaMs": 14.438725490196092
+    },
+    {
+      "index": 5,
+      "expected": 2.8529411764705883,
+      "actual": 2.868625,
+      "deltaMs": 15.683823529411889
+    },
+    {
+      "index": 6,
+      "expected": 3.3235294117647056,
+      "actual": 3.3405,
+      "deltaMs": 16.970588235294404
+    },
+    {
+      "index": 7,
+      "expected": 3.7941176470588234,
+      "actual": 3.812333333333333,
+      "deltaMs": 18.215686274509757
+    }
+  ],
+  "bpm90AudioOnsets": [
+    {
+      "index": 0,
+      "expected": 0.5,
+      "actual": 0.5094583333333333,
+      "deltaMs": 9.458333333333346
+    },
+    {
+      "index": 1,
+      "expected": 1.1666666666666665,
+      "actual": 1.1814166666666666,
+      "deltaMs": 14.75000000000004
+    },
+    {
+      "index": 2,
+      "expected": 1.8333333333333333,
+      "actual": 1.8534583333333332,
+      "deltaMs": 20.12499999999995
+    },
+    {
+      "index": 3,
+      "expected": 2.5,
+      "actual": 2.504125,
+      "deltaMs": 4.125000000000156
+    },
+    {
+      "index": 4,
+      "expected": 3.1666666666666665,
+      "actual": 3.176125,
+      "deltaMs": 9.458333333333346
+    },
+    {
+      "index": 5,
+      "expected": 3.833333333333333,
+      "actual": 3.848125,
+      "deltaMs": 14.79166666666698
+    },
+    {
+      "index": 6,
+      "expected": 4.5,
+      "actual": 4.520125,
+      "deltaMs": 20.12500000000017
+    },
+    {
+      "index": 7,
+      "expected": 5.166666666666666,
+      "actual": 5.17075,
+      "deltaMs": 4.083333333333883
+    }
+  ],
+  "twoCardsPlan": {
+    "duration": 1193,
+    "fps": 30,
+    "rhythm": {
+      "enabled": true,
+      "bpm": 128,
+      "firstBeatMs": 500,
+      "musicStartMs": 0,
+      "syncOffsetMs": -100,
+      "beatDurationMs": 468.75,
+      "leadInMs": 500,
+      "scenes": [
+        {
+          "type": "intro",
+          "label": "Обложка",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 4,
+          "startMs": 0,
+          "endMs": 2275,
+          "fromFrame": 0,
+          "durationFrames": 68,
+          "corrected": false
+        },
+        {
+          "type": "board",
+          "label": "Общая композиция",
+          "requestedBeats": 4,
+          "minimumMs": 1200,
+          "actualBeats": 4,
+          "startMs": 2275,
+          "endMs": 4150,
+          "fromFrame": 68,
+          "durationFrames": 57,
+          "corrected": false
+        },
+        {
+          "type": "detail",
+          "label": "Материал 1",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 4150,
+          "endMs": 6962.5,
+          "fromFrame": 125,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 2",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 6962.5,
+          "endMs": 9775,
+          "fromFrame": 209,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 3",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 9775,
+          "endMs": 12587.5,
+          "fromFrame": 293,
+          "durationFrames": 85,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 4",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 12587.5,
+          "endMs": 15400,
+          "fromFrame": 378,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 5",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 15400,
+          "endMs": 18212.5,
+          "fromFrame": 462,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 6",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 18212.5,
+          "endMs": 21025,
+          "fromFrame": 546,
+          "durationFrames": 85,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 7",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 21025,
+          "endMs": 23837.5,
+          "fromFrame": 631,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 8",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 23837.5,
+          "endMs": 26650,
+          "fromFrame": 715,
+          "durationFrames": 85,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 9",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 26650,
+          "endMs": 29462.5,
+          "fromFrame": 800,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "detail",
+          "label": "Материал 10",
+          "requestedBeats": 4,
+          "minimumMs": 2000,
+          "actualBeats": 6,
+          "startMs": 29462.5,
+          "endMs": 32275,
+          "fromFrame": 884,
+          "durationFrames": 84,
+          "corrected": true
+        },
+        {
+          "type": "outro",
+          "label": "Финал 1",
+          "requestedBeats": 8,
+          "minimumMs": 3600,
+          "actualBeats": 8,
+          "startMs": 32275,
+          "endMs": 36025,
+          "fromFrame": 968,
+          "durationFrames": 113,
+          "corrected": false
+        },
+        {
+          "type": "outro",
+          "label": "Финал 2",
+          "requestedBeats": 8,
+          "minimumMs": 3600,
+          "actualBeats": 8,
+          "startMs": 36025,
+          "endMs": 39775,
+          "fromFrame": 1081,
+          "durationFrames": 112,
+          "corrected": false
+        }
+      ],
+      "totalMs": 39775,
+      "totalFrames": 1193,
+      "totalBeats": 84,
+      "issues": [
+        {
+          "level": "warning",
+          "message": "Материал 1: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 2: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 3: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 4: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 5: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 6: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 7: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 8: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 9: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        },
+        {
+          "level": "warning",
+          "message": "Материал 10: 4 → 6 ударов, чтобы сцена длилась не меньше 2.00 с."
+        }
+      ]
+    }
+  },
+  "errors": []
+}

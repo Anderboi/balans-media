@@ -74,7 +74,7 @@ function buildEditorialPlanVariant(project: VideoProject, variant: EditorialVari
       kind: media ? asset?.kind === "video" ? "video" : "image" : "outro", assetId: media?.assetId ?? null,
       fit: media?.fit ?? "contain", focusX: media?.focusX ?? 50, focusY: media?.focusY ?? 50,
       zoom: media?.zoom ?? false, loop: false, volume: board && v2 ? 0 : media?.volume ?? 0,
-      revealFrames: board && v2 ? 0 : media ? editorialWipeFrames : undefined,
+      revealFrames: syncActive || (board && v2) ? 0 : media ? editorialWipeFrames : undefined,
       scale: media ? [media.scale, media.scale * automaticZoom] : undefined,
     };
     scenes.push(scene);
