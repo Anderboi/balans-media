@@ -1,4 +1,4 @@
-# Прогресс
+﻿# Прогресс
 
 ## 4 декабря 2026 · Этап 1
 
@@ -241,3 +241,14 @@ F02 ожидает визуального согласования. После �
 - Подготовлен концепт компактной панели настройки: обложка, четыре типа кадра, порядок, длительность и кадрирование, музыка и ритм, финал и брендинг. Все текстовые поля необязательны; универсального видеоредактора нет.
 - Production-код, Material Editorial V1/V2, Universal Scene Engine, Supabase schema и зависимости не менялись. Документ: [2B.02-INTERIOR-SHOWCASE.md](2B.02-INTERIOR-SHOWCASE.md).
 - Прошли `npm run typecheck`, `npm run lint`, 101 тест и production build. Дальше — визуальное согласование; интеграция шаблона выполняется отдельной задачей после него.
+
+## 8 декабря 2026 · Task 2B.02a — Interior Showcase: production integration
+
+- Добавлен системный шаблон `interior-showcase` (версия 1): Cover, Space, Detail, Perspective, Atmosphere, Outro. Шаблон доступен в библиотеке системных шаблонов, списке «Шаблон монтажа», `videoTemplates` и превью материала. Дублирующая пользовательская заготовка не создаётся.
+- В модель добавлены `interiorSchema`, `newInteriorSettings`, `newInteriorScene`, `newInteriorMedia`, `InteriorRhythm`; в план — `buildInteriorPlan`, `InteriorPlan` и необязательный `EditScene.secondary`; в рендер — `InteriorShowcase` с общей типографикой и общим `VideoAudio`.
+- Редактор получил секции «Обложка», «Кадры», «Музыка и ритм», «Финальная сцена»: множественная загрузка создаёт Space-сцены, доступны замена, удаление, дублирование, порядок, смена типа, два независимых исходника Perspective, кадрирование, движение, trim видео.
+- Переиспользованы `buildEditorialRhythm`, `editorialTextFitter`, `SafeZoneGuides`, `browserRenderProvider`, импорт исходников, IndexedDB, рабочая папка, Autosave и локальные черновики. Для interior включён экспорт 12 Мбит/с.
+- `MontageThumbnail` переведён с `next/image` на обычный `<img>` для blob-URL: это исправило миниатюры локальных загрузок.
+- Добавлены 11 тестов Interior Showcase; всего 112 тестов. В браузере проверены пять фото одним выбором, порядок, смена на Detail, Perspective с двумя исходниками, музыка, BPM 96, финал с брендингом, Player 19,37 с и экспорт MP4 1080 × 1920 / H.264 / AAC. Сохранение и повторное открытие проекта не подтверждены в браузере: вход по magic link ограничен лимитом писем Supabase.
+- Артефакты — в [docs/assets/2b02a](assets/2b02a); описание — в [2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md](2B.02a-INTERIOR-SHOWCASE-INTEGRATION.md). Исходная спецификация — [2B.02-INTERIOR-SHOWCASE.md](2B.02-INTERIOR-SHOWCASE.md).
+- Прошли `npm run typecheck`, `npm run lint`, 112 тестов и production build. Дальше — пользовательская приёмка.

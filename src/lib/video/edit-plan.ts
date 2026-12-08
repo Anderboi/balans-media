@@ -1,5 +1,6 @@
-import { editorialTemplate, editorialV2Template, exportPresets, materialsV2Template, type ProjectScene, type VideoAsset, type VideoProject } from "./model.ts";
+import { editorialTemplate, editorialV2Template, exportPresets, interiorTemplate, materialsV2Template, type ProjectScene, type VideoAsset, type VideoProject } from "./model.ts";
 import { buildEditorialPlan, buildEditorialPlanV2, type EditorialPlan } from "./editorial-plan.ts";
+import { buildInteriorPlan, type InteriorPlan } from "./interior-plan.ts";
 import { buildMaterialsSequence } from "./materials-edit.ts";
 import { buildMaterialsV2, type MaterialsV2Plan } from "./materials-v2.ts";
 import { defaultMaterialsFonts, type MaterialsFonts } from "./fonts.ts";
@@ -12,6 +13,10 @@ export type EditScene = {
   from: number; duration: number; trim: number; mediaFrames: number; overlap: number;
   fit: ProjectScene["fit"]; focusX: number; focusY: number; zoom: boolean; loop: boolean;
   label?: string; scale?: readonly [number, number]; transitionFrom?: number; volume?: number; revealFrames?: number;
+  secondary?: {
+    assetId: string; kind: "video" | "image"; fit: ProjectScene["fit"];
+    focusX: number; focusY: number; scale: number; trim: number; volume: number;
+  };
 };
 export type EditAudio = {
   role: "narration" | "music" | "sfx"; assetId: string; from: number; duration: number; fade: number; gain: number; label?: string;
@@ -27,6 +32,7 @@ export type EditPlan = {
   hookUntil?: number; titleTone?: "light" | "dark"; fonts?: MaterialsFonts;
   materialsV2?: MaterialsV2Plan;
   editorial?: EditorialPlan;
+  interior?: InteriorPlan;
   universal?: CompiledScene[];
 };
 
@@ -79,6 +85,7 @@ export function buildEditPlan(project: VideoProject): EditPlan {
   if (project.sceneProject) return { ...compileSceneTimeline(project.sceneProject.scenes, project.assets), title: project.title };
   if (project.motionTemplateId === editorialTemplate) return buildEditorialPlan(project);
   if (project.motionTemplateId === editorialV2Template) return buildEditorialPlanV2(project);
+  if (project.motionTemplateId === interiorTemplate) return buildInteriorPlan(project);
   const { width, height, fps } = exportPresets[project.preset];
   const frames = (ms: number) => Math.round(ms * fps / 1000);
   const issues: PlanIssue[] = [];
@@ -138,6 +145,7 @@ export function buildEditPlan(project: VideoProject): EditPlan {
 export function planAssetIds(plan: EditPlan) {
   return [...new Set([
     ...plan.scenes.flatMap((scene) => scene.assetId ? [scene.assetId] : []),
+    ...plan.scenes.flatMap((scene) => scene.secondary?.assetId ? [scene.secondary.assetId] : []),
     ...(plan.universal ?? []).flatMap((scene) => Object.values(scene.mediaSlots).map(({ assetId }) => assetId)),
     ...plan.audio.map((track) => track.assetId),
   ])];
@@ -173,6 +181,8 @@ export function describeMissingSources(plan: EditPlan, available: Readonly<Recor
   plan.scenes.forEach((scene, index) => {
     if (scene.assetId) add(scene.assetId, scene.label ? `${index + 1} · ${scene.label}` : `Сцена ${index + 1}`,
       scene.kind === "outro" ? undefined : scene.kind);
+    if (scene.secondary) add(scene.secondary.assetId, scene.label ? `${index + 1} · ${scene.label} · второе изображение` : `Сцена ${index + 1} · второе изображение`,
+      scene.secondary.kind);
   });
   plan.universal?.forEach((scene, index) => {
     for (const slot of Object.values(scene.mediaSlots)) add(slot.assetId, `Сцена ${index + 1} · ${scene.layoutId}`, slot.kind);

@@ -1,0 +1,145 @@
+import { Video } from "@remotion/media";
+import { AbsoluteFill, Easing, Img, Sequence, interpolate, useCurrentFrame } from "remotion";
+import type { CSSProperties } from "react";
+import type { EditScene } from "../lib/video/edit-plan";
+import type { FittedText } from "../lib/video/editorial-plan";
+import type { InteriorPlan } from "../lib/video/interior-plan";
+import { editorialTheme as theme } from "../lib/video/motion-design";
+import { motionDesign as design } from "../lib/video/motion-design";
+import type { InteriorMedia, InteriorMotion } from "../lib/video/model";
+import type { VideoProps } from "./clay-story";
+import { SafeZoneGuides } from "./safe-zone-guides";
+import { VideoAudio } from "./video-audio";
+
+const motion = { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: Easing.out(Easing.cubic) } as const;
+const titleX = 120;
+const veil = "linear-gradient(180deg, rgba(243,240,232,0.96) 0px, rgba(243,240,232,0.90) 380px, rgba(243,240,232,0.62) 690px, rgba(243,240,232,0) 1080px)";
+
+function interiorMotionAt(id: InteriorMotion, frame: number, duration: number) {
+  const t = Math.min(1, Math.max(0, frame / Math.max(1, duration - 1)));
+  const eased = 1 - (1 - t) ** 3;
+  switch (id) {
+    case "zoom-in": return { scale: 1 + 0.03 * eased, x: 0, y: 0 };
+    case "zoom-out": return { scale: 1.04 - 0.04 * eased, x: 0, y: 0 };
+    case "pan-x": return { scale: 1.12, x: 3.5 * (2 * t - 1), y: 0 };
+    case "pan-y": return { scale: 1.12, x: 0, y: 3.5 * (2 * t - 1) };
+    default: return { scale: 1, x: 0, y: 0 };
+  }
+}
+
+function MediaLayer({ media, source, duration, video }: {
+  media: InteriorMedia; source?: string; duration: number; video?: boolean;
+}) {
+  const frame = useCurrentFrame();
+  const move = interiorMotionAt(media.motion, frame, duration);
+  const position = `${media.focusX}% ${media.focusY}%`;
+  const style: CSSProperties = { width: "100%", height: "100%", objectFit: media.fit, objectPosition: position };
+  if (!source) return null;
+  return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
+    <div style={{ position: "absolute", inset: 0, transform: `translate(${move.x}%, ${move.y}%) scale(${media.scale * move.scale})`,
+      transformOrigin: position }}>
+      {video
+        ? <Video src={source} trimBefore={Math.round(media.trimMs * 30 / 1000)}
+          trimAfter={Math.round((media.endMs ?? media.trimMs + duration * 1000 / 30) * 30 / 1000)}
+          objectFit={media.fit} muted={!media.volume} volume={media.volume} style={style} />
+        : <Img src={source} style={style} />}
+    </div>
+  </AbsoluteFill>;
+}
+
+function Fitted({ text, top, left = titleX, width, family, color = theme.text, delay = 0, animate = true }: {
+  text?: FittedText; top: number; left?: number; width: number; family: string; color?: string; delay?: number; animate?: boolean;
+}) {
+  const frame = useCurrentFrame();
+  if (!text?.lines.length) return null;
+  return <div style={{ position: "absolute", left, top, width, fontFamily: family, fontWeight: 400,
+    fontSize: text.size, lineHeight: `${text.lineHeight}px`, color }}>
+    {text.lines.map((line, index) => {
+      const start = delay + index * 4;
+      const shift = animate ? interpolate(frame, [start, start + 10], [100, 0], motion) : 0;
+      return <div key={index} style={{ overflow: "hidden", height: text.lineHeight }}>
+        <div style={{ transform: `translateY(${shift}%)`, whiteSpace: "pre" }}>{line}</div>
+      </div>;
+    })}
+  </div>;
+}
+
+function CoverScene({ scene, plan, source }: { scene: EditScene; plan: InteriorPlan; source?: string }) {
+  const data = plan.cover;
+  const layout = plan.layout ?? {};
+  if (!data) return null;
+  const meta = [data.eyebrow, data.area, data.location].filter(Boolean).join(" · ");
+  const hasText = Boolean(meta || data.title.trim() || data.project.trim());
+  return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
+    <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
+    {hasText && <AbsoluteFill style={{ background: veil }} />}
+    {meta && <Fitted text={layout["cover-meta"]} top={276} width={864} family={design.fonts.metadata}
+      color={theme.muted} animate={false} />}
+    {data.project.trim() && <Fitted text={layout["cover-project"]} top={310} width={864} family={design.fonts.metadata}
+      color={theme.muted} animate={false} />}
+    {Boolean(meta || data.project.trim()) && <div style={{ position: "absolute", left: titleX, top: 352, width: 120, height: 1,
+      backgroundColor: theme.lines }} />}
+    <Fitted text={layout["cover-title"]} top={372} width={780} family={design.fonts.heading} />
+  </AbsoluteFill>;
+}
+
+function SceneCaption({ text }: { text: string }) {
+  if (!text.trim()) return null;
+  return <div style={{ position: "absolute", left: 120, top: 1120, maxWidth: 840,
+    backgroundColor: "rgba(243,240,232,0.88)", padding: "10px 14px", fontFamily: design.fonts.body,
+    fontSize: 24, lineHeight: "32px", color: theme.muted }}>{text}</div>;
+}
+
+function BodyScene({ scene, data, source, secondSource }: { scene: EditScene; data: InteriorPlan["scenes"][number]; source?: string; secondSource?: string }) {
+  if (data.kind !== "perspective") {
+    return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
+      <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
+      <SceneCaption text={scene.title} />
+    </AbsoluteFill>;
+  }
+  const second = data.second;
+  return <AbsoluteFill style={{ backgroundColor: theme.canvas }}>
+    <SceneCaption text={scene.title} />
+    <div style={{ position: "absolute", left: 0, top: 0, width: 1080, height: 954, overflow: "hidden" }}>
+      <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
+    </div>
+    {second && <div style={{ position: "absolute", left: 0, top: 966, width: 1080, height: 954, overflow: "hidden" }}>
+      <MediaLayer media={second} source={secondSource} duration={scene.duration}
+        video={scene.secondary?.kind === "video"} />
+    </div>}
+  </AbsoluteFill>;
+}
+
+function OutroScene({ scene, plan, source }: { scene: EditScene; plan: InteriorPlan; source?: string }) {
+  const data = plan.outro;
+  const layout = plan.layout ?? {};
+  if (!data) return null;
+  return <AbsoluteFill style={{ backgroundColor: theme.canvas, overflow: "hidden" }}>
+    <MediaLayer media={data.media} source={source} duration={scene.duration} video={scene.kind === "video"} />
+    {Boolean(data.phrase.trim() || data.brand) && <AbsoluteFill style={{ background: veil }} />}
+    <Fitted text={layout["outro-phrase"]} top={326} width={800} family={design.fonts.heading} />
+    {data.brand && <>
+      <div style={{ position: "absolute", left: titleX, top: 604, width: 216, height: 1, backgroundColor: theme.lines }} />
+      <Fitted text={layout["outro-brand"]} top={634} width={500} family={design.fonts.metadata} />
+    </>}
+  </AbsoluteFill>;
+}
+
+export function InteriorShowcase({ plan, urls, safeZone }: VideoProps) {
+  const data = plan.interior;
+  const scenesById = new Map((data?.scenes ?? []).map((scene) => [scene.id, scene]));
+  return <AbsoluteFill style={{ backgroundColor: theme.canvas, color: theme.text }}>
+    {plan.scenes.map((scene) => {
+      const source = scene.assetId ? urls[scene.assetId] : undefined;
+      const secondarySource = scene.secondary?.assetId ? urls[scene.secondary.assetId] : undefined;
+      const body = scenesById.get(scene.id);
+      return <Sequence key={scene.id} name={scene.label} from={scene.from} durationInFrames={scene.duration}>
+        {scene.id === "interior-cover" && data?.cover ? <CoverScene scene={scene} plan={data} source={source} />
+          : scene.id === "interior-outro" && data?.outro ? <OutroScene scene={scene} plan={data} source={source} />
+            : body ? <BodyScene scene={scene} data={body} source={source} secondSource={secondarySource} /> : null}
+      </Sequence>;
+    })}
+    <SafeZoneGuides mode={safeZone} />
+    <VideoAudio plan={plan} urls={urls} />
+  </AbsoluteFill>;
+}

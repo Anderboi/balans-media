@@ -17,6 +17,7 @@ export const videoTemplates = {
   "materials-composition-2": { title: "Композиция материалов 2", intro: "Интерьер и хук", middle: "Мудборд и материалы", ending: "Палитра и петля" },
   "material-editorial": { title: "Material Composition", intro: "Обложка", middle: "Интерьер и материалы", ending: "Индекс материалов" },
   "material-editorial-v2": { title: "Material Composition Editorial V2", intro: "Обложка", middle: "Интерьер и материалы", ending: "Индекс материалов" },
+  "interior-showcase": { title: "Interior Showcase", intro: "Обложка", middle: "Интерьерные кадры", ending: "Финал" },
 };
 export const visualStyles = { original: { title: "Визуальный стиль исходников", instructions: "Использовать предоставленные исходники и сохранять их пропорции." } };
 export const brandingProfiles = {
@@ -47,6 +48,7 @@ const sceneSchema = z.object({
 const audioSchema = z.object({ assetId: id, gain });
 export const editorialTemplate = "material-editorial";
 export const editorialV2Template = "material-editorial-v2";
+export const interiorTemplate = "interior-showcase";
 export const maxEditorialMaterials = 20;
 export const minEditorialSceneMs = 800;
 export const editorialBeatCounts = [1, 2, 3, 4, 6, 8, 12, 16] as const;
@@ -143,6 +145,133 @@ export function newEditorialSettingsV2(): EditorialSettings {
       rhythm: { ...defaultEditorialRhythm, beats: { ...defaultEditorialRhythm.beats } } },
   };
 }
+
+export const interiorSceneKinds = ["space", "detail", "perspective", "atmosphere"] as const;
+export type InteriorSceneKind = (typeof interiorSceneKinds)[number];
+export const interiorMotions = ["still", "zoom-in", "zoom-out", "pan-x", "pan-y"] as const;
+export type InteriorMotion = (typeof interiorMotions)[number];
+export const interiorSceneLabels: Record<InteriorSceneKind, string> = {
+  space: "Общий вид", detail: "Деталь", perspective: "Перспектива", atmosphere: "Атмосфера",
+};
+export const minInteriorSceneMs = 1200;
+export const maxInteriorSceneMs = 20_000;
+export const maxInteriorScenes = 20;
+export const interiorDefaults = {
+  cover: 2400, space: 2600, detail: 2000, perspective: 3200, atmosphere: 4000, outro: 2600,
+} as const;
+
+const interiorMediaSchema = z.object({
+  assetId: id.optional(),
+  durationMs: z.number().int().min(minInteriorSceneMs).max(maxInteriorSceneMs),
+  trimMs: z.number().int().min(0).max(86_400_000).default(0),
+  endMs: duration.optional(),
+  fit: z.enum(["cover", "contain"]).default("cover"),
+  focusX: z.number().min(0).max(100).default(50),
+  focusY: z.number().min(0).max(100).default(50),
+  scale: z.number().min(1).max(3).default(1),
+  motion: z.enum(interiorMotions).default("still"),
+  volume: gain.default(0),
+});
+export type InteriorMedia = z.infer<typeof interiorMediaSchema>;
+
+const interiorSceneSchema = z.object({
+  id,
+  kind: z.enum(interiorSceneKinds),
+  media: interiorMediaSchema,
+  second: interiorMediaSchema.optional(),
+  caption: z.string().max(120).default(""),
+});
+export type InteriorScene = z.infer<typeof interiorSceneSchema>;
+
+const interiorRhythmBeatsSchema = z.object({
+  cover: editorialBeatCountSchema.default(4),
+  space: editorialBeatCountSchema.default(4),
+  detail: editorialBeatCountSchema.default(3),
+  perspective: editorialBeatCountSchema.default(4),
+  atmosphere: editorialBeatCountSchema.default(6),
+  outro: editorialBeatCountSchema.default(4),
+});
+const interiorRhythmSchema = z.object({
+  enabled: z.boolean().default(false),
+  bpm: z.number().min(50).max(180)
+    .refine((value) => Math.abs(value * 10 - Math.round(value * 10)) < 1e-9, "BPM — с точностью до 0,1.")
+    .default(96),
+  firstBeatMs: z.number().int().min(0).max(86_400_000).default(0),
+  syncOffsetMs: z.number().int().min(-250).max(250)
+    .refine((value) => value % 10 === 0, "Смещение — с шагом 10 мс.")
+    .default(0),
+  beats: interiorRhythmBeatsSchema,
+});
+export type InteriorRhythm = z.infer<typeof interiorRhythmSchema>;
+export const defaultInteriorRhythm: InteriorRhythm = {
+  enabled: false, bpm: 96, firstBeatMs: 0, syncOffsetMs: 0,
+  beats: { cover: 4, space: 4, detail: 3, perspective: 4, atmosphere: 6, outro: 4 },
+};
+
+const interiorSchema = z.object({
+  cover: z.object({
+    enabled: z.boolean().default(true),
+    media: interiorMediaSchema,
+    eyebrow: z.string().max(40).default("Частный интерьер"),
+    title: z.string().max(100).default(""),
+    area: z.string().max(40).default(""),
+    location: z.string().max(60).default(""),
+    project: z.string().max(80).default(""),
+  }),
+  scenes: z.array(interiorSceneSchema).max(maxInteriorScenes),
+  outro: z.object({
+    enabled: z.boolean().default(false),
+    phrase: z.string().max(100).default(""),
+    media: interiorMediaSchema.optional(),
+    branding: editorialBrandingSchema.optional(),
+  }),
+  music: z.object({
+    startMs: z.number().int().min(0).max(86_400_000).default(0),
+    fadeInMs: z.number().int().min(0).max(60_000).default(300),
+    fadeOutMs: z.number().int().min(0).max(60_000).default(600),
+    rhythm: interiorRhythmSchema.optional(),
+  }),
+});
+export type InteriorSettings = z.infer<typeof interiorSchema>;
+
+type InteriorMediaPreset = InteriorSceneKind | "cover" | "outro";
+
+export function newInteriorMedia(preset: InteriorMediaPreset = "space"): InteriorMedia {
+  const base: InteriorMedia = {
+    durationMs: interiorDefaults[preset], fit: "cover", focusX: 50, focusY: 50,
+    scale: 1, motion: "still", trimMs: 0, volume: 0,
+  };
+  if (preset === "cover") return { ...base, focusY: 42, motion: "zoom-in" };
+  if (preset === "space") return { ...base, focusY: 46, motion: "zoom-out" };
+  if (preset === "detail") return { ...base, focusX: 55, scale: 1.6 };
+  if (preset === "perspective") return { ...base, focusY: 34 };
+  if (preset === "atmosphere") return { ...base, motion: "zoom-in" };
+  return { ...base, focusY: 72, scale: 1.12, motion: "zoom-in" };
+}
+
+export function newInteriorScene(kind: InteriorSceneKind, assetId?: string): InteriorScene {
+  const media = newInteriorMedia(kind);
+  return {
+    id: crypto.randomUUID(), kind,
+    media: assetId ? { ...media, assetId } : media,
+    ...(kind === "perspective" ? { second: { ...newInteriorMedia("space"), focusX: 72, focusY: 64 } } : {}),
+    caption: "",
+  };
+}
+
+export function newInteriorSettings(): InteriorSettings {
+  return {
+    cover: {
+      enabled: true, media: newInteriorMedia("cover"), eyebrow: "Частный интерьер",
+      title: "", area: "", location: "", project: "",
+    },
+    scenes: [],
+    outro: { enabled: false, phrase: "", media: newInteriorMedia("outro"), branding: { ...disabledEditorialBranding } },
+    music: { startMs: 0, fadeInMs: 300, fadeOutMs: 600,
+      rhythm: { ...defaultInteriorRhythm, beats: { ...defaultInteriorRhythm.beats } } },
+  };
+}
+
 const captionSchema = z.object({
   text: z.string().min(1).max(500), startMs: z.number().int().nonnegative(), endMs: duration,
 }).refine((value) => value.endMs > value.startMs);
@@ -172,8 +301,8 @@ const materialsSchema = z.object({
 
 export const videoProjectSchema = z.object({
   schemaVersion: z.literal(1),
-  motionTemplateId: z.enum(["clay-story", "materials-composition", materialsV2Template, editorialTemplate, editorialV2Template]), motionTemplateVersion: z.literal(1),
-  videoTemplateId: z.enum(["educational", "materials-composition", materialsV2Template, editorialTemplate, editorialV2Template]), visualStyleId: z.literal("original"),
+  motionTemplateId: z.enum(["clay-story", "materials-composition", materialsV2Template, editorialTemplate, editorialV2Template, interiorTemplate]), motionTemplateVersion: z.literal(1),
+  videoTemplateId: z.enum(["educational", "materials-composition", materialsV2Template, editorialTemplate, editorialV2Template, interiorTemplate]), visualStyleId: z.literal("original"),
   brandingProfileId: z.literal("balans"),
   preset: z.enum(["vertical", "vertical60", "square", "portrait", "landscape"]),
   title: z.string().max(160), outro: z.string().max(180),
@@ -182,10 +311,13 @@ export const videoProjectSchema = z.object({
   narration: audioSchema.nullable(), music: audioSchema.nullable(), captions: z.array(captionSchema).max(1500),
   materials: materialsSchema.optional(),
   editorial: editorialSchema.optional(),
+  interior: interiorSchema.optional(),
   sceneProject: sceneProjectSchema.optional(),
 }).refine((value) => JSON.stringify(value).length <= 200_000)
   .refine((value) => value.motionTemplateId === editorialTemplate || value.motionTemplateId === editorialV2Template
     ? Boolean(value.editorial) && value.preset === "vertical"
+    : value.motionTemplateId === interiorTemplate
+    ? Boolean(value.interior) && value.preset === "vertical"
     : value.motionTemplateId === materialsV2Template
     ? Boolean(value.materials) && value.preset === "vertical"
     : value.motionTemplateId === "materials-composition"

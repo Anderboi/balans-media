@@ -1,8 +1,9 @@
 import type { CalculateMetadataFunction } from "remotion";
 import { buildEditPlan, type EditPlan } from "../lib/video/edit-plan";
-import { defaultMaterialsV2, editorialTemplate, editorialV2Template, materialsV2Bpm, materialsV2Template, newEditorialSettings, newEditorialSettingsV2, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
+import { defaultMaterialsV2, editorialTemplate, editorialV2Template, interiorTemplate, materialsV2Bpm, materialsV2Template, newEditorialSettings, newEditorialSettingsV2, newInteriorSettings, newMaterialsSettings, newProject, videoProjectSchema } from "../lib/video/model";
 import { MaterialEditorial } from "./material-editorial";
 import { MaterialEditorialV2 } from "./material-editorial-v2";
+import { InteriorShowcase } from "./interior-showcase";
 import { ClayStory, type VideoProps } from "./clay-story";
 import { MaterialsComposition } from "./materials-composition";
 import { MaterialsComposition2 } from "./materials-composition-2";
@@ -26,6 +27,15 @@ export const motionTemplates = {
       editorial: newEditorialSettingsV2() },
     formats: ["vertical"], requirements: ["Обложка", "Фото или видео общей композиции", "Хотя бы один материал"],
     build: buildEditPlan, component: MaterialEditorialV2,
+  },
+  [interiorTemplate]: {
+    id: "InteriorShowcase", version: 1, title: "Interior Showcase",
+    description: "Демонстрация интерьеров, архитектурных деталей и атмосферы пространства.",
+    cover: "/motion-interior-showcase.png", schema: videoProjectSchema,
+    defaults: { ...newProject("Interior Showcase"), motionTemplateId: interiorTemplate, videoTemplateId: interiorTemplate,
+      interior: newInteriorSettings() },
+    formats: ["vertical"], requirements: ["Обложка или хотя бы один кадр", "Для перспективы — два исходника"],
+    build: buildEditPlan, component: InteriorShowcase,
   },
   "clay-story": {
     id: "ClayStoryV1", version: 1, title: "Clay Story", description: "Короткая история из клипов или фотографий с титрами.",

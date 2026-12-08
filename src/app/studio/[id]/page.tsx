@@ -8,7 +8,7 @@ import { studioPackageFolder, type StudioPackage } from "@/lib/studio";
 import { publicationWorkspace, readMaterialPublications } from "@/lib/supabase/publications";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
 import { readMaterial, readPlatforms, readSourceIdea, readVariants } from "@/lib/supabase/studio";
-import { montageSchema } from "@/lib/video/model";
+import { montageSchema, interiorTemplate } from "@/lib/video/model";
 
 export const metadata: Metadata = { title: "Редактор · Studio" };
 
@@ -38,7 +38,10 @@ export default async function MaterialPage({ params, searchParams }: {
   const montage = material.format === "video" ? montageSchema.safeParse(video_montage).data : undefined;
   const project = montage?.project;
   const previewAssetId = project?.sceneProject ? project.sceneProject.scenes[0]?.mediaSlots.main?.assetId : project?.motionTemplateId === "material-editorial" || project?.motionTemplateId === "material-editorial-v2"
-    ? project.editorial?.intro.assetId : project?.materials?.interior ?? project?.scenes[0]?.assetId;
+    ? project.editorial?.intro.assetId
+    : project?.motionTemplateId === interiorTemplate
+      ? project.interior?.cover.enabled ? project.interior.cover.media.assetId : project.interior?.scenes[0]?.media.assetId
+      : project?.materials?.interior ?? project?.scenes[0]?.assetId;
   const previewAsset = project?.assets.find(({ id }) => id === previewAssetId);
   const requestedPlatform = (await searchParams).platform;
   const openPlatform = variants.find(({ platform_key }) => platform_key === requestedPlatform)?.platform_key;

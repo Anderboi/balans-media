@@ -8,6 +8,7 @@ import { saveMontage } from "@/app/studio/montage-actions";
 import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
 import { EditorialBrandingInputs, EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
+import { InteriorInputs, type InteriorSlot } from "@/components/studio/interior-inputs";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { EditorSaveStatus } from "@/components/studio/editor-save-status";
@@ -22,16 +23,17 @@ import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
-import { defaultEditorialRhythm, defaultMaterialsV2, editorialBeatCounts, editorialTemplate, editorialV2Template, exportPresets, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialBeatCount, type EditorialRhythm, type EditorialSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
+import { defaultEditorialRhythm, defaultMaterialsV2, editorialBeatCounts, editorialTemplate, editorialV2Template, exportPresets, interiorTemplate, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newInteriorScene, newInteriorSettings, maxInteriorScenes as maxInteriorSceneCount, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialBeatCount, type EditorialRhythm, type EditorialSettings, type InteriorMedia, type InteriorSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
 import { planEditorialRhythm, type EditorialRhythmScene } from "@/lib/video/editorial-rhythm";
 import { platformGuideDisclaimer, safeZoneHints, safeZoneLabels, safeZoneModes, type SafeZoneMode } from "@/lib/video/safe-zones";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { browserRenderProvider } from "@/video/browser-renderer";
 import { motionTemplates, videoComposition } from "@/video/registry";
 import { prepareEditorialTypography } from "@/video/editorial-typography";
+import { prepareInteriorTypography } from "@/video/interior-typography";
 
 type FileMap = Record<string, File>;
-type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot; sound?: string; editorial?: EditorialSlot };
+type PickMode = { role: AssetRole; replace?: string; slot?: MaterialsSlot; sound?: string; editorial?: EditorialSlot; interior?: InteriorSlot };
 type Assembly = { project: VideoProject; plan: EditPlan };
 
 const rhythmSeconds = (ms: number) => `${(ms / 1000).toFixed(2).replace(".", ",")} с`;
@@ -61,6 +63,15 @@ function useFileUrls(files: FileMap) {
   return resolved?.input === files ? resolved.urls : null;
 }
 
+function interiorMediaFields(asset: VideoAsset, media: InteriorMedia): Partial<InteriorMedia> {
+  return {
+    assetId: asset.id, trimMs: 0, endMs: undefined,
+    durationMs: asset.kind === "video"
+      ? Math.max(1200, Math.min(media.durationMs, asset.durationMs ?? media.durationMs)) : media.durationMs,
+    motion: asset.kind === "video" ? "still" : media.motion,
+  };
+}
+
 function withoutUnusedAssets(project: VideoProject): VideoProject {
   const used = new Set([...project.scenes.map((scene) => scene.assetId), project.narration?.assetId, project.music?.assetId]);
   used.add(project.materials?.interior);
@@ -69,6 +80,9 @@ function withoutUnusedAssets(project: VideoProject): VideoProject {
   used.add(project.editorial?.intro.assetId);
   used.add(project.editorial?.board.assetId);
   project.editorial?.items.forEach(({ media }) => used.add(media.assetId));
+  used.add(project.interior?.cover.media.assetId);
+  project.interior?.scenes.forEach(({ media, second }) => { used.add(media.assetId); used.add(second?.assetId); });
+  used.add(project.interior?.outro.media?.assetId);
   project.materials?.samples.forEach(({ assetId, sfx }) => { used.add(assetId); used.add(sfx); });
   return { ...project, assets: project.assets.filter((asset) => used.has(asset.id)) };
 }
@@ -117,6 +131,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const version2 = draft.motionTemplateId === materialsV2Template;
   const editorialV2 = draft.motionTemplateId === editorialV2Template;
   const editorial = draft.motionTemplateId === editorialTemplate || editorialV2 ? draft.editorial : undefined;
+  const interior = draft.motionTemplateId === interiorTemplate ? draft.interior ?? newInteriorSettings() : undefined;
   const editorialBranding = editorial ? editorial.outro.branding ?? legacyEditorialBranding : undefined;
   const rhythmSettings = editorial?.music.rhythm ?? defaultEditorialRhythm;
   const rhythmPlan = useMemo(() => {
@@ -251,8 +266,12 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     if (mode.slot === "samples" && !mode.replace && (materials?.samples.length ?? 0) + sources.length > 7) {
       throw new Error("Выберите до семи фотографий образцов.");
     }
-    if (!mode.editorial && !mode.slot && mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
+    if (!mode.editorial && !mode.interior && !mode.slot && mode.role === "scenes" && !mode.replace && draft.scenes.length + sources.length > 100) {
       throw new Error("В одном монтаже может быть до 100 сцен.");
+    }
+    if (!mode.editorial && !mode.interior && !mode.slot && mode.role === "scenes" && !mode.replace && draft.motionTemplateId === interiorTemplate
+      && (draft.interior?.scenes.length ?? 0) + sources.length > maxInteriorSceneCount) {
+      throw new Error("В Interior Showcase может быть до 20 кадров.");
     }
     let reusable: VideoAsset | undefined;
     if (mode.editorial || (editorial && mode.role === "music")) {
@@ -276,6 +295,37 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
           : settings.items.find(({ id }) => `item:${id}` === slot)?.media;
         if (!media) return current;
         return withoutUnusedAssets({ ...current, assets, editorial: setEditorialMedia(settings, slot, editorialAssetFields(entries[0].asset, media)) });
+      }
+      if (mode.interior) {
+        const settings = current.interior ?? newInteriorSettings();
+        const asset = entries[0].asset;
+        if (mode.interior === "cover") {
+          return withoutUnusedAssets({ ...current, assets, interior: { ...settings, cover: {
+            ...settings.cover, enabled: true, media: { ...settings.cover.media, ...interiorMediaFields(asset, settings.cover.media) },
+          } } });
+        }
+        if (mode.interior === "outro") {
+          const media = settings.outro.media ?? { ...settings.cover.media, durationMs: 2600 };
+          return withoutUnusedAssets({ ...current, assets, interior: { ...settings, outro: {
+            ...settings.outro, enabled: true, media: { ...media, ...interiorMediaFields(asset, media) },
+          } } });
+        }
+        const [kind, id] = mode.interior.split(":") as ["scene" | "second", string];
+        return withoutUnusedAssets({ ...current, assets, interior: { ...settings,
+          scenes: settings.scenes.map((scene) => scene.id !== id ? scene
+            : kind === "scene"
+              ? { ...scene, media: { ...scene.media, ...interiorMediaFields(asset, scene.media) } }
+              : { ...scene, kind: "perspective", second: { ...(scene.second ?? scene.media), ...interiorMediaFields(asset, scene.second ?? scene.media) } }),
+        } });
+      }
+      if (!mode.interior && !mode.editorial && mode.role === "scenes" && !mode.replace && current.motionTemplateId === interiorTemplate) {
+        const settings = current.interior ?? newInteriorSettings();
+        const scenes = entries.map(({ asset }) => newInteriorScene("space", asset.id));
+        return withoutUnusedAssets({ ...current, assets, interior: {
+          ...settings, scenes: [...settings.scenes, ...scenes],
+          cover: settings.cover.media.assetId ? settings.cover : { ...settings.cover,
+            media: { ...settings.cover.media, ...interiorMediaFields(entries[0].asset, settings.cover.media) } },
+        } });
       }
       if (mode.role === "sfx") {
         const settings = current.materials ?? newMaterialsSettings();
@@ -303,12 +353,12 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
         : [...current.scenes, ...entries.map(({ asset }) => sceneFromAsset(asset, asset.id))];
       return withoutUnusedAssets({ ...current, assets, scenes });
     });
-    if (mode.role === "scenes" && !mode.slot && !mode.editorial) setSelected(mode.replace ?? entries[0].asset.id);
+    if (mode.role === "scenes" && !mode.slot && !mode.editorial && !mode.interior) setSelected(mode.replace ?? entries[0].asset.id);
   }
 
   function pick(mode: PickMode) {
     pickMode.current = mode;
-    const multiple = !mode.editorial && !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
+    const multiple = !mode.editorial && !mode.interior && !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
     if (plainPicker || !hasVideoPicker()) {
       const input = inputRef.current;
       if (input) {
@@ -343,6 +393,10 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     setDraft((current) => withoutUnusedAssets({ ...current, editorial: value }));
   }
 
+  function changeInterior(value: InteriorSettings) {
+    setDraft((current) => withoutUnusedAssets({ ...current, interior: value }));
+  }
+
   function changeRhythm(value: EditorialRhythm) {
     if (!editorial) return;
     changeEditorial({ ...editorial, music: { ...editorial.music, rhythm: value } });
@@ -362,7 +416,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     const validation = videoProjectSchema.safeParse(draft);
     if (!validation.success) {
       const field = validation.error.issues[0]?.path.join(" › ");
-      report(editorial ? `Проверьте длительность, обрезку и длину текста${field ? ` (${field})` : ""}.`
+      report(editorial || interior ? `Проверьте длительность, обрезку и длину текста${field ? ` (${field})` : ""}.`
         : materials ? "Проверьте названия, BPM (50–180) и время первой доли." : "Проверьте настройки сцен и размер проекта.", true);
       return;
     }
@@ -372,7 +426,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
       const found = await restoreVideoAssets(userId, itemId, draft.assets.filter(({ id }) => absent.includes(id)));
       if (Object.keys(found).length) setFiles((current) => ({ ...found, ...current }));
     }
-    setAssembly({ project: draft, plan: editorial ? await prepareEditorialTypography(plan) : plan });
+    setAssembly({ project: draft, plan: interior ? await prepareInteriorTypography(plan) : editorial ? await prepareEditorialTypography(plan) : plan });
   }
 
   async function persist(next: VideoProject, path?: string) {
@@ -448,8 +502,13 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     }} />
     <div className="montage-grid">
       <section className="work-section">
-        <div className="section-heading"><h2>{materials || editorial ? "Исходники" : "Сцены"}</h2></div>
-        {editorial ? <EditorialInputs settings={editorial} assets={draft.assets} urls={urls} busy={working}
+        <div className="section-heading"><h2>{materials || editorial || interior ? "Исходники" : "Сцены"}</h2></div>
+        {interior ? <InteriorInputs settings={interior} assets={draft.assets} urls={urls} busy={working}
+          music={draft.music} musicAsset={musicAsset} update={changeInterior}
+          pick={(slot) => pick(slot === "music" ? { role: "music" } : { interior: slot, role: "scenes" })}
+          pickMany={() => pick({ role: "scenes" })}
+          updateMusic={(music) => setDraft((current) => withoutUnusedAssets({ ...current, music }))} />
+          : editorial ? <EditorialInputs settings={editorial} assets={draft.assets} urls={urls} busy={working}
           variant={editorialV2 ? "v2" : "v1"}
           update={changeEditorial} pick={(slot) => pick({ editorial: slot, role: slot === "board" && !editorialV2 ? "images" : "scenes" })} />
           : materials ? <MaterialsInputs value={materials} assets={draft.assets} urls={urls} disabled={working}
@@ -534,7 +593,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               videoTemplateId: next.defaults.videoTemplateId, preset: formats.includes(value.preset) ? value.preset : "vertical",
               materials: value.materials ?? next.defaults.materials,
               editorial: value.editorial ?? next.defaults.editorial,
-              title: motionTemplateId !== "clay-story" && motionTemplateId !== editorialTemplate && motionTemplateId !== editorialV2Template && (
+              interior: value.interior ?? next.defaults.interior,
+              title: motionTemplateId !== "clay-story" && motionTemplateId !== editorialTemplate && motionTemplateId !== editorialV2Template && motionTemplateId !== interiorTemplate && (
                 value.title === motionTemplates[value.motionTemplateId].defaults.title || !value.materials && value.title === title
               ) ? next.defaults.title : value.title,
             }));
@@ -544,7 +604,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
           <select id="motion-preset" value={draft.preset} onChange={(event) => setDraft({ ...draft, preset: event.target.value as VideoProject["preset"] })}>
             {template.formats.map((key) => <option key={key} value={key}>{exportPresets[key].label}{key === "vertical" && materials ? " · 30 FPS" : ""}</option>)}
           </select>
-          {editorialV2 && <>
+          {(editorialV2 || interior) && <>
             <label htmlFor="safe-zone-mode">Безопасные зоны платформ</label>
             <select id="safe-zone-mode" value={guideMode} onChange={(event) => setGuideMode(event.target.value as SafeZoneMode)}>
               {safeZoneModes.map((mode) => <option key={mode} value={mode}>{safeZoneLabels[mode]}</option>)}
@@ -607,7 +667,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
             </select>
             </>}
           </>}
-          {!materials && <>
+          {!materials && !interior && <>
             <label htmlFor="motion-title">Заголовок</label>
             <input id="motion-title" value={draft.title} maxLength={160} onChange={(event) => setDraft({ ...draft, title: event.target.value })} />
           </>}
@@ -711,11 +771,11 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
             {musicTooShort && <p className="muted">Музыка короче ролика на {rhythmSeconds((rhythmPlan?.totalMs ?? 0) - (musicAvailableMs ?? 0))}; склейки останутся по сетке.</p>}
             {shortClips.map((warning) => <p key={warning} className="form-error">{warning}</p>)}
           </fieldset>}
-          {!editorial && (!materials || version2 || materials.finale !== "none") && <>
+          {!editorial && !interior && (!materials || version2 || materials.finale !== "none") && <>
             <label htmlFor="motion-outro">{version2 ? "Подпись студии на карточке" : materials ? "Название проекта в финале" : "Финальная заставка"}</label>
             <input id="motion-outro" value={draft.outro} maxLength={180} onChange={(event) => setDraft({ ...draft, outro: event.target.value })} />
           </>}
-          {!materials && !editorial && active && <fieldset className="idea-form montage-scene-settings">
+          {!materials && !editorial && !interior && active && <fieldset className="idea-form montage-scene-settings">
             <legend>Выбранная сцена</legend>
             <label htmlFor="scene-title">Титр сцены</label>
             <input id="scene-title" value={active.title} maxLength={180} onChange={(event) => changeScene({ title: event.target.value })} />
@@ -749,7 +809,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
             {activeAsset && <Button variant="ghost" onClick={() => changeScene(sceneFromAsset(activeAsset, active.id))}>Сбросить настройки сцены</Button>}
           </fieldset>}
           {(["narration", "music"] as const).map((role) => {
-            if ((version2 || editorial) && role === "narration") return null;
+            if ((version2 || editorial || interior) && role === "narration") return null;
+            if (interior) return null;
             const track = draft[role];
             const name = role === "narration" ? "Озвучка" : "Музыка";
             return <div className="montage-audio" key={role}>
@@ -767,7 +828,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
               </>}
             </div>;
           })}
-          {!version2 && !editorial && <><label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
+          {!version2 && !editorial && !interior && <><label htmlFor="motion-captions">Субтитры SRT {draft.captions.length ? `(${draft.captions.length})` : ""}</label>
           <input id="motion-captions" type="file" accept=".srt" onChange={(event) => {
             const file = event.currentTarget.files?.[0];
             event.currentTarget.value = "";

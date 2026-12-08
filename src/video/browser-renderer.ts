@@ -45,7 +45,7 @@ export const browserRenderProvider: RenderProvider<Blob> = {
     const template = videoComposition(input.plan);
     const result = await renderMediaOnWeb({
       ...encoding, signal, onProgress: ({ progress }) => onProgress(progress), inputProps: input,
-      ...(input.plan.materialsV2 ? { sampleRate: 48000, audioBitrate: 192_000, videoBitrate: 12_000_000 } : {}),
+      ...(input.plan.materialsV2 || input.plan.interior ? { sampleRate: 48000, audioBitrate: 192_000, videoBitrate: 12_000_000 } : {}),
       composition: {
         id: template.id, component: template.component, defaultProps: input,
         ...videoDimensions(input.plan), calculateMetadata: calculateVideoMetadata,

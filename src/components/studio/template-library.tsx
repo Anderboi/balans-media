@@ -6,6 +6,7 @@ import { useState } from "react";
 import { archiveVideoTemplate, createVideoFromTemplate } from "@/app/studio/template-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { sceneTimelineLength, systemStarter, type TemplateRecord } from "@/lib/video/video-template";
+import { interiorTemplate } from "@/lib/video/model";
 import { motionTemplates } from "@/video/registry";
 import styles from "./template-library.module.css";
 
@@ -57,9 +58,13 @@ export function TemplateLibrary({ templates, userId }: { templates: TemplateReco
     })}</div>
     <section className="work-section"><h2>Системные шаблоны</h2>
       <div className={styles.cards}>{system.map(([id, template]) => card(id, template.title, template.cover,
-        id === "clay-story" || id === "material-editorial" || id === "material-editorial-v2" ? "Длительность настраивается" : id === "materials-composition-2" ? "≈ 12,6 с" : "≈ 11–14 с",
-        id === "clay-story" || id === "material-editorial" || id === "material-editorial-v2" ? "Количество сцен зависит от проекта" : `${systemStarter(id).length} сцен в заготовке`,
-        <Link href={`/studio/templates?copy=${id}`} className={buttonVariants({ variant: "outline" })}>Создать заготовку</Link>))}</div>
+        id === "clay-story" || id === "material-editorial" || id === "material-editorial-v2" || id === interiorTemplate
+          ? "Длительность настраивается" : id === "materials-composition-2" ? "≈ 12,6 с" : "≈ 11–14 с",
+        id === "clay-story" || id === "material-editorial" || id === "material-editorial-v2" || id === interiorTemplate
+          ? "Количество сцен зависит от проекта" : `${systemStarter(id).length} сцен в заготовке`,
+        id === interiorTemplate
+          ? <span className="muted">Выбирается при монтаже видео</span>
+          : <Link href={`/studio/templates?copy=${id}`} className={buttonVariants({ variant: "outline" })}>Создать заготовку</Link>))}</div>
     </section>
   </>;
 }

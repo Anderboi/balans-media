@@ -8,11 +8,12 @@ import { createSupabase, getIdentity } from "@/lib/supabase/server";
 import { findWorkspace } from "@/lib/supabase/ideas";
 import { listVideoTemplates, readMotionApprovals, readVideoTemplate } from "@/lib/supabase/video-templates";
 import { templateScenes, systemStarter } from "@/lib/video/video-template";
-import { videoTemplates } from "@/lib/video/model";
+import { interiorTemplate, videoTemplates } from "@/lib/video/model";
 
 const systemTitles: Record<string, string> = {
   "clay-story": "Clay Story",
-  ...Object.fromEntries(Object.entries(videoTemplates).filter(([id]) => id !== "educational").map(([id, entry]) => [id, entry.title])),
+  ...Object.fromEntries(Object.entries(videoTemplates).filter(([id]) => id !== "educational" && id !== interiorTemplate)
+    .map(([id, entry]) => [id, entry.title])),
 };
 
 export default async function TemplatesPage({ searchParams }: {
