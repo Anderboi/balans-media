@@ -292,7 +292,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     if (target) move(entry, target);
   }}>
     <p className="sr-only" id="schedule-drag-instructions">Пробел — взять или перетащить сюда. Стрелки — переместить. Escape — отменить.</p>
-    <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
+    <div className={cn("grid min-w-0 grid-cols-1 items-start gap-5", !editing && "xl:grid-cols-[minmax(0,1fr)_350px]")}>
       <section className="@container min-w-0" aria-labelledby="schedule-week">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -308,8 +308,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           </nav>
         </div>
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
-          {message && (!editing || message.error) && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
-          {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy} cancel={() => {
+          {message && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+          {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy}
+            error={message?.error ? message.text : undefined} cancel={() => {
             setEditing(false);
             setPicking(undefined);
             setAssigning(undefined);
@@ -419,21 +420,21 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             </>}
         </>}
       </section>
-      <div className="min-w-0 self-stretch space-y-5">
+      {!editing && <div className="min-w-0 self-stretch space-y-5">
         <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
           accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
           {({ ref, isDropTarget }) => <ScheduleReserve
             dropRef={ref}
             isDropTarget={isDropTarget}
-            detailsOpen={!editing && Boolean(details)}
+            detailsOpen={Boolean(details)}
             count={reserve.length}
             failed={failed}
             headingRef={reserveHeading}>
             {reserve.map((entry) => card(entry, "reserve"))}
           </ScheduleReserve>}
         </DropZone>
-        {!editing && details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
-      </div>
+        {details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
+      </div>}
     </div>
     <dialog ref={removeDialog} className="idea-dialog removal-dialog"
       aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"
