@@ -1,6 +1,6 @@
 # Дизайн-система Balans Media
 
-Версия 0.2 (UI-01A). Основа — Balans Design System v0.1. Версия 0.2 добавляет семантические токены категорий публикаций и геометрию компонентов. Внешний вид страниц в этой задаче не менялся: новые токены зарегистрированы, но не применены глобально.
+Версия 0.2.1 (UI-01A, UI-01B). Основа — Balans Design System v0.1. Версия 0.2 добавила семантические токены категорий публикаций и геометрию компонентов; версия 0.2.1 — общие UI-компоненты. Внешний вид страниц не менялся: токены и компоненты подготовлены, но не подключены к существующим экранам.
 
 ## 1. Источник токенов
 
@@ -151,14 +151,256 @@ CSS-переменные: `--content-<category>` и `--content-<category>-foregr
 7. Перед завершением задачи выполняются `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` и визуальная проверка затронутых страниц.
 8. После визуального согласования страницы обновляется версия этого документа и фиксируются отклонения от спецификации.
 
-## 9. Ограничения версии 0.2
+## 9. Ограничения версии 0.2.1
 
 - Внешний вид существующих страниц не изменён.
 - Новые токены категорий и геометрии доступны, но не применены глобально.
+- Общие UI-компоненты созданы, но не подключены к Workspace, Sidebar, странице «График» и другим экранам.
 - Новые шрифты, зависимости и параллельная CSS-система не добавлены.
 - Категории не добавлены в enum, модели данных и схему Supabase.
+- Готовность материала и состояние выпуска остаются производными от существующих моделей; бизнес-логика не менялась.
+
+## 10. Общие UI-компоненты
+
+Компоненты находятся в `src/components/ui/` и не зависят от Supabase, серверных действий и конкретных разделов приложения. Они не содержат статических HEX-значений, inline-стилей и не требуют `"use client"`: обработчики и данные передаёт родитель. Если компоненту нужны `onClick` или другое клиентское поведение, его использует клиентский компонент.
+
+Общие правила:
+
+- Стилизация — только Tailwind utilities и семантические токены из версии 0.2.
+- Компонент не задаёт внешние отступы и не позиционирует себя на странице: `className` передаётся вызывающей стороной.
+- Длинные русские названия переносятся: используются `min-w-0`, `break-words` и `flex-wrap`.
+- Иконки декоративны (`aria-hidden="true"`), если не несут самостоятельного смысла; текст всегда остаётся доступным.
+
+### 10.1 Surface
+
+Назначение: единый контейнер для карточек, рабочих панелей и вторичных поверхностей. Не задаёт тень, ширину, высоту и внутренние отступы.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `variant` | `"card" \| "panel" \| "subtle"` | `"card"` | вариант поверхности |
+| `className` | `string` | — | дополнительные классы, включая отступы |
+| `...props` | `ComponentProps<"div">` | — | стандартные атрибуты `div` |
+
+Варианты:
+
+- `card` — `rounded-card`, `bg-card`, `border-border`; карточки материалов и слотов.
+- `panel` — `rounded-panel`, `bg-card`, `border-border`; рабочие панели.
+- `subtle` — `rounded-card`, `bg-muted`, `border-border`; вторичная поверхность.
+
+```tsx
+<Surface variant="card" className="p-4">
+  <SectionHeader title="Материал" />
+</Surface>
+
+<Surface variant="panel" className="p-6">
+  ...
+</Surface>
+```
+
+Ограничения: контейнер не является семантическим landmark. Если поверхность образует секцию страницы, используйте внешний `<section>` и `aria-labelledby`. На варианте `subtle` вторичный текст `text-muted-foreground` может не пройти AA: для текста внутри такой поверхности используйте `text-foreground`.
+
+### 10.2 SectionHeader
+
+Назначение: заголовок рабочего блока с необязательными описанием, иконкой, счётчиком и действиями.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `title` | `ReactNode` | — | обязательный заголовок |
+| `description` | `ReactNode` | — | пояснение под заголовком |
+| `icon` | `LucideIcon` | — | декоративная иконка |
+| `count` | `number` | — | счётчик рядом с заголовком |
+| `actions` | `ReactNode` | — | действия справа |
+| `as` | `"h2" \| "h3" \| "h4"` | `"h2"` | уровень заголовка |
+| `id` | `string` | — | `id` самого заголовка для `aria-labelledby` |
+| `className` | `string` | — | дополнительные классы |
+| `...props` | `ComponentProps<"div">` без `title` и `id` | — | атрибуты контейнера |
+
+```tsx
+<SectionHeader
+  title="Ближайшие публикации"
+  description="Запланированные выпуски на неделю"
+  icon={CalendarDays}
+  count={3}
+  actions={<Button variant="ghost">Открыть график</Button>}
+/>
+```
+
+Ограничения: компонент не создаёт `<section>` и не управляет раскладкой страницы. `description` рассчитан на текст или inline-элементы. Уровень заголовка выбирается по иерархии страницы; пропускать уровни нельзя. Счётчик — визуальное число, а не замена заголовку.
+
+### 10.3 ContentTypeBadge
+
+Назначение: компактное визуальное обозначение категории публикации. Категория — только оформление и не является форматом материала в базе данных.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `category` | `string`; известные значения — `ContentCategory` | — | обязательная категория |
+| `label` | `string` | — | переопределение текста |
+| `showIcon` | `boolean` | `true` | показывать ли иконку |
+| `className` | `string` | — | дополнительные классы |
+| `...props` | `ComponentProps<"span">` без `children` | — | стандартные атрибуты `span` |
+
+Категории:
+
+| `category` | Текст | Иконка Lucide |
+| --- | --- | --- |
+| `video` | Видео | `Video` |
+| `stories` | Stories | `CircleDashed` |
+| `article` | Статья | `FileText` |
+| `telegram` | Telegram | `Send` |
+| `threads` | Threads | `AtSign` |
+| `carousel` | Карусель | `Layers` |
+| неизвестная | Контент | без иконки, нейтральный `bg-muted text-foreground` |
+
+Классы категорий хранятся статически в `src/components/ui/content-type.ts` (`bg-content-video text-content-video-foreground` и аналогичные). Динамическая конкатенация `bg-content-${category}` запрещена: Tailwind должен видеть полные имена классов. Значения foreground — скорректированные в UI-01A (см. раздел 3).
+
+```tsx
+<ContentTypeBadge category="video" />
+<ContentTypeBadge category="stories" showIcon={false} />
+<ContentTypeBadge category="article" label="Лонгрид" />
+<ContentTypeBadge category="unknown" />
+```
+
+Ограничения: компонент не меняет enum, Zod-схемы и Supabase. Нельзя использовать категорию как статус готовности или публикации. Фон и текст категории применяются только парой; контраст проверен для WCAG AA. Иконка дополняет текст, но не заменяет его.
+
+### 10.4 PlatformLabel
+
+Назначение: нейтральное обозначение площадки публикации. Поддерживает существующие и будущие текстовые названия.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `label` | `string` | — | обязательное название площадки |
+| `platformKey` | `string` | — | ключ для выбора иконки |
+| `showIcon` | `boolean` | `true` | показывать ли иконку |
+| `className` | `string` | — | дополнительные классы |
+| `...props` | `ComponentProps<"span">` без `children` | — | стандартные атрибуты `span` |
+
+Иконки подбираются по `platformKey`; внешние изображения и CDN не используются. Если подходящей иконки нет, остаётся только текст.
+
+| `platformKey` | Примеры `label` | Иконка |
+| --- | --- | --- |
+| `instagram` | Instagram, Instagram Reels, Instagram Stories | `Camera` |
+| `telegram` | Telegram | `Send` |
+| `threads` | Threads | `AtSign` |
+| `tiktok` | TikTok | `Music2` |
+| `youtube_shorts` | YouTube Shorts | `Video` |
+| `vk` | VK, VK Клипы | без иконки |
+| `dzen` | Дзен | без иконки |
+| неизвестный ключ | любое название | без иконки |
+
+```tsx
+<PlatformLabel label="Instagram Reels" platformKey="instagram" />
+<PlatformLabel label="VK Клипы" platformKey="vk" />
+<PlatformLabel label="Дзен" platformKey="dzen" />
+```
+
+Ограничения: компонент не добавляет площадки в базу и не меняет существующий список платформ. Оформление нейтральнее цветных категорий: нет цветного фона и брендовых логотипов. Текст используется как `Text secondary`; на поверхности `subtle` при необходимости переопределите цвет через `className` (`text-foreground`). Для доступности название всегда видно, иконка декоративна.
+
+### 10.5 StatusLabel
+
+Назначение: отображение состояния в одной из двух независимых групп. Готовность материала и состояние выпуска не объединяются в один бизнес-статус.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `group` | `"readiness" \| "publication"` | — | обязательная группа статуса |
+| `status` | `ReadinessStatus` для `readiness`; `PublicationStatus` для `publication` | — | обязательное значение из модели |
+| `className` | `string` | — | дополнительные классы |
+| `...props` | `ComponentProps<"span">` без `children` | — | стандартные атрибуты `span` |
+
+Группы:
+
+| `group` | `status` | Текст | Тон |
+| --- | --- | --- | --- |
+| `readiness` | `draft` | Черновик | нейтральный |
+| `readiness` | `ready` | Готово | success |
+| `publication` | `reserve` | В резерве | нейтральный |
+| `publication` | `scheduled` | В графике | info |
+| `publication` | `published` | Опубликовано | success |
+
+```tsx
+<StatusLabel group="readiness" status="draft" />
+<StatusLabel group="readiness" status="ready" />
+<StatusLabel group="publication" status="reserve" />
+<StatusLabel group="publication" status="scheduled" />
+<StatusLabel group="publication" status="published" />
+```
+
+Типы берутся из существующих моделей: `Readiness` из `src/lib/studio.ts` и `Publication["status"]` из `src/lib/publications.ts`. Подпись «Готово» относится к новому интерфейсу; существующий словарь `readiness` в модели не изменялся.
+
+Ограничения: компонент не меняет данные и не выполняет переходы статусов. Нейтральный тон использует `bg-muted text-foreground`, success и info — 10%-й оттенок токена и цветной текст. Состояние всегда подписано текстом; цвет не является единственным носителем смысла.
+
+### 10.6 IconButton
+
+Назначение: компактная кнопка только с иконкой. Реализована как обёртка над существующим `Button`, глобальные варианты `Button` не изменяются.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `label` | `string` | — | обязательный доступный label (`aria-label`) |
+| `icon` | `LucideIcon` | — | обязательная иконка Lucide |
+| `variant` | `"default" \| "ghost" \| "outline" \| "destructive"` | `"default"` | визуальный вариант |
+| `className` | `string` | — | дополнительные классы |
+| `...props` | `ComponentProps<typeof Button>` без `children`, `variant`, `aria-label` | — | `onClick`, `type`, `disabled` и другие атрибуты кнопки |
+
+```tsx
+<IconButton label="Удалить материал" icon={Trash2} variant="destructive" onClick={remove} />
+<IconButton label="Редактировать идею" icon={Pencil} variant="ghost" />
+```
+
+Поведение:
+
+- `default`, `ghost`, `outline` наследуются от `Button`.
+- `destructive` — локальная комбинация `text-destructive` и `hover:bg-destructive/10`; глобальный `Button` не меняется.
+- Область нажатия: 44 px на мобильном (`size-11`) и 40 px на широком экране (`md:size-10`).
+- `title` по умолчанию равен `label`; видимый фокус обеспечивает существующее правило `:focus-visible`.
+
+Ограничения: только иконка; для кнопки с текстом используйте `Button`. Кликабельные `div` не допускаются. `label` обязателен и должен описывать действие, а не иконку.
+
+### 10.7 EmptyState
+
+Назначение: универсальное пустое состояние, не привязанное к разделу приложения.
+
+Публичный API:
+
+| Prop | Тип | По умолчанию | Назначение |
+| --- | --- | --- | --- |
+| `title` | `ReactNode` | — | обязательный заголовок |
+| `description` | `ReactNode` | — | необязательное пояснение |
+| `icon` | `LucideIcon` | — | декоративная иконка |
+| `action` | `ReactNode` | — | необязательное действие |
+| `compact` | `boolean` | `false` | компактные отступы и иконка |
+| `dashed` | `boolean` | `false` | пунктирная граница |
+| `className` | `string` | — | дополнительные классы |
+| `...props` | `ComponentProps<"div">` без `title` и `children` | — | стандартные атрибуты `div` |
+
+```tsx
+<EmptyState icon={CalendarDays} title="Нет публикаций" description="На этой неделе слотов пока нет." />
+<EmptyState compact icon={Layers} title="Резерв пуст" description="Перенесите выпуск в резерв из графика." />
+<EmptyState dashed icon={FileText} title="Нет материалов" action={<Button>Создать материал</Button>} />
+<EmptyState icon={Lightbulb} title="Нет сохранённых идей" action={<Button variant="outline">Добавить идею</Button>} />
+```
+
+Ограничения: компонент не загружает данные и не управляет действиями. `action` передаётся готовым элементом с собственным доступным именем. Иконка декоративна; заголовок и пояснение остаются текстом.
+
+### 10.8 Композиция
+
+- Surface задаёт поверхность, SectionHeader — заголовок, ContentTypeBadge и StatusLabel — независимые оси классификации и состояния.
+- В одной строке можно сочетать `ContentTypeBadge` и `PlatformLabel`: категория цветная, площадка нейтральная.
+- `StatusLabel` не заменяет `ContentTypeBadge`: категория отвечает на вопрос «что это», статус — «в каком состоянии».
+- `EmptyState` используется внутри `Surface` или секции, когда список пуст; действие передаётся через `action`.
 
 ## История версий
 
 - 0.1 — базовая палитра Workspace, шрифты PT Serif / Golos Text / IBM Plex Mono, принципы доступности.
 - 0.2 (UI-01A) — семантические категории публикаций, геометрия control / card / panel, Tailwind-регистрация Success / Warning / Info, правила Tailwind и редизайна, проверка контраста категорий.
+- 0.2.1 (UI-01B) — общие UI-компоненты Surface, SectionHeader, ContentTypeBadge, PlatformLabel, StatusLabel, IconButton и EmptyState; статические карты категорий и статусов; целевые тесты отображения.
