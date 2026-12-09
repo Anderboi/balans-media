@@ -251,6 +251,7 @@ video.montage-player { max-height: 56vh; }
 .week-control:hover { background: var(--muted); }
 .publication-list { margin: 0; padding: 0; list-style: none; }
 .schedule-reserve { align-self: start; position: sticky; top: 16px; }
+.schedule-reserve[data-details-open="true"] { position: static; }
 .schedule-reserve[data-over="true"] { background: color-mix(in srgb, var(--success) 20%, var(--card)); outline: 2px solid var(--success); }
 .schedule-cards .schedule-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 3px 8px; margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow-wrap: anywhere; }
 .schedule-drag-handle { display: grid; place-items: center; min-width: 32px; min-height: 40px; border-radius: var(--radius); color: var(--muted-foreground); cursor: grab; touch-action: none; }

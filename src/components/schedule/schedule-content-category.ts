@@ -1,5 +1,5 @@
 import type { Format } from "../../lib/studio.ts";
-import type { ContentCategory } from "../ui/content-type.ts";
+import { contentCategoryMeta, type ContentCategory } from "../ui/content-type.ts";
 
 /**
  * Visual category for a schedule slot or a publication inside it.
@@ -22,4 +22,20 @@ export function scheduleContentCategory(
       if (platforms[0] === "threads") return "threads";
       return null;
   }
+}
+
+export type ScheduleCategoryBadge = {
+  label: string | undefined;
+  show: boolean;
+};
+
+export function scheduleCategoryBadge(
+  slotTitle: string,
+  format: Format,
+  category: ContentCategory | null,
+  formatLabel: string,
+): ScheduleCategoryBadge {
+  const label = format === "post" ? "Пост" : category ? undefined : formatLabel;
+  const resolved = label ?? (category ? contentCategoryMeta[category].label : formatLabel);
+  return { label, show: resolved.trim().toLowerCase() !== slotTitle.trim().toLowerCase() };
 }

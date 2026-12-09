@@ -3,7 +3,7 @@
 import { DragDropProvider, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -17,6 +17,7 @@ import { scheduleContentCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
 import { SchedulePublicationCard } from "./schedule-publication-card";
 import { ScheduleSlot as ScheduleSlotCard } from "./schedule-slot";
+import { ScheduleSlotDetails } from "./schedule-slot-details";
 import { TemplateEditor } from "./template-editor";
 
 const shortDate = { day: "numeric", month: "short" } as const;
@@ -55,6 +56,11 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [savedTemplate, setSavedTemplate] = useState<Template>();
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
   const { editing, setEditing, busy, setBusy } = useScheduleEditing();
+  const [selectedSlot, setSelectedSlot] = useState<{ slotId: string; date: string }>();
+  const detailsTrigger = useRef<HTMLButtonElement>(null);
+  const shouldScrollDetails = useRef(false);
+  const desktopDetailsRef = useRef<HTMLDivElement>(null);
+  const mobileDetailsRef = useRef<HTMLDivElement>(null);
   const [updates, setUpdates] = useState<Record<string, Publication>>({});
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const [moving, setMoving] = useState<string>();
@@ -75,6 +81,35 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
   const available = active ? targets.filter(({ slot, date }) => canPlace(active, slot, date, today, latest)) : [];
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
+  const selectedTarget = selectedSlot
+    ? targets.find(({ slot, date }) => slot.id === selectedSlot.slotId && date === selectedSlot.date)
+    : undefined;
+  if (selectedSlot && !selectedTarget) setSelectedSlot(undefined);
+  const selectedEntries = selectedTarget ? entriesForTarget(selectedTarget) : [];
+  const selectedPlatforms = selectedTarget
+    ? selectedTarget.slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))
+    : [];
+  const details = selectedTarget ? <ScheduleSlotDetails
+    slot={selectedTarget.slot}
+    date={selectedTarget.date}
+    weekday={weekdays[selectedTarget.slot.day]}
+    category={scheduleContentCategory(selectedTarget.slot.format, selectedTarget.slot.platforms)}
+    formatLabel={formats[selectedTarget.slot.format]}
+    platforms={selectedPlatforms}
+    entries={selectedEntries}
+    onClose={closeDetails}
+  /> : null;
+
+  useEffect(() => {
+    if (!shouldScrollDetails.current) return;
+    shouldScrollDetails.current = false;
+    const wrapper = window.matchMedia("(min-width: 1280px)").matches
+      ? desktopDetailsRef.current
+      : mobileDetailsRef.current;
+    const panel = wrapper?.querySelector<HTMLElement>("[data-slot-details]");
+    panel?.focus({ preventScroll: true });
+    wrapper?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selectedSlot]);
 
   async function perform(action: () => Promise<void>) {
     if (pending.current) return;
@@ -117,6 +152,35 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         setRemoveError("Не удалось удалить выпуск из резерва.");
       }
     });
+  }
+
+  function entriesForTarget(target: Target) {
+    return latest.filter((entry) => entry.status === "scheduled"
+      && entry.scheduled_on === target.date
+      && entry.schedule_slot === target.slot.id
+      && fitsSlot(target.slot, target.date, entry.material.format, entry.platform_key));
+  }
+
+  function clearDetails() {
+    setSelectedSlot(undefined);
+    shouldScrollDetails.current = false;
+    detailsTrigger.current = null;
+  }
+
+  function closeDetails() {
+    const trigger = detailsTrigger.current;
+    clearDetails();
+    trigger?.focus();
+  }
+
+  function selectSlot(slotId: string, date: string, trigger: HTMLButtonElement) {
+    if (selectedSlot?.slotId === slotId && selectedSlot.date === date) {
+      closeDetails();
+      return;
+    }
+    detailsTrigger.current = trigger;
+    shouldScrollDetails.current = true;
+    setSelectedSlot({ slotId, date });
   }
 
   function card(entry: PublicationEntry, variant: CardVariant) {
@@ -194,6 +258,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             setEditing(false);
             setPicking(undefined);
             setMessage(undefined);
+            clearDetails();
           }}
             save={(slots) => void perform(async () => {
               const result = await saveScheduleTemplate(userId, { slots, revision: currentTemplate.revision });
@@ -201,6 +266,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
               setSavedTemplate({ slots, revision: result.revision });
               setEditing(false);
               setPicking(undefined);
+              clearDetails();
               setMessage({ text: "Шаблон недели сохранён." });
             })} /> : <ol className="mt-4 space-y-3">
             {days.map((day, index) => {
@@ -218,44 +284,54 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   const placed = scheduled.filter((entry) => entry.schedule_slot === slot.id && !outside.includes(entry));
                   const compatible = available.includes(target);
                   const freePlatforms = slot.platforms.filter((key) => !placed.some((entry) => entry.platform_key === key)).length;
-                  return <DropZone key={slot.id} dropId={slot.id} disabled={past || busy}
-                    accepts={(id) => {
-                      const entry = latest.find((item) => item.id === id);
-                      return Boolean(entry && canPlace(entry, slot, day, today, latest));
-                    }}>
-                    {({ ref, isDropTarget }) => <ScheduleSlotCard
-                      slot={slot}
-                      category={scheduleContentCategory(slot.format, slot.platforms)}
-                      formatLabel={formats[slot.format]}
-                      platforms={slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))}
-                      publications={placed.length ? placed.map((entry) => card(entry, "nested")) : undefined}
-                      freePlatforms={freePlatforms}
-                      dropState={active ? (compatible ? "available" : "blocked") : undefined}
-                      isDropTarget={isDropTarget}
-                      disabled={past || busy}
-                      dropRef={ref}
-                    />}
-                  </DropZone>;
+                  const isSelected = selectedSlot?.slotId === slot.id && selectedSlot.date === day;
+                  return <Fragment key={slot.id}>
+                    <DropZone dropId={slot.id} disabled={past || busy}
+                      accepts={(id) => {
+                        const entry = latest.find((item) => item.id === id);
+                        return Boolean(entry && canPlace(entry, slot, day, today, latest));
+                      }}>
+                      {({ ref, isDropTarget }) => <ScheduleSlotCard
+                        slot={slot}
+                        category={scheduleContentCategory(slot.format, slot.platforms)}
+                        formatLabel={formats[slot.format]}
+                        platforms={slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))}
+                        publications={placed.length ? placed.map((entry) => card(entry, "nested")) : undefined}
+                        freePlatforms={freePlatforms}
+                        dropState={active ? (compatible ? "available" : "blocked") : undefined}
+                        isDropTarget={isDropTarget}
+                        disabled={past || busy}
+                        selected={isSelected}
+                        onSelect={(trigger) => selectSlot(slot.id, day, trigger)}
+                        dropRef={ref}
+                      />}
+                    </DropZone>
+                    {isSelected && details && <div ref={mobileDetailsRef} className="xl:hidden">{details}</div>}
+                  </Fragment>;
                 })}
               </ScheduleDay>;
             })}
           </ol>}
         </>}
       </section>
-      <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
-        accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
-        {({ ref, isDropTarget }) => <section ref={ref} data-over={isDropTarget || undefined}
-          className="schedule-reserve min-w-0 rounded-panel" aria-labelledby="schedule-reserve">
-          <Surface variant="panel" className="min-w-0 p-5">
-            <SectionHeader id="schedule-reserve" headingRef={reserveHeading} headingTabIndex={-1} title="Резерв"
-              count={failed ? undefined : reserve.length}
-              description="Перетащите готовый выпуск на подходящий слот или нажмите «Выбрать слот»." />
-            {failed ? <p className="mt-3 text-sm text-muted-foreground">Резерв недоступен.</p>
-              : reserve.length ? <ul className="publication-list schedule-cards mt-4">{reserve.map((entry) => card(entry, "reserve"))}</ul>
-                : <EmptyState compact dashed className="mt-4" title="Резерв пуст" description="Здесь появятся выпуски без даты." />}
-          </Surface>
-        </section>}
-      </DropZone>
+      <div className="min-w-0 space-y-5">
+        <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
+          accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
+          {({ ref, isDropTarget }) => <section ref={ref} data-over={isDropTarget || undefined}
+            data-details-open={!editing && details ? "true" : undefined}
+            className="schedule-reserve min-w-0 rounded-panel" aria-labelledby="schedule-reserve">
+            <Surface variant="panel" className="min-w-0 p-5">
+              <SectionHeader id="schedule-reserve" headingRef={reserveHeading} headingTabIndex={-1} title="Резерв"
+                count={failed ? undefined : reserve.length}
+                description="Перетащите готовый выпуск на подходящий слот или нажмите «Выбрать слот»." />
+              {failed ? <p className="mt-3 text-sm text-muted-foreground">Резерв недоступен.</p>
+                : reserve.length ? <ul className="publication-list schedule-cards mt-4">{reserve.map((entry) => card(entry, "reserve"))}</ul>
+                  : <EmptyState compact dashed className="mt-4" title="Резерв пуст" description="Здесь появятся выпуски без даты." />}
+            </Surface>
+          </section>}
+        </DropZone>
+        {!editing && details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
+      </div>
     </div>
     <dialog ref={removeDialog} className="idea-dialog removal-dialog"
       aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"

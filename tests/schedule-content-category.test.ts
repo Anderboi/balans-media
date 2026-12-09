@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { scheduleContentCategory } from "../src/components/schedule/schedule-content-category.ts";
+import { scheduleCategoryBadge, scheduleContentCategory } from "../src/components/schedule/schedule-content-category.ts";
 
 test("визуальная категория следует существующим формату и площадке", () => {
   assert.equal(scheduleContentCategory("video", ["instagram"]), "video");
@@ -23,4 +23,11 @@ test("stories не определяются без однозначного пр
     assert.notEqual(scheduleContentCategory("post", platforms), "stories");
   }
   assert.equal(scheduleContentCategory("post", ["instagram"]), null);
+});
+
+test("бейдж категории скрывается только при совпадении с названием слота", () => {
+  assert.deepEqual(scheduleCategoryBadge("Карусель", "carousel", "carousel", "Карусель"), { label: undefined, show: false });
+  assert.deepEqual(scheduleCategoryBadge("Эстетический ролик", "video", "video", "Видео"), { label: undefined, show: true });
+  assert.deepEqual(scheduleCategoryBadge("Пост в Threads", "post", "threads", "Пост"), { label: "Пост", show: true });
+  assert.deepEqual(scheduleCategoryBadge("Пост", "post", null, "Пост"), { label: "Пост", show: false });
 });
