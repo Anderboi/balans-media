@@ -1,16 +1,7 @@
-import { AtSign, CircleDashed, FileText, Layers, Send, Video, type LucideIcon } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 import { contentCategoryFor, neutralContentCategoryMeta, type ContentCategory } from "./content-type";
-
-const categoryIcons: Record<ContentCategory, LucideIcon> = {
-  video: Video,
-  stories: CircleDashed,
-  article: FileText,
-  telegram: Send,
-  threads: AtSign,
-  carousel: Layers,
-};
+import { contentTypeIcons } from "./content-type-icons";
 
 type ContentTypeBadgeProps = Omit<ComponentProps<"span">, "children"> & {
   category: string;
@@ -20,7 +11,7 @@ type ContentTypeBadgeProps = Omit<ComponentProps<"span">, "children"> & {
 
 export function ContentTypeBadge({ category, label, showIcon = true, className, ...props }: ContentTypeBadgeProps) {
   const meta = contentCategoryFor(category);
-  const Icon = meta ? categoryIcons[category as ContentCategory] : null;
+  const Icon = meta ? contentTypeIcons[category as ContentCategory] : null;
   return (
     <span
       className={cn(
