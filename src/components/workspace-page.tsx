@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { Workspace } from "@/components/workspace";
 import { LocalFolderSettings } from "@/components/local-folder-settings";
 import { ArchiveView } from "@/components/publication-views";
+import { ScheduleEditingProvider } from "@/components/schedule/schedule-editing";
+import { ScheduleTemplateAction } from "@/components/schedule/schedule-template-action";
 import { ScheduleView } from "@/components/schedule/schedule-view";
 import type { Idea } from "@/lib/ideas";
 import type { Section } from "@/lib/sections";
@@ -66,10 +68,17 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
     } catch {
       loadFailed = true;
     }
+    if (section === "schedule") {
+      return <ScheduleEditingProvider>
+        <Workspace key={identity.id} section={section} cloud={cloud} wide pageSubtitle="Еженедельный ритм публикаций"
+          pageAction={<ScheduleTemplateAction disabled={loadFailed || !platforms.length} />}>
+          <ScheduleView key={start} userId={identity.id} entries={entries} start={start} today={today}
+            template={template} platforms={platforms} failed={loadFailed} />
+        </Workspace>
+      </ScheduleEditingProvider>;
+    }
     return <Workspace key={identity.id} section={section} cloud={cloud}>
-      {section === "schedule" ? <ScheduleView key={start} userId={identity.id} entries={entries} start={start} today={today}
-        template={template} platforms={platforms} failed={loadFailed} />
-        : <ArchiveView entries={entries} failed={loadFailed} />}
+      <ArchiveView entries={entries} failed={loadFailed} />
     </Workspace>;
   }
   return (

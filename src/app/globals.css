@@ -123,6 +123,7 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 .workspace-bar > div { display: flex; gap: 12px; align-items: center; }
 .workspace-bar > div span:first-child, .crumb-divider { color: var(--muted-foreground); }
 .main-content { max-width: 1328px; margin-inline: auto; padding: 36px clamp(24px, 4vw, 56px) 72px; }
+.main-content-wide { max-width: none; }
 .page-heading { display: flex; gap: 16px; align-items: end; justify-content: space-between; margin-bottom: 32px; }
 .page-heading h1 { font: 400 2.5rem/1.1 var(--balans-serif); overflow-wrap: anywhere; }
 .date-line { min-height: 16px; margin-bottom: 10px; color: var(--muted-foreground); font: 0.75rem/1.35 var(--balans-mono); }
@@ -246,14 +247,12 @@ video.montage-player { max-height: 56vh; }
 .publication-state { margin-bottom: 8px; color: var(--muted-foreground); font-size: 0.875rem; }
 .publication-form { padding: 12px; border: 1px solid var(--border); background: var(--card); }
 .publication-form .form-actions { flex-wrap: wrap; }
-.schedule-layout { display: grid; grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr); gap: 32px; }
 .week-control { display: inline-flex; min-height: 44px; min-width: 44px; padding-inline: 8px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.875rem; }
 .week-control:hover { background: var(--muted); }
 .schedule-days, .publication-list { margin: 0; padding: 0; list-style: none; }
 .schedule-days > li { margin-bottom: 12px; border-top: 1px solid var(--border); }
 .schedule-days h3 { padding-top: 8px; text-transform: capitalize; font-size: 0.875rem; font-weight: 550; }
 .schedule-current { color: var(--accent-foreground); }
-.schedule-toolbar { margin-block: 8px 14px; }
 .schedule-days > .schedule-day { display: grid; grid-template-columns: 8.6rem minmax(0, 1fr); gap: 18px; padding-block: 10px 14px; }
 .schedule-day h3 { text-transform: none; }
 .schedule-day h3 span { display: block; color: var(--muted-foreground); font-weight: 400; }
@@ -266,13 +265,12 @@ video.montage-player { max-height: 56vh; }
 .schedule-slot[data-drop="no"] { opacity: .64; }
 .schedule-slot-heading { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; }
 .schedule-slot h4, .schedule-outside h4 { font-weight: 550; }
-.schedule-slot-heading span, .schedule-slot p, .schedule-rest, .schedule-reserve-help { font-size: .875rem; }
+.schedule-slot-heading span, .schedule-slot p, .schedule-rest { font-size: .875rem; }
 .schedule-slot-heading span, .schedule-rest { color: var(--muted-foreground); }
 .schedule-topic { margin-top: 3px; }
 .schedule-rest, .schedule-outside { margin-block: 9px 4px; padding-inline-start: 12px; }
 .schedule-reserve { align-self: start; position: sticky; top: 16px; }
-.schedule-reserve-help { margin-bottom: 10px; }
-.schedule-layout .schedule-cards .schedule-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 3px 8px; margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow-wrap: anywhere; }
+.schedule-cards .schedule-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 3px 8px; margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow-wrap: anywhere; }
 .schedule-drag-handle { display: grid; place-items: center; min-width: 32px; min-height: 40px; border-radius: var(--radius); color: var(--muted-foreground); cursor: grab; touch-action: none; }
 .schedule-drag-handle:hover:not(:disabled) { background: var(--muted); }
 .schedule-drag-handle:disabled { opacity: .5; cursor: default; }
@@ -397,7 +395,6 @@ video.montage-player { max-height: 56vh; }
   .today-grid { grid-template-columns: minmax(0, 1fr); }
   .today-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .studio-grid { grid-template-columns: minmax(0, 1fr); }
-  .schedule-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 767px) {

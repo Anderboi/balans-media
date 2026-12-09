@@ -115,11 +115,14 @@ const upcomingSections = {
 
 type CloudWorkspace = { userId: string; ideas: Idea[]; failed: boolean; knownIdeaIds?: string[] };
 
-export function Workspace({ section, cloud, children, pageTitle, drafts, releases }: {
+export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, wide, pageAction, drafts, releases }: {
   section: Section;
   cloud?: CloudWorkspace;
   children?: ReactNode;
   pageTitle?: string;
+  pageSubtitle?: string;
+  wide?: boolean;
+  pageAction?: ReactNode;
   drafts?: StudioItemSummary[] | null;
   releases?: { today: PublicationEntry[]; upcoming: PublicationEntry[]; reserve: number } | null;
 }) {
@@ -198,13 +201,15 @@ export function Workspace({ section, cloud, children, pageTitle, drafts, release
         <header className="workspace-bar">
           <div><span>Рабочее пространство</span><span className="crumb-divider" aria-hidden="true">/</span><span>{sections[section].label}</span></div>
         </header>
-        <main id="main" className="main-content" tabIndex={-1}>
+        <main id="main" className={wide ? "main-content main-content-wide" : "main-content"} tabIndex={-1}>
           <div className="page-heading">
             <div>
               {section === "today" && <p className="date-line">{today}</p>}
               <h1 ref={heading} tabIndex={-1}>{pageTitle ?? sections[section].label}</h1>
+              {pageSubtitle && <p className="mt-1 text-sm text-muted-foreground">{pageSubtitle}</p>}
             </div>
             {canAddIdea && <Button onClick={() => openIdea()}><Plus size={18} />Новая идея</Button>}
+            {pageAction}
           </div>
           {section === "today" && (
             <div className="today-grid">

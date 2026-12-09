@@ -6,9 +6,13 @@ import Link from "next/link";
 import { useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SectionHeader } from "@/components/ui/section-header";
+import { Surface } from "@/components/ui/surface";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { canPlace, fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
+import { useScheduleEditing } from "./schedule-editing";
 import { TemplateEditor } from "./template-editor";
 
 const shortDate = { day: "numeric", month: "short" } as const;
@@ -40,9 +44,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
 }) {
   const [savedTemplate, setSavedTemplate] = useState<Template>();
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
+  const { editing, setEditing } = useScheduleEditing();
   const [updates, setUpdates] = useState<Record<string, Publication>>({});
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
-  const [editing, setEditing] = useState(false);
   const [moving, setMoving] = useState<string>();
   const [picking, setPicking] = useState<string>();
   const [choice, setChoice] = useState("");
@@ -163,76 +167,83 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     if (target) move(entry, target);
   }}>
     <p className="sr-only" id="schedule-drag-instructions">Пробел — взять или перетащить сюда. Стрелки — переместить. Escape — отменить.</p>
-    <div className="schedule-layout">
-    <section className="work-section" aria-labelledby="schedule-week">
-      <div className="section-heading studio-heading">
-        <h2 id="schedule-week">{displayDate(start, shortDate)} — {displayDate(days.at(-1) ?? start, { ...shortDate, year: "numeric" })}</h2>
-        <nav className="studio-actions" aria-label="Недели графика">
-          <Link className="week-control" href={`/schedule?week=${weekStart(shiftDate(start, -7))}`} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
-          <Link className="week-control" href={`/schedule?week=${weekStart(today)}`}>Эта неделя</Link>
-          <Link className="week-control" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
-        </nav>
-      </div>
-      {failed ? <p role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
-        <div className="studio-actions schedule-toolbar">
-          {!editing && <Button variant="outline" disabled={busy || !platforms.length} onClick={() => {
-            setPicking(undefined); setMessage(undefined); setEditing(true);
-          }}>Изменить шаблон недели</Button>}
+    <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
+      <section className="min-w-0" aria-labelledby="schedule-week">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 id="schedule-week" className="break-words font-serif text-2xl font-normal leading-tight text-foreground">
+              {displayDate(start, shortDate)} — {displayDate(days.at(-1) ?? start, { ...shortDate, year: "numeric" })}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">Часовой пояс · Москва (МСК)</p>
+          </div>
+          <nav className="flex flex-wrap items-center gap-2" aria-label="Недели графика">
+            <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, -7))}`} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
+            <Link className="week-control bg-card" href={`/schedule?week=${weekStart(today)}`}>Эта неделя</Link>
+            <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
+          </nav>
         </div>
-        {message && <p className={message.error ? "form-error" : "muted"} role={message.error ? "alert" : "status"}>{message.text}</p>}
-        {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy} cancel={() => setEditing(false)}
-          save={(slots) => void perform(async () => {
-            const result = await saveScheduleTemplate(userId, { slots, revision: currentTemplate.revision });
-            if ("error" in result) { setMessage({ text: result.error, error: true }); return; }
-            setSavedTemplate({ slots, revision: result.revision });
+        {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
+          {message && (!editing || message.error) && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+          {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy} cancel={() => {
             setEditing(false);
-            setMessage({ text: "Шаблон недели сохранён." });
-          })} /> : <ol className="schedule-days">
-          {days.map((day, index) => {
-            const past = isPastPublicationDate(day, today);
-            const slots = targets.filter((target) => target.date === day);
-            const scheduled = latest.filter((entry) => entry.scheduled_on === day && entry.status === "scheduled");
-            const outside = scheduled.filter((entry) => !slots.some(({ slot }) => slot.id === entry.schedule_slot
-              && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
-            return <li key={day} className="schedule-day">
-              <h3 className={day === today ? "schedule-current" : undefined}>
-                <time dateTime={day}>{weekdays[index]}{" "}<span>{displayDate(day, shortDate)}</span></time>
-                {past && <span>Прошедший день</span>}
-              </h3>
-              <div>
-                {slots.map((target) => {
-                  const { slot } = target;
-                  const placed = scheduled.filter((entry) => entry.schedule_slot === slot.id && !outside.includes(entry));
-                  const compatible = available.includes(target);
-                  return <DropZone key={slot.id} dropId={slot.id} disabled={past || busy} className="schedule-slot" data-format={slot.format}
-                    data-drop={past ? "no" : active ? compatible ? "yes" : "no" : undefined}
-                    accepts={(id) => {
-                      const entry = latest.find((item) => item.id === id);
-                      return Boolean(entry && canPlace(entry, slot, day, today, latest));
-                    }}>
-                    <div className="schedule-slot-heading"><h4>{slot.title}</h4><span>{slot.time} МСК</span></div>
-                    {slot.description && <p className="schedule-topic">{slot.description}</p>}
-                    <p className="muted">{formats[slot.format]} · {slot.platforms.map((key) => platformLabels.get(key) ?? key).join(" · ")}</p>
-                    {placed.length > 0 && <ul className="publication-list schedule-cards">{placed.map(card)}</ul>}
-                  </DropZone>;
-                })}
-                {!slots.length && <p className="schedule-rest">{index === 6 ? "Резерв, аналитика и подготовка следующей недели" : "На этот день слоты не заданы"}</p>}
-                {outside.length > 0 && <div className="schedule-outside"><h4>Вне шаблона</h4><ul className="publication-list schedule-cards">{outside.map(card)}</ul></div>}
-              </div>
-            </li>;
-          })}
-        </ol>}
-      </>}
-    </section>
-    <DropZone dropId={reserveTarget} disabled={busy || editing || failed} className="work-section schedule-reserve" aria-labelledby="schedule-reserve"
-      accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
-      <div className="section-heading"><h2 id="schedule-reserve" ref={reserveHeading} tabIndex={-1}>Резерв</h2></div>
-      {failed ? <p className="muted">Резерв недоступен.</p> : <>
-        <p className="muted schedule-reserve-help">Возьмите выпуск за значок слева или нажмите «Выбрать слот».</p>
-        {reserve.length ? <ul className="publication-list schedule-cards">{reserve.map(card)}</ul>
-          : <p className="muted">Здесь появятся выпуски без даты.</p>}
-      </>}
-    </DropZone>
+            setPicking(undefined);
+            setMessage(undefined);
+          }}
+            save={(slots) => void perform(async () => {
+              const result = await saveScheduleTemplate(userId, { slots, revision: currentTemplate.revision });
+              if ("error" in result) { setMessage({ text: result.error, error: true }); return; }
+              setSavedTemplate({ slots, revision: result.revision });
+              setEditing(false);
+              setPicking(undefined);
+              setMessage({ text: "Шаблон недели сохранён." });
+            })} /> : <ol className="schedule-days mt-4">
+            {days.map((day, index) => {
+              const past = isPastPublicationDate(day, today);
+              const slots = targets.filter((target) => target.date === day);
+              const scheduled = latest.filter((entry) => entry.scheduled_on === day && entry.status === "scheduled");
+              const outside = scheduled.filter((entry) => !slots.some(({ slot }) => slot.id === entry.schedule_slot
+                && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
+              return <li key={day} className="schedule-day">
+                <h3 className={day === today ? "schedule-current" : undefined}>
+                  <time dateTime={day}>{weekdays[index]}{" "}<span>{displayDate(day, shortDate)}</span></time>
+                  {past && <span>Прошедший день</span>}
+                </h3>
+                <div>
+                  {slots.map((target) => {
+                    const { slot } = target;
+                    const placed = scheduled.filter((entry) => entry.schedule_slot === slot.id && !outside.includes(entry));
+                    const compatible = available.includes(target);
+                    return <DropZone key={slot.id} dropId={slot.id} disabled={past || busy} className="schedule-slot" data-format={slot.format}
+                      data-drop={past ? "no" : active ? compatible ? "yes" : "no" : undefined}
+                      accepts={(id) => {
+                        const entry = latest.find((item) => item.id === id);
+                        return Boolean(entry && canPlace(entry, slot, day, today, latest));
+                      }}>
+                      <div className="schedule-slot-heading"><h4>{slot.title}</h4><span>{slot.time} МСК</span></div>
+                      {slot.description && <p className="schedule-topic">{slot.description}</p>}
+                      <p className="muted">{formats[slot.format]} · {slot.platforms.map((key) => platformLabels.get(key) ?? key).join(" · ")}</p>
+                      {placed.length > 0 && <ul className="publication-list schedule-cards">{placed.map(card)}</ul>}
+                    </DropZone>;
+                  })}
+                  {!slots.length && <p className="schedule-rest">{index === 6 ? "Резерв, аналитика и подготовка следующей недели" : "На этот день слоты не заданы"}</p>}
+                  {outside.length > 0 && <div className="schedule-outside"><h4>Вне шаблона</h4><ul className="publication-list schedule-cards">{outside.map(card)}</ul></div>}
+                </div>
+              </li>;
+            })}
+          </ol>}
+        </>}
+      </section>
+      <DropZone dropId={reserveTarget} disabled={busy || editing || failed} className="schedule-reserve min-w-0 rounded-panel" aria-labelledby="schedule-reserve"
+        accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
+        <Surface variant="panel" className="min-w-0 p-5">
+          <SectionHeader id="schedule-reserve" headingRef={reserveHeading} headingTabIndex={-1} title="Резерв"
+            count={failed ? undefined : reserve.length}
+            description="Перетащите готовый выпуск на подходящий слот или нажмите «Выбрать слот»." />
+          {failed ? <p className="mt-3 text-sm text-muted-foreground">Резерв недоступен.</p>
+            : reserve.length ? <ul className="publication-list schedule-cards mt-4">{reserve.map(card)}</ul>
+              : <EmptyState compact dashed className="mt-4" title="Резерв пуст" description="Здесь появятся выпуски без даты." />}
+        </Surface>
+      </DropZone>
     </div>
     <dialog ref={removeDialog} className="idea-dialog removal-dialog"
       aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"
