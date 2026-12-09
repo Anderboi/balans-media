@@ -11,6 +11,20 @@
   --terra: #9b4d35;
   --terra-subtle: #eedfd7;
 
+  /* Content categories: visual classification only, never a status. */
+  --content-video: #e1e9dd;
+  --content-video-foreground: #487058;
+  --content-stories: #f4e8c9;
+  --content-stories-foreground: #836222;
+  --content-article: #e1e9f1;
+  --content-article-foreground: #456987;
+  --content-telegram: #e0ecea;
+  --content-telegram-foreground: #45706f;
+  --content-threads: #f0e2dc;
+  --content-threads-foreground: #8d584d;
+  --content-carousel: #f1e2d3;
+  --content-carousel-foreground: #8c5a38;
+
   --background: var(--neutral-canvas);
   --foreground: var(--neutral-ink);
   --card: var(--neutral-surface);
@@ -31,6 +45,8 @@
   --warning: #87500f;
   --destructive: #a33131;
   --radius: 8px;
+  --card-radius: 12px;
+  --panel-radius: 16px;
   --balans-sans: "Golos Text Variable", system-ui, sans-serif;
   --balans-serif: "PT Serif", Georgia, serif;
   --balans-mono: "IBM Plex Mono", monospace;
@@ -53,7 +69,25 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-content-video: var(--content-video);
+  --color-content-video-foreground: var(--content-video-foreground);
+  --color-content-stories: var(--content-stories);
+  --color-content-stories-foreground: var(--content-stories-foreground);
+  --color-content-article: var(--content-article);
+  --color-content-article-foreground: var(--content-article-foreground);
+  --color-content-telegram: var(--content-telegram);
+  --color-content-telegram-foreground: var(--content-telegram-foreground);
+  --color-content-threads: var(--content-threads);
+  --color-content-threads-foreground: var(--content-threads-foreground);
+  --color-content-carousel: var(--content-carousel);
+  --color-content-carousel-foreground: var(--content-carousel-foreground);
   --radius-md: var(--radius);
+  --radius-control: var(--radius);
+  --radius-card: var(--card-radius);
+  --radius-panel: var(--panel-radius);
   --font-sans: var(--balans-sans);
   --font-serif: var(--balans-serif);
   --font-mono: var(--balans-mono);
