@@ -1,5 +1,5 @@
 import { isPastPublicationDate, type PublicationEntry } from "./publications.ts";
-import { fitsSlot, type ScheduleSlot } from "./schedule-template.ts";
+import { canPlace, fitsSlot, type ScheduleSlot } from "./schedule-template.ts";
 
 export type ScheduleTarget = { slot: ScheduleSlot; date: string };
 
@@ -16,7 +16,6 @@ export type DayCompletion = {
   totalSlots: number;
   assignedSlots: number;
   partialSlots: number;
-  progressSlots: number;
   freeSlots: number;
   needSlots: number;
   complete: boolean;
@@ -45,9 +44,9 @@ export type DayVisualState = {
   warning: boolean;
 };
 
-/** Scheduled entries that actually fill this slot, including repeats of one platform. */
+/** Scheduled and published entries that actually fill this slot, including repeats of one platform. */
 export function slotCompletion(slot: ScheduleSlot, date: string, entries: PublicationEntry[]): SlotCompletion {
-  const placed = entries.filter((entry) => entry.status === "scheduled"
+  const placed = entries.filter((entry) => (entry.status === "scheduled" || entry.status === "published")
     && entry.scheduled_on === date
     && entry.schedule_slot === slot.id
     && fitsSlot(slot, date, entry.material.format, entry.platform_key));
@@ -73,7 +72,6 @@ export function dayCompletion(targets: ScheduleTarget[], entries: PublicationEnt
     totalSlots,
     assignedSlots,
     partialSlots,
-    progressSlots: assignedSlots + partialSlots,
     freeSlots,
     needSlots: totalSlots - assignedSlots,
     complete: totalSlots > 0 && assignedSlots === totalSlots,
@@ -95,6 +93,16 @@ export function weekCompletion(targets: ScheduleTarget[], entries: PublicationEn
     percent: totalSlots > 0 ? Math.round((assignedSlots / totalSlots) * 100) : 0,
     hasSlots: totalSlots > 0,
   };
+}
+
+export function canFillSlot(
+  target: ScheduleTarget,
+  entry: PublicationEntry,
+  entries: PublicationEntry[],
+  today: string,
+) {
+  return canPlace(entry, target.slot, target.date, today, entries)
+    && slotCompletion(target.slot, target.date, entries).freePlatforms.includes(entry.platform_key);
 }
 
 export function matchesFilter(target: ScheduleTarget, entries: PublicationEntry[], filter: ScheduleFilter, today: string) {
@@ -141,7 +149,7 @@ export function dayVisualState(completion: DayCompletion, isToday: boolean, isPa
     return {
       status: "past",
       tone: "neutral",
-      label: `${completion.progressSlots} из ${completion.totalSlots} назначено`,
+      label: `${completion.assignedSlots} из ${completion.totalSlots} заполнено`,
       warning: false,
     };
   }
@@ -149,7 +157,7 @@ export function dayVisualState(completion: DayCompletion, isToday: boolean, isPa
     return {
       status: "partial",
       tone: isToday ? "accent" : "neutral",
-      label: `${completion.progressSlots} из ${completion.totalSlots} назначено`,
+      label: `${completion.assignedSlots} из ${completion.totalSlots} заполнено`,
       warning: true,
     };
   }

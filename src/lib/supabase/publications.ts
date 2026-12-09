@@ -42,7 +42,7 @@ export async function readPublicationEntries(supabase: Client, workspace: string
     const query = supabase.from("publications").select(joinedFields)
       .eq("workspace_id", workspace).order("id").limit(200);
     if (scope.kind === "archive") query.eq("status", "published");
-    else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to})`);
+    else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to})`);
     if (after) query.gt("id", after);
     const { data, error } = await query.returns<PublicationEntry[]>();
     if (error) throw error;

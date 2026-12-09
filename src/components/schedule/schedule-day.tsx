@@ -49,10 +49,16 @@ export function ScheduleDay({
           {isToday && <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-accent-foreground">Сегодня</span>}
           {isPast && !isToday && <span className="text-xs text-muted-foreground">Прошедший день</span>}
         </div>
-        <span className={cn("ms-auto inline-flex min-h-6 shrink-0 items-center gap-1 rounded-control px-2 py-0.5 text-xs font-medium", statusClass)}>
-          {visual.status === "complete" && <Check size={13} aria-hidden="true" />}
-          {visual.label}
-        </span>
+        <div className="ms-auto flex flex-wrap items-center justify-end gap-1">
+          <span className={cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-control px-2 py-0.5 text-xs font-medium", statusClass)}>
+            {visual.status === "complete" && <Check size={13} aria-hidden="true" />}
+            {visual.label}
+          </span>
+          {completion.partialSlots > 0 && <span className={cn("inline-flex min-h-6 items-center rounded-control px-2 py-0.5 text-xs font-medium",
+            visual.warning ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground")}>
+            {completion.partialSlots} частично
+          </span>}
+        </div>
       </header>
       <div className="px-3 pb-3 @lg:px-4 @lg:pb-4">
         {isEmpty

@@ -8,11 +8,8 @@ import { moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/a
 import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
-import { canPlace, fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
-import {
-  dayCompletion, filterCounts, filterTargets, slotCompletion, weekCompletion,
-  type ScheduleFilter, type ScheduleTarget,
-} from "@/lib/schedule-completion";
+import { canFillSlot, dayCompletion, filterCounts, filterTargets, slotCompletion, weekCompletion, type ScheduleFilter, type ScheduleTarget } from "@/lib/schedule-completion";
+import { fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleDay } from "./schedule-day";
@@ -91,7 +88,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const days = [...new Set(Array.from({ length: 7 }, (_, index) => shiftDate(start, index)))];
   const targets: ScheduleTarget[] = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
-  const available = active ? targets.filter(({ slot, date }) => canPlace(active, slot, date, today, latest)) : [];
+  function canFill(target: ScheduleTarget, entry: PublicationEntry) {
+    return canFillSlot(target, entry, latest, today);
+  }
+  const available = active ? targets.filter((target) => canFill(target, active)) : [];
   const week = weekCompletion(targets, latest);
   const counts = filterCounts(targets, latest, today);
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
@@ -104,7 +104,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     : undefined;
   if (assigning && !assigningTarget) { setAssigning(undefined); setAssignmentChoice(""); }
   const assignmentOptions = assigningTarget
-    ? reserve.filter((entry) => canPlace(entry, assigningTarget.slot, assigningTarget.date, today, latest))
+    ? reserve.filter((entry) => canFill(assigningTarget, entry))
     : [];
   const selectedEntries = selectedTarget ? entriesForTarget(selectedTarget) : [];
   const selectedPlatforms = selectedTarget
@@ -143,7 +143,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   }
 
   function move(entry: PublicationEntry, target: ScheduleTarget | null) {
-    if (target && !canPlace(entry, target.slot, target.date, today, latest)) return;
+    if (target && !canFill(target, entry)) return;
     void perform(async () => {
       const result = await moveScheduleEntry(userId, {
         id: entry.id, revision: entry.revision, templateRevision: currentTemplate.revision,
@@ -224,8 +224,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
 
   function card(entry: PublicationEntry, variant: CardVariant) {
     const platform = encodeURIComponent(entry.platform_key);
-    const disabled = busy || editing;
-    const actions = variant === "reserve" ? <>
+    const locked = entry.status === "published";
+    const disabled = busy || editing || locked;
+    const actions = locked ? undefined : variant === "reserve" ? <>
       <Button variant="outline" disabled={disabled} onClick={() => {
         setPicking(picking === entry.id ? undefined : entry.id); setChoice("");
       }}>{picking === entry.id ? "Отмена" : "Выбрать слот"}</Button>
@@ -247,7 +248,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       }}>{picking === entry.id ? "Отмена" : "Выбрать слот"}</Button>
       {entry.status === "scheduled" && <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled} onClick={() => move(entry, null)}>В резерв</Button>}
     </>;
-    const picker = picking === entry.id ? <ScheduleSlotPicker
+    const picker = !locked && picking === entry.id ? <ScheduleSlotPicker
       targets={available}
       value={choice}
       onChange={setChoice}
@@ -330,9 +331,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
               <section aria-label="Заполненность недели" className="mt-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm font-medium text-foreground">
-                    {week.assignedSlots} из {week.totalSlots} слотов назначено · {week.percent}%
+                    {week.assignedSlots} из {week.totalSlots} слотов заполнено · {week.percent}%
                   </p>
-                  {week.partialSlots > 0 && <p className="text-xs text-muted-foreground">Частично заполнено: {week.partialSlots}</p>}
+                  {week.partialSlots > 0 && <p className="text-xs text-muted-foreground">{week.partialSlots} частично</p>}
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Заполненность недели"
                   aria-valuemin={0} aria-valuemax={100} aria-valuenow={week.percent}>
@@ -350,6 +351,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   </button>;
                 })}
               </div>
+              <p className="mt-1.5 text-xs text-muted-foreground">Прошедшие незаполненные слоты видны во «Все».</p>
               {dragFilterNote && <p className="mt-2 text-xs text-muted-foreground" role="status">Для переноса показаны все слоты.</p>}
               <ol className="mt-4 space-y-3">
                 {days.map((day, index) => {
@@ -357,8 +359,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   const dayTargets = targets.filter((target) => target.date === day);
                   const completion = dayCompletion(dayTargets, latest);
                   const visibleTargets = filterTargets(dayTargets, latest, filter, today);
-                  const scheduled = latest.filter((entry) => entry.scheduled_on === day && entry.status === "scheduled");
-                  const outside = scheduled.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
+                  const dayEntries = latest.filter((entry) => entry.scheduled_on === day && entry.status !== "reserve");
+                  const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
                     && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
                   const visibleOutside = filter === "all" ? outside : [];
                   if (filter !== "all" && visibleTargets.length === 0) return null;
@@ -377,7 +379,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                         <DropZone dropId={slot.id} disabled={past || busy}
                           accepts={(id) => {
                             const entry = latest.find((item) => item.id === id);
-                            return Boolean(entry && canPlace(entry, slot, day, today, latest));
+                            return Boolean(entry && canFill({ slot, date: day }, entry));
                           }}>
                           {({ ref, isDropTarget }) => <ScheduleSlotCard
                             slot={slot}

@@ -83,8 +83,9 @@ export function SchedulePublicationCard({
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
             <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
               href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-              <Check size={12} aria-hidden="true" />Назначено
+            <span className={cn("inline-flex shrink-0 items-center gap-1 text-[11px]",
+              entry.status === "published" ? "text-success" : "text-muted-foreground")}>
+              <Check size={12} aria-hidden="true" />{entry.status === "published" ? "Опубликовано" : "Назначено"}
             </span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
