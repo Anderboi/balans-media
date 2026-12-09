@@ -9,6 +9,10 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { canPlace, fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
+import {
+  dayCompletion, filterCounts, filterTargets, slotCompletion, weekCompletion,
+  type ScheduleFilter, type ScheduleTarget,
+} from "@/lib/schedule-completion";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleDay } from "./schedule-day";
@@ -16,16 +20,17 @@ import { scheduleContentCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
 import { SchedulePublicationCard } from "./schedule-publication-card";
 import { ScheduleReserve } from "./schedule-reserve";
+import { ScheduleReservePicker } from "./schedule-reserve-picker";
 import { ScheduleSlot as ScheduleSlotCard } from "./schedule-slot";
 import { ScheduleSlotDetails } from "./schedule-slot-details";
 import { ScheduleSlotPicker } from "./schedule-slot-picker";
 import { TemplateEditor } from "./template-editor";
 
 const shortDate = { day: "numeric", month: "short" } as const;
-type Target = { slot: ScheduleSlot; date: string };
 type Template = { slots: ScheduleSlot[]; revision: number };
 type CardVariant = "nested" | "reserve" | "outside";
 const reserveTarget = "schedule:reserve";
+const filterLabels: Record<ScheduleFilter, string> = { all: "Все", need: "Нужно назначить", assigned: "Назначено" };
 const scheduleKeyboard = KeyboardSensor.configure({ offset: 36 });
 
 function DraggableCard({ entry, variant, disabled, actions, picker, showCategory }: {
@@ -67,6 +72,11 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [moving, setMoving] = useState<string>();
   const [picking, setPicking] = useState<string>();
   const [choice, setChoice] = useState("");
+  const [assigning, setAssigning] = useState<{ slotId: string; date: string }>();
+  const [assignmentChoice, setAssignmentChoice] = useState("");
+  const [filter, setFilter] = useState<ScheduleFilter>("all");
+  const filterBeforeDrag = useRef<ScheduleFilter | undefined>(undefined);
+  const [dragFilterNote, setDragFilterNote] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [removing, setRemoving] = useState<PublicationEntry>();
   const [removeError, setRemoveError] = useState("");
@@ -79,14 +89,23 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const reserve = latest.filter((entry) => entry.status === "reserve");
   const active = latest.find(({ id }) => id === (moving ?? picking));
   const days = [...new Set(Array.from({ length: 7 }, (_, index) => shiftDate(start, index)))];
-  const targets = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
+  const targets: ScheduleTarget[] = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
   const available = active ? targets.filter(({ slot, date }) => canPlace(active, slot, date, today, latest)) : [];
+  const week = weekCompletion(targets, latest);
+  const counts = filterCounts(targets, latest, today);
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
   const selectedTarget = selectedSlot
     ? targets.find(({ slot, date }) => slot.id === selectedSlot.slotId && date === selectedSlot.date)
     : undefined;
   if (selectedSlot && !selectedTarget) setSelectedSlot(undefined);
+  const assigningTarget = assigning
+    ? targets.find(({ slot, date }) => slot.id === assigning.slotId && date === assigning.date)
+    : undefined;
+  if (assigning && !assigningTarget) { setAssigning(undefined); setAssignmentChoice(""); }
+  const assignmentOptions = assigningTarget
+    ? reserve.filter((entry) => canPlace(entry, assigningTarget.slot, assigningTarget.date, today, latest))
+    : [];
   const selectedEntries = selectedTarget ? entriesForTarget(selectedTarget) : [];
   const selectedPlatforms = selectedTarget
     ? selectedTarget.slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))
@@ -123,7 +142,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     finally { pending.current = false; setBusy(false); }
   }
 
-  function move(entry: PublicationEntry, target: Target | null) {
+  function move(entry: PublicationEntry, target: ScheduleTarget | null) {
     if (target && !canPlace(entry, target.slot, target.date, today, latest)) return;
     void perform(async () => {
       const result = await moveScheduleEntry(userId, {
@@ -133,6 +152,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       if ("error" in result) { setMessage({ text: result.error, error: true }); return; }
       setUpdates((current) => ({ ...current, [entry.id]: result.data }));
       setPicking(undefined);
+      setAssigning(undefined);
+      setAssignmentChoice("");
       setMessage({ text: target ? `Перенесено на ${displayDate(target.date, shortDate)} · ${target.slot.time} МСК.` : "Выпуск возвращён в резерв." });
     });
   }
@@ -157,11 +178,26 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     });
   }
 
-  function entriesForTarget(target: Target) {
-    return latest.filter((entry) => entry.status === "scheduled"
-      && entry.scheduled_on === target.date
-      && entry.schedule_slot === target.slot.id
-      && fitsSlot(target.slot, target.date, entry.material.format, entry.platform_key));
+  function entriesForTarget(target: ScheduleTarget) {
+    return slotCompletion(target.slot, target.date, latest).entries;
+  }
+
+  function applyFilter(next: ScheduleFilter) {
+    setFilter(next);
+    setPicking(undefined);
+    setAssigning(undefined);
+    setAssignmentChoice("");
+  }
+
+  function toggleAssignment(slotId: string, date: string) {
+    if (assigning?.slotId === slotId && assigning.date === date) {
+      setAssigning(undefined);
+      setAssignmentChoice("");
+      return;
+    }
+    setPicking(undefined);
+    setAssigning({ slotId, date });
+    setAssignmentChoice("");
   }
 
   function clearDetails() {
@@ -206,10 +242,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           removeDialog.current?.showModal();
         }} />
     </> : <>
-      <Button variant="ghost" disabled={disabled} onClick={() => {
+      <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled} onClick={() => {
         setPicking(picking === entry.id ? undefined : entry.id); setChoice("");
       }}>{picking === entry.id ? "Отмена" : "Выбрать слот"}</Button>
-      {entry.status === "scheduled" && <Button variant="ghost" disabled={disabled} onClick={() => move(entry, null)}>В резерв</Button>}
+      {entry.status === "scheduled" && <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled} onClick={() => move(entry, null)}>В резерв</Button>}
     </>;
     const picker = picking === entry.id ? <ScheduleSlotPicker
       targets={available}
@@ -229,10 +265,21 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   return <DragDropProvider sensors={(defaults) => defaults.map((sensor) => sensor === KeyboardSensor ? scheduleKeyboard : sensor)}
     onDragStart={({ operation }) => {
     if (typeof operation.source?.id !== "string") return;
+    if (filter !== "all") {
+      filterBeforeDrag.current = filter;
+      setFilter("all");
+      setDragFilterNote(true);
+    }
     setPicking(undefined);
+    setAssigning(undefined);
+    setAssignmentChoice("");
     setMoving(operation.source.id);
   }} onDragEnd={({ canceled, operation }) => {
+    const previousFilter = filterBeforeDrag.current;
+    filterBeforeDrag.current = undefined;
+    setDragFilterNote(false);
     setMoving(undefined);
+    if (previousFilter) setFilter(previousFilter);
     if (canceled || busy || editing || !operation.target) return;
     const entry = latest.find(({ id }) => id === operation.source?.id);
     if (!entry) return;
@@ -264,6 +311,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy} cancel={() => {
             setEditing(false);
             setPicking(undefined);
+            setAssigning(undefined);
+            setAssignmentChoice("");
             setMessage(undefined);
             clearDetails();
           }}
@@ -273,52 +322,99 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
               setSavedTemplate({ slots, revision: result.revision });
               setEditing(false);
               setPicking(undefined);
+              setAssigning(undefined);
+              setAssignmentChoice("");
               clearDetails();
               setMessage({ text: "Шаблон недели сохранён." });
-            })} /> : <ol className="mt-4 space-y-3">
-            {days.map((day, index) => {
-              const past = isPastPublicationDate(day, today);
-              const slots = targets.filter((target) => target.date === day);
-              const scheduled = latest.filter((entry) => entry.scheduled_on === day && entry.status === "scheduled");
-              const outside = scheduled.filter((entry) => !slots.some(({ slot }) => slot.id === entry.schedule_slot
-                && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
-              return <ScheduleDay key={day} date={day} weekday={weekdays[index]} isToday={day === today} isPast={past}
-                isEmpty={slots.length === 0 && outside.length === 0}
-                emptyDescription={index === 6 ? "Резерв, аналитика и подготовка следующей недели" : undefined}
-                outside={outside.length ? outside.map((entry) => card(entry, "outside")) : undefined}>
-                {slots.map((target) => {
-                  const { slot } = target;
-                  const placed = scheduled.filter((entry) => entry.schedule_slot === slot.id && !outside.includes(entry));
-                  const compatible = available.includes(target);
-                  const freePlatforms = slot.platforms.filter((key) => !placed.some((entry) => entry.platform_key === key)).length;
-                  const isSelected = selectedSlot?.slotId === slot.id && selectedSlot.date === day;
-                  return <Fragment key={slot.id}>
-                    <DropZone dropId={slot.id} disabled={past || busy}
-                      accepts={(id) => {
-                        const entry = latest.find((item) => item.id === id);
-                        return Boolean(entry && canPlace(entry, slot, day, today, latest));
-                      }}>
-                      {({ ref, isDropTarget }) => <ScheduleSlotCard
-                        slot={slot}
-                        category={scheduleContentCategory(slot.format, slot.platforms)}
-                        formatLabel={formats[slot.format]}
-                        platforms={slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))}
-                        publications={placed.length ? placed.map((entry) => card(entry, "nested")) : undefined}
-                        freePlatforms={freePlatforms}
-                        dropState={active ? (compatible ? "available" : "blocked") : undefined}
-                        isDropTarget={isDropTarget}
-                        disabled={past || busy}
-                        selected={isSelected}
-                        onSelect={(trigger) => selectSlot(slot.id, day, trigger)}
-                        dropRef={ref}
-                      />}
-                    </DropZone>
-                    {isSelected && details && <div ref={mobileDetailsRef} className="xl:hidden">{details}</div>}
-                  </Fragment>;
+            })} /> : <>
+              <section aria-label="Заполненность недели" className="mt-4">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-sm font-medium text-foreground">
+                    {week.assignedSlots} из {week.totalSlots} слотов назначено · {week.percent}%
+                  </p>
+                  {week.partialSlots > 0 && <p className="text-xs text-muted-foreground">Частично заполнено: {week.partialSlots}</p>}
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Заполненность недели"
+                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={week.percent}>
+                  <div className="h-full rounded-full bg-success" style={{ width: `${week.percent}%` }} />
+                </div>
+              </section>
+              <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Фильтр слотов">
+                {(Object.keys(filterLabels) as ScheduleFilter[]).map((value) => {
+                  const selected = filter === value;
+                  return <button key={value} type="button" aria-pressed={selected} onClick={() => applyFilter(value)}
+                    className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors md:min-h-9",
+                      selected ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-muted")}>
+                    {filterLabels[value]}
+                    <span className={cn("font-mono tabular-nums", selected ? "text-background/70" : "text-muted-foreground")}>{counts[value]}</span>
+                  </button>;
                 })}
-              </ScheduleDay>;
-            })}
-          </ol>}
+              </div>
+              {dragFilterNote && <p className="mt-2 text-xs text-muted-foreground" role="status">Для переноса показаны все слоты.</p>}
+              <ol className="mt-4 space-y-3">
+                {days.map((day, index) => {
+                  const past = isPastPublicationDate(day, today);
+                  const dayTargets = targets.filter((target) => target.date === day);
+                  const completion = dayCompletion(dayTargets, latest);
+                  const visibleTargets = filterTargets(dayTargets, latest, filter, today);
+                  const scheduled = latest.filter((entry) => entry.scheduled_on === day && entry.status === "scheduled");
+                  const outside = scheduled.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
+                    && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
+                  const visibleOutside = filter === "all" ? outside : [];
+                  if (filter !== "all" && visibleTargets.length === 0) return null;
+                  return <ScheduleDay key={day} date={day} weekday={weekdays[index]} isToday={day === today} isPast={past}
+                    completion={completion}
+                    isEmpty={dayTargets.length === 0 && visibleOutside.length === 0}
+                    emptyDescription={index === 6 ? "Резерв, аналитика и подготовка следующей недели" : undefined}
+                    outside={visibleOutside.length ? visibleOutside.map((entry) => card(entry, "outside")) : undefined}>
+                    {visibleTargets.map((target) => {
+                      const { slot } = target;
+                      const slotState = slotCompletion(slot, day, latest);
+                      const compatible = available.includes(target);
+                      const isSelected = selectedSlot?.slotId === slot.id && selectedSlot.date === day;
+                      const isAssigning = assigning?.slotId === slot.id && assigning.date === day;
+                      return <Fragment key={slot.id}>
+                        <DropZone dropId={slot.id} disabled={past || busy}
+                          accepts={(id) => {
+                            const entry = latest.find((item) => item.id === id);
+                            return Boolean(entry && canPlace(entry, slot, day, today, latest));
+                          }}>
+                          {({ ref, isDropTarget }) => <ScheduleSlotCard
+                            slot={slot}
+                            category={scheduleContentCategory(slot.format, slot.platforms)}
+                            formatLabel={formats[slot.format]}
+                            platforms={slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))}
+                            completion={slotState}
+                            publications={slotState.entries.length ? <ul className="space-y-1.5">{slotState.entries.map((entry) => card(entry, "nested"))}</ul> : undefined}
+                            dropState={active ? (compatible ? "available" : "blocked") : undefined}
+                            isDropTarget={isDropTarget}
+                            disabled={past || busy}
+                            past={past}
+                            selected={isSelected}
+                            onSelect={(trigger) => selectSlot(slot.id, day, trigger)}
+                            dropRef={ref}
+                            assigning={isAssigning}
+                            onAssign={() => toggleAssignment(slot.id, day)}
+                            assignmentPicker={isAssigning ? <ScheduleReservePicker
+                              entries={assignmentOptions}
+                              value={assignmentChoice}
+                              onChange={setAssignmentChoice}
+                              onConfirm={() => {
+                                const entry = assignmentOptions.find((item) => item.id === assignmentChoice);
+                                if (entry) move(entry, target);
+                              }}
+                              busy={busy}
+                              error={message?.error ? message.text : undefined}
+                            /> : undefined}
+                          />}
+                        </DropZone>
+                        {isSelected && details && <div ref={mobileDetailsRef} className="xl:hidden">{details}</div>}
+                      </Fragment>;
+                    })}
+                  </ScheduleDay>;
+                })}
+              </ol>
+            </>}
         </>}
       </section>
       <div className="min-w-0 self-stretch space-y-5">

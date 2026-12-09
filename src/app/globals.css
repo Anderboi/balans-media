@@ -47,6 +47,7 @@
   --radius: 8px;
   --card-radius: 12px;
   --panel-radius: 16px;
+  --current-day-shadow: 0 6px 24px rgb(32 31 27 / 7%);
   --balans-sans: "Golos Text Variable", system-ui, sans-serif;
   --balans-serif: "PT Serif", Georgia, serif;
   --balans-mono: "IBM Plex Mono", monospace;
@@ -88,6 +89,7 @@
   --radius-control: var(--radius);
   --radius-card: var(--card-radius);
   --radius-panel: var(--panel-radius);
+  --shadow-current-day: var(--current-day-shadow);
   --font-sans: var(--balans-sans);
   --font-serif: var(--balans-serif);
   --font-mono: var(--balans-mono);
