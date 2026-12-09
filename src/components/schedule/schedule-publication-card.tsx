@@ -7,13 +7,14 @@ import { StatusLabel } from "@/components/ui/status-label";
 import type { PublicationEntry } from "@/lib/publications";
 import { formats } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import { scheduleContentCategory } from "./schedule-content-category";
+import { ScheduleCategoryIcon } from "./schedule-category-icon";
+import { scheduleCategoryBadge, scheduleContentCategory } from "./schedule-content-category";
 
 type DragRef = (element: Element | null) => void;
 
 type SchedulePublicationCardProps = {
   entry: PublicationEntry;
-  variant: "nested" | "reserve" | "outside";
+  variant: "nested" | "reserve" | "outside" | "overlay";
   dragRef: DragRef;
   handleRef: DragRef;
   isDragging?: boolean;
@@ -26,26 +27,50 @@ type SchedulePublicationCardProps = {
 export function SchedulePublicationCard({
   entry, variant, dragRef, handleRef, isDragging, disabled, actions, picker, showCategory,
 }: SchedulePublicationCardProps) {
+  const category = scheduleContentCategory(entry.material.format, [entry.platform_key]);
+  const badge = scheduleCategoryBadge(entry.material.title, entry.material.format, category, formats[entry.material.format]);
+
   if (variant === "reserve") {
-    return <li ref={dragRef} className="schedule-card" data-dragging={isDragging || undefined}>
-      <button ref={handleRef} type="button" className="schedule-drag-handle" disabled={disabled}
-        aria-label={`Перетащить «${entry.material.title}» · ${entry.platform.label}`} aria-describedby="schedule-drag-instructions">
-        <GripVertical size={17} aria-hidden="true" />
-      </button>
-      <div>
-        <Link className="publication-title" href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
-        <p className="muted">{entry.platform.label} · {formats[entry.material.format]}{entry.scheduled_time && ` · ${entry.scheduled_time.slice(0, 5)} МСК`}</p>
+    return <li ref={dragRef} data-dragging={isDragging || undefined}
+      className={cn("rounded-card border border-border bg-card p-3", isDragging && "opacity-0")}>
+      <div className="flex items-start gap-2">
+        <button ref={handleRef} type="button" className="schedule-drag-handle -ms-1" disabled={disabled}
+          aria-label={`Перетащить «${entry.material.title}» · ${entry.platform.label}`} aria-describedby="schedule-drag-instructions">
+          <GripVertical size={17} aria-hidden="true" />
+        </button>
+        <ScheduleCategoryIcon category={category} />
+        <div className="min-w-0 flex-1">
+          <Link className="publication-title" href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {badge.show && <ContentTypeBadge category={category ?? "unknown"} label={badge.label} showIcon={false} />}
+            <PlatformLabel label={entry.platform.label} platformKey={entry.platform_key} />
+          </div>
+        </div>
       </div>
-      {actions && <div className="schedule-card-actions">{actions}</div>}
-      {picker && <div className="schedule-picker">{picker}</div>}
+      {actions && <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>}
+      {picker && <div className="mt-2">{picker}</div>}
     </li>;
   }
 
-  const category = scheduleContentCategory(entry.material.format, [entry.platform_key]);
-  const badgeLabel = entry.material.format === "post" ? "Пост" : category ? undefined : formats[entry.material.format];
+  if (variant === "overlay") {
+    return <div aria-hidden="true" data-drag-overlay
+      className="w-[308px] max-w-[calc(100vw-2rem)] rounded-card border border-accent bg-card p-3 ring-2 ring-accent/20">
+      <div className="flex items-start gap-2">
+        <ScheduleCategoryIcon category={category} />
+        <div className="min-w-0 flex-1">
+          <p className="publication-title">{entry.material.title}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {badge.show && <ContentTypeBadge category={category ?? "unknown"} label={badge.label} showIcon={false} />}
+            <PlatformLabel label={entry.platform.label} platformKey={entry.platform_key} />
+          </div>
+        </div>
+      </div>
+    </div>;
+  }
+
   const time = entry.scheduled_time ? `${entry.scheduled_time.slice(0, 5)} МСК` : null;
   return <li ref={dragRef} data-dragging={isDragging || undefined}
-    className={cn("rounded-control border border-border bg-background/60 p-2.5", isDragging && "border-accent")}>
+    className={cn("rounded-control border border-border bg-background/60 p-2.5", isDragging && "opacity-0")}>
     <div className="flex items-start gap-2">
       <button ref={handleRef} type="button" className="schedule-drag-handle -ms-1" disabled={disabled}
         aria-label={`Перетащить «${entry.material.title}» · ${entry.platform.label}`} aria-describedby="schedule-drag-instructions">
@@ -58,8 +83,8 @@ export function SchedulePublicationCard({
           <StatusLabel group="publication" status={entry.status} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          {showCategory && <ContentTypeBadge category={category ?? "unknown"}
-            label={badgeLabel} showIcon={false} />}
+          {showCategory && badge.show && <ContentTypeBadge category={category ?? "unknown"}
+            label={badge.label} showIcon={false} />}
           <PlatformLabel label={entry.platform.label} platformKey={entry.platform_key} />
           {!showCategory && <>
             <span aria-hidden="true">·</span>
@@ -71,7 +96,7 @@ export function SchedulePublicationCard({
           </>}
         </div>
         {actions && <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>}
-        {picker && <div className="schedule-picker mt-2">{picker}</div>}
+        {picker && <div className="mt-2">{picker}</div>}
       </div>
     </div>
   </li>;

@@ -253,18 +253,12 @@ video.montage-player { max-height: 56vh; }
 .schedule-reserve { align-self: start; position: sticky; top: 16px; }
 .schedule-reserve[data-details-open="true"] { position: static; }
 .schedule-reserve[data-over="true"] { background: color-mix(in srgb, var(--success) 20%, var(--card)); outline: 2px solid var(--success); }
-.schedule-cards .schedule-card { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 3px 8px; margin-top: 6px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); overflow-wrap: anywhere; }
 .schedule-drag-handle { display: grid; place-items: center; min-width: 32px; min-height: 40px; border-radius: var(--radius); color: var(--muted-foreground); cursor: grab; touch-action: none; }
 .schedule-drag-handle:hover:not(:disabled) { background: var(--muted); }
 .schedule-drag-handle:disabled { opacity: .5; cursor: default; }
 [data-dragging="true"] .schedule-drag-handle { cursor: grabbing; }
 @media (pointer: coarse) { .schedule-drag-handle { min-width: 44px; min-height: 44px; } }
-.schedule-card-actions, .schedule-picker { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.schedule-card-actions button { padding-inline: 8px; }
-.schedule-edit { display: inline-flex; min-height: 40px; align-items: center; padding-inline: 8px; border-radius: 6px; font-size: 0.875rem; font-weight: 500; }
-.schedule-edit:hover { background: var(--muted); }
 .removal-dialog .form-actions { margin-top: 16px; }
-.schedule-picker select { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--input); border-radius: var(--radius); }
 .schedule-template-form fieldset { min-width: 0; }
 .schedule-slot-edit { padding: 10px 12px; margin-block: 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .schedule-slot-edit > .idea-form, .schedule-slot-fields > .idea-form { margin-top: 0; }

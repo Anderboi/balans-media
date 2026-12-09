@@ -1,23 +1,24 @@
 "use client";
 
-import { DragDropProvider, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
+import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
-import { Button } from "@/components/ui/button";
-import { EmptyState } from "@/components/ui/empty-state";
-import { SectionHeader } from "@/components/ui/section-header";
-import { Surface } from "@/components/ui/surface";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { canPlace, fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
+import { cn } from "@/lib/utils";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleContentCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
 import { SchedulePublicationCard } from "./schedule-publication-card";
+import { ScheduleReserve } from "./schedule-reserve";
 import { ScheduleSlot as ScheduleSlotCard } from "./schedule-slot";
 import { ScheduleSlotDetails } from "./schedule-slot-details";
+import { ScheduleSlotPicker } from "./schedule-slot-picker";
 import { TemplateEditor } from "./template-editor";
 
 const shortDate = { day: "numeric", month: "short" } as const;
@@ -71,6 +72,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [removeError, setRemoveError] = useState("");
   const pending = useRef(false);
   const removeDialog = useRef<HTMLDialogElement>(null);
+  const removeHeading = useRef<HTMLHeadingElement>(null);
   const reserveHeading = useRef<HTMLHeadingElement>(null);
   const latest = entries.filter(({ id }) => !removed.has(id))
     .map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
@@ -137,6 +139,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
 
   function confirmRemoval() {
     if (!removing) return;
+    removeHeading.current?.focus();
     void perform(async () => {
       setRemoveError("");
       try {
@@ -186,35 +189,39 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   function card(entry: PublicationEntry, variant: CardVariant) {
     const platform = encodeURIComponent(entry.platform_key);
     const disabled = busy || editing;
-    const actions = <>
+    const actions = variant === "reserve" ? <>
+      <Button variant="outline" disabled={disabled} onClick={() => {
+        setPicking(picking === entry.id ? undefined : entry.id); setChoice("");
+      }}>{picking === entry.id ? "Отмена" : "Выбрать слот"}</Button>
+      <Link className={cn(buttonVariants({ variant: "ghost" }), "size-11 shrink-0 px-0 md:size-10")}
+        href={`/studio/${entry.item_id}?platform=${platform}#variant-${platform}`}
+        aria-label="Редактировать выпуск" title="Редактировать выпуск">
+        <Pencil size={17} aria-hidden="true" />
+      </Link>
+      <IconButton label="Удалить выпуск из резерва" icon={Trash2} variant="destructive"
+        disabled={disabled || Boolean(moving)} onClick={() => {
+          setPicking(undefined);
+          setRemoving(entry);
+          setRemoveError("");
+          removeDialog.current?.showModal();
+        }} />
+    </> : <>
       <Button variant="ghost" disabled={disabled} onClick={() => {
         setPicking(picking === entry.id ? undefined : entry.id); setChoice("");
       }}>{picking === entry.id ? "Отмена" : "Выбрать слот"}</Button>
       {entry.status === "scheduled" && <Button variant="ghost" disabled={disabled} onClick={() => move(entry, null)}>В резерв</Button>}
-      {variant === "reserve" && <>
-        <Link className="schedule-edit" href={`/studio/${entry.item_id}?platform=${platform}#variant-${platform}`}>Изменить</Link>
-        <Button variant="ghost" className="text-destructive" disabled={disabled || Boolean(moving)}
-          aria-label={`Удалить из резерва «${entry.material.title}» · ${entry.platform.label}`}
-          onClick={() => {
-            setPicking(undefined);
-            setRemoving(entry);
-            setRemoveError("");
-            removeDialog.current?.showModal();
-          }}>Удалить</Button>
-      </>}
     </>;
-    const picker = picking === entry.id ? <>
-      {available.length ? <>
-        <select aria-label="Подходящие слоты" value={choice} disabled={busy} onChange={(event) => setChoice(event.target.value)}>
-          <option value="">Выберите слот</option>
-          {available.map(({ slot, date }) => <option value={slot.id} key={slot.id}>{displayDate(date, shortDate)} · {slot.time} · {slot.title}</option>)}
-        </select>
-        <Button variant="outline" disabled={!choice || busy} onClick={() => {
-          const target = available.find(({ slot }) => slot.id === choice);
-          if (target) move(entry, target);
-        }}>Перенести</Button>
-      </> : <p className="muted">На этой неделе нет свободных слотов для этого формата и площадки.</p>}
-    </> : undefined;
+    const picker = picking === entry.id ? <ScheduleSlotPicker
+      targets={available}
+      value={choice}
+      onChange={setChoice}
+      onConfirm={() => {
+        const target = available.find(({ slot }) => slot.id === choice);
+        if (target) move(entry, target);
+      }}
+      busy={busy}
+      error={message?.error ? message.text : undefined}
+    /> : undefined;
     return <DraggableCard key={entry.id} entry={entry} variant={variant} disabled={disabled}
       actions={actions} picker={picker} showCategory={variant === "outside"} />;
   }
@@ -314,21 +321,18 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           </ol>}
         </>}
       </section>
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 self-stretch space-y-5">
         <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
           accepts={(id) => latest.some((entry) => entry.id === id && entry.status === "scheduled")}>
-          {({ ref, isDropTarget }) => <section ref={ref} data-over={isDropTarget || undefined}
-            data-details-open={!editing && details ? "true" : undefined}
-            className="schedule-reserve min-w-0 rounded-panel" aria-labelledby="schedule-reserve">
-            <Surface variant="panel" className="min-w-0 p-5">
-              <SectionHeader id="schedule-reserve" headingRef={reserveHeading} headingTabIndex={-1} title="Резерв"
-                count={failed ? undefined : reserve.length}
-                description="Перетащите готовый выпуск на подходящий слот или нажмите «Выбрать слот»." />
-              {failed ? <p className="mt-3 text-sm text-muted-foreground">Резерв недоступен.</p>
-                : reserve.length ? <ul className="publication-list schedule-cards mt-4">{reserve.map((entry) => card(entry, "reserve"))}</ul>
-                  : <EmptyState compact dashed className="mt-4" title="Резерв пуст" description="Здесь появятся выпуски без даты." />}
-            </Surface>
-          </section>}
+          {({ ref, isDropTarget }) => <ScheduleReserve
+            dropRef={ref}
+            isDropTarget={isDropTarget}
+            detailsOpen={!editing && Boolean(details)}
+            count={reserve.length}
+            failed={failed}
+            headingRef={reserveHeading}>
+            {reserve.map((entry) => card(entry, "reserve"))}
+          </ScheduleReserve>}
         </DropZone>
         {!editing && details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
       </div>
@@ -337,7 +341,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"
       onCancel={(event) => { if (pending.current) event.preventDefault(); }}
       onClose={() => setRemoving(undefined)}>
-      <div className="dialog-heading"><h2 id="reserve-remove-title">Удалить выпуск из резерва?</h2></div>
+      <div className="dialog-heading"><h2 id="reserve-remove-title" ref={removeHeading} tabIndex={-1}>Удалить выпуск из резерва?</h2></div>
       <p id="reserve-remove-description">
         {removing && <>«{removing.material.title}» · {removing.platform.label}. </>}
         Материал и текст для площадки останутся в Studio.
@@ -349,5 +353,12 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           onClick={confirmRemoval}>{busy ? "Удаляем…" : "Удалить выпуск"}</Button>
       </div>
     </dialog>
+    <DragOverlay>
+      {(source) => {
+        const entry = latest.find((item) => String(item.id) === String(source.id));
+        return entry ? <SchedulePublicationCard entry={entry} variant="overlay"
+          dragRef={() => undefined} handleRef={() => undefined} /> : null;
+      }}
+    </DragOverlay>
   </DragDropProvider>;
 }

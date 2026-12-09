@@ -29,7 +29,7 @@ export function ScheduleSlot({
 }: ScheduleSlotProps) {
   const badge = scheduleCategoryBadge(slot.title, slot.format, category, formatLabel);
   const stateClass = isDropTarget ? "border-foreground bg-muted/30 ring-2 ring-foreground/20"
-    : dropState === "available" ? "border-dashed border-foreground bg-muted/10"
+    : dropState === "available" ? "border-foreground bg-muted/10"
       : dropState === "blocked" ? "border-dashed border-border bg-muted/30"
         : selected ? "border-accent ring-2 ring-accent/20"
           : freePlatforms > 0 && !publications ? "border-dashed border-border" : "border-border";
