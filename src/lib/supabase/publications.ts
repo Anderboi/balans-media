@@ -5,7 +5,7 @@ import { defaultSchedule, templateSchema } from "@/lib/schedule-template";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
-export const publicationFields = "id,item_id,platform_key,revision,status,scheduled_on,published_on,published_url,schedule_slot,scheduled_time";
+export const publicationFields = "id,item_id,platform_key,revision,status,scheduled_on,published_on,published_url,schedule_slot,scheduled_time,publication_method";
 export const joinedFields = publicationFields + ",material:content_items!publications_material_fk(title,format),platform:platforms(label)";
 
 /** Scheduled and published releases that can occupy one weekly-template position. */

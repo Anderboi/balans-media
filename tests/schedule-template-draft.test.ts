@@ -84,3 +84,22 @@ test("сравнение черновика замечает изменения 
   assert.equal(templatesEqual(base, [slot("mon-a", 0, { time: "10:00", platforms: ["telegram", "vk"] })]), false);
   assert.equal(templatesEqual(base, [slot("mon-a", 1, { platforms: ["telegram", "vk"] })]), false);
 });
+
+test("черновик замечает изменение целей и несовместимый способ", () => {
+  const base = [slot("mon-a", 0, {
+    platforms: ["instagram"], targets: [{ platformKey: "instagram", method: "reels" }],
+  })];
+  assert.equal(templatesEqual(base, [slot("mon-a", 0, {
+    platforms: ["instagram"], targets: [{ platformKey: "instagram", method: "reels" }],
+  })]), true);
+  assert.equal(templatesEqual(base, [slot("mon-a", 0, {
+    platforms: ["instagram"], targets: [{ platformKey: "instagram", method: "stories" }],
+  })]), false);
+
+  const invalid = validateTemplateDraft([slot("mon-a", 0, {
+    platforms: ["instagram"], targets: [{ platformKey: "instagram", method: "stories" }],
+  })]);
+  assert.equal(invalid.valid, false);
+  assert.deepEqual(invalid.errorSlotIds, ["mon-a"]);
+  assert.equal(invalid.fieldErrors["mon-a"].targets, "Проверьте способы публикации: для каждой площадки нужен совместимый способ.");
+});

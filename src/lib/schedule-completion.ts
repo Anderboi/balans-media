@@ -6,16 +6,19 @@ export type ScheduleTarget = { slot: ScheduleSlot; date: string };
 export type SlotCompletion = {
   totalPlatforms: number;
   assignedPlatforms: string[];
+  blockedPlatforms: string[];
   freePlatforms: string[];
   complete: boolean;
   partial: boolean;
   entries: PublicationEntry[];
+  blockedEntries: PublicationEntry[];
 };
 
 export type DayCompletion = {
   totalSlots: number;
   assignedSlots: number;
   partialSlots: number;
+  blockedSlots: number;
   freeSlots: number;
   needSlots: number;
   complete: boolean;
@@ -46,19 +49,27 @@ export type DayVisualState = {
 
 /** Scheduled and published entries that actually fill this slot, including repeats of one platform. */
 export function slotCompletion(slot: ScheduleSlot, date: string, entries: PublicationEntry[]): SlotCompletion {
-  const placed = entries.filter((entry) => (entry.status === "scheduled" || entry.status === "published")
+  const occupying = entries.filter((entry) => (entry.status === "scheduled" || entry.status === "published")
     && entry.scheduled_on === date
     && entry.schedule_slot === slot.id
-    && fitsSlot(slot, date, entry.material.format, entry.platform_key));
+    && slot.platforms.includes(entry.platform_key));
+  const placed = occupying.filter((entry) => fitsSlot(slot, date, entry.material.format, entry.platform_key, entry.publication_method ?? null));
+  const blocked = occupying.filter((entry) => !fitsSlot(slot, date, entry.material.format, entry.platform_key, entry.publication_method ?? null));
   const assignedPlatforms = slot.platforms.filter((platform) => placed.some((entry) => entry.platform_key === platform));
-  const freePlatforms = slot.platforms.filter((platform) => !assignedPlatforms.includes(platform));
+  const blockedPlatforms = slot.platforms.filter((platform) => !assignedPlatforms.includes(platform)
+    && blocked.some((entry) => entry.platform_key === platform));
+  const freePlatforms = slot.platforms.filter((platform) => !assignedPlatforms.includes(platform)
+    && !blockedPlatforms.includes(platform));
+  const complete = slot.platforms.length > 0 && freePlatforms.length === 0 && blockedPlatforms.length === 0;
   return {
     totalPlatforms: slot.platforms.length,
     assignedPlatforms,
+    blockedPlatforms,
     freePlatforms,
-    complete: slot.platforms.length > 0 && freePlatforms.length === 0,
-    partial: assignedPlatforms.length > 0 && freePlatforms.length > 0,
+    complete,
+    partial: !complete && (assignedPlatforms.length > 0 || blockedPlatforms.length > 0),
     entries: placed,
+    blockedEntries: blocked,
   };
 }
 
@@ -67,16 +78,18 @@ export function dayCompletion(targets: ScheduleTarget[], entries: PublicationEnt
   const totalSlots = slots.length;
   const assignedSlots = slots.filter((slot) => slot.complete).length;
   const partialSlots = slots.filter((slot) => slot.partial).length;
-  const freeSlots = slots.filter((slot) => slot.assignedPlatforms.length === 0).length;
+  const blockedSlots = slots.filter((slot) => slot.blockedPlatforms.length > 0).length;
+  const freeSlots = slots.filter((slot) => slot.assignedPlatforms.length === 0 && slot.blockedPlatforms.length === 0).length;
   return {
     totalSlots,
     assignedSlots,
     partialSlots,
+    blockedSlots,
     freeSlots,
     needSlots: totalSlots - assignedSlots,
     complete: totalSlots > 0 && assignedSlots === totalSlots,
     noSlots: totalSlots === 0,
-    hasAnyAssigned: slots.some((slot) => slot.assignedPlatforms.length > 0),
+    hasAnyAssigned: slots.some((slot) => slot.assignedPlatforms.length > 0 || slot.blockedPlatforms.length > 0),
   };
 }
 

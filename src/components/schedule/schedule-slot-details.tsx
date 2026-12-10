@@ -9,6 +9,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { StatusLabel } from "@/components/ui/status-label";
 import { Surface } from "@/components/ui/surface";
 import { displayDate, type PublicationEntry } from "@/lib/publications";
+import { publicationLabel } from "@/lib/publication-methods";
 import type { ScheduleSlot } from "@/lib/schedule-template";
 import { formats } from "@/lib/studio";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
@@ -89,7 +90,8 @@ export function ScheduleSlotDetails({
               <StatusLabel group="publication" status={entry.status} />
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <PlatformLabel label={entry.platform.label} platformKey={entry.platform_key} />
+              <PlatformLabel label={publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label)}
+                platformKey={entry.platform_key} />
               <span aria-hidden="true">·</span>
               <span>{formats[entry.material.format]}</span>
             </div>

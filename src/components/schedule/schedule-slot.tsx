@@ -1,4 +1,4 @@
-import { ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, ChevronRight, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import type { ContentCategory } from "@/components/ui/content-type";
@@ -40,6 +40,7 @@ export function ScheduleSlot({
         : selected ? "border-s-accent-foreground bg-accent/5"
           : "border-s-transparent";
   const missing = completion.freePlatforms.map((key) => platforms.find((platform) => platform.key === key)?.label ?? key);
+  const blocked = completion.blockedPlatforms.map((key) => platforms.find((platform) => platform.key === key)?.label ?? key);
   return <section ref={dropRef} id={`schedule-slot-${slot.id}`} aria-labelledby={`schedule-slot-title-${slot.id}`}
     data-format={slot.format} data-disabled={disabled || undefined} data-selected={selected || undefined}
     data-drop={dropState === "available" ? "yes" : dropState === "blocked" ? "no" : undefined}
@@ -72,6 +73,10 @@ export function ScheduleSlot({
       <div className="col-span-3 min-w-0 space-y-1.5 @[34rem]:col-span-1">
         {completion.partial && <p className="text-xs font-medium text-warning">
           {completion.assignedPlatforms.length} из {completion.totalPlatforms} назначено
+        </p>}
+        {blocked.length > 0 && <p className="flex items-start gap-1.5 text-xs font-medium text-warning">
+          <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 break-words">Позиция занята несовместимым выпуском: {blocked.join(", ")}</span>
         </p>}
         {publications}
         {completion.freePlatforms.length > 0 && <div className="rounded-control border border-dashed border-border bg-muted/10 p-2">

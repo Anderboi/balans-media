@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import type { PublicationEntry } from "@/lib/publications";
+import { publicationLabel } from "@/lib/publication-methods";
 
 type ScheduleReservePickerProps = {
   entries: PublicationEntry[];
@@ -19,7 +20,7 @@ export function ScheduleReservePicker({ entries, value, onChange, onConfirm, bus
         className="mt-1 w-full min-w-0 rounded-control border border-input bg-card px-2 py-1.5 text-sm text-foreground">
         <option value="">Выберите выпуск</option>
         {entries.map((entry) => <option value={entry.id} key={entry.id}>
-          {entry.material.title} · {entry.platform.label}
+          {entry.material.title} · {publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label)}
         </option>)}
       </select>
       <div className="mt-1.5">

@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { isPastPublicationDate, publicationRequest, type Publication } from "@/lib/publications";
+import { isPublicationMethodCompatible } from "@/lib/publication-methods";
 import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
 import { isSlotPositionOccupied, publicationFields, publicationWorkspace } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
+import type { Format } from "@/lib/studio";
 
 const conflict = "Выпуск изменился в другой вкладке. Обновите страницу и повторите.";
 const unavailable = "Не удалось сохранить выпуск. Проверьте, что версия площадки сохранена.";
@@ -21,6 +23,14 @@ export async function savePublication(userId: string, input: unknown): Promise<{
     if (!workspace) return { error: unavailable };
     if (request.kind === "plan" && isPastPublicationDate(request.date, today)) return { error: "Прошедшие дни закрыты для планирования." };
     if (request.kind === "publish" && request.date > today) return { error: "Фактическая дата ещё не наступила." };
+    if (request.kind === "plan" && request.publicationMethod) {
+      const material = await supabase.from("content_items").select("format")
+        .eq("workspace_id", workspace).eq("id", request.itemId).maybeSingle<{ format: Format }>();
+      if (!material.data) return { error: unavailable };
+      if (!isPublicationMethodCompatible(request.platformKey, request.publicationMethod, material.data.format)) {
+        return { error: "Способ публикации несовместим с форматом материала и площадкой." };
+      }
+    }
     const match = () => supabase.from("publications").select(publicationFields)
       .eq("workspace_id", workspace).eq("id", request.id)
       .eq("item_id", request.itemId).eq("platform_key", request.platformKey)
@@ -29,6 +39,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
       status: "published", published_on: request.date, published_url: request.url,
     } : {
       status: request.date ? "scheduled" : "reserve", scheduled_on: request.date,
+      ...(request.publicationMethod !== undefined ? { publication_method: request.publicationMethod } : {}),
     };
 
     const result = request.revision === null

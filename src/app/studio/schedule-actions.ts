@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { calendarDate, isPastPublicationDate, type Publication, type PublicationEntry } from "@/lib/publications";
 import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
-import { fitsSlot, slotId, templateSchema } from "@/lib/schedule-template";
+import { fitsSlot, preserveSlotTargets, slotId, templateSchema } from "@/lib/schedule-template";
 import {
   isSlotPositionOccupied, joinedFields, publicationFields, publicationWorkspace, readScheduleTemplate,
 } from "@/lib/supabase/publications";
@@ -57,8 +57,15 @@ export async function saveScheduleTemplate(userId: string, input: unknown): Prom
     if (!id) return { error: "Рабочая область недоступна." };
     const platforms = new Set((await readPlatforms(supabase)).map(({ key }) => key));
     if (request.data.slots.some((slot) => slot.platforms.some((key) => !platforms.has(key)))) return { error: "Площадка недоступна." };
+    // Older clients do not know about targets. Preserve them when the client
+    // left the platform set untouched; do not resurrect targets for a slot
+    // whose platform set was deliberately changed.
+    const current = await readScheduleTemplate(supabase, id);
+    const slots = preserveSlotTargets(request.data.slots, current.slots);
+    const validated = templateSchema.safeParse(slots);
+    if (!validated.success) return { error: "Способы публикации несовместимы с форматом или площадками слота." };
     const next = request.data.revision + 1;
-    const { data, error } = await supabase.from("workspaces").update({ schedule_template: request.data.slots, schedule_revision: next })
+    const { data, error } = await supabase.from("workspaces").update({ schedule_template: validated.data, schedule_revision: next })
       .eq("id", id).eq("owner_id", userId).eq("schedule_revision", request.data.revision).select("schedule_revision").maybeSingle();
     if (error) return { error: "Не удалось сохранить шаблон." };
     if (!data) return { error: conflict };
@@ -85,8 +92,9 @@ export async function moveScheduleEntry(userId: string, input: unknown): Promise
       const template = await readScheduleTemplate(supabase, workspace);
       if (template.revision !== templateRevision) return { error: conflict };
       const slot = template.slots.find((candidate) => candidate.id === target.slot);
-      if (!slot || !fitsSlot(slot, target.date, current.data.material.format, current.data.platform_key)) {
-        return { error: "Слот не подходит по формату, площадке или дню недели." };
+      if (!slot || !fitsSlot(slot, target.date, current.data.material.format, current.data.platform_key,
+        current.data.publication_method ?? null)) {
+        return { error: "Слот не подходит по формату, площадке, способу публикации или дню недели." };
       }
       if (await isSlotPositionOccupied(supabase, {
         workspace, date: target.date, slot: target.slot,

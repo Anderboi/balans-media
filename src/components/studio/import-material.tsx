@@ -11,6 +11,7 @@ import { driveLinkSchema } from "@/lib/drive-link";
 import { contentPath, folderName, slideFileName } from "@/lib/file-layout";
 import { ensurePackageFolders, relativeFilePath, resolveMediaRoot, saveRootFile, type MediaDirectory } from "@/lib/media-root";
 import { changeSlideOrder, isSlideFile, readImportText } from "@/lib/studio-import";
+import { publicationMethodsForFormat, type PublicationMethod } from "@/lib/publication-methods";
 import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type ImportFormat, type Platform, type Readiness, type StudioPackage } from "@/lib/studio";
 import { DrivePicker } from "@/components/studio/drive-picker";
 
@@ -25,6 +26,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
   const [source, setSource] = useState<"local" | "drive">("local");
   const [driveUrl, setDriveUrl] = useState("");
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [methods, setMethods] = useState<Record<string, PublicationMethod | undefined>>({});
   const [title, setTitle] = useState(idea?.title ?? "");
   const [text, setText] = useState("");
   const [markdown, setMarkdown] = useState(false);
@@ -42,7 +44,8 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
   const fromDrive = format !== "post" && source === "drive";
   const canSubmit = Boolean(title.trim()) && (fromDrive
     ? Boolean(driveUrl.trim() && selectedPlatforms.length)
-    : format === "carousel" ? slides.length > 0 : Boolean(text.trim()));
+    : format === "carousel" ? slides.length > 0 : Boolean(text.trim()))
+    && selectedPlatforms.every((key) => Boolean(methods[key]));
 
   useEffect(() => {
     let active = true;
@@ -101,7 +104,10 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
       setError("Вставьте ссылку Google Диска на файл или папку.");
       return;
     }
-    const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null, platforms: selectedPlatforms };
+    const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null, platforms: selectedPlatforms,
+      publicationMethods: selectedPlatforms.length
+        ? Object.fromEntries(selectedPlatforms.flatMap((key) => methods[key] ? [[key, methods[key]] as const] : []))
+        : undefined };
     const input = fromDrive ? { ...meta, sourceUrl: driveUrl.trim() }
       : format === "carousel" ? { ...meta, slides: slides.map(({ id, fileName }) => ({ id, fileName })) }
         : { ...meta, text, markdown };
@@ -169,6 +175,8 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
         <label htmlFor="import-format">Формат</label>
         <select id="import-format" value={format} onChange={(event) => {
           setFormat(event.target.value as ImportFormat);
+          setSelectedPlatforms([]);
+          setMethods({});
           setError("");
         }}>
           {(["article", "post", "carousel"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
@@ -244,15 +252,38 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
         <fieldset className="import-platforms">
           <legend>Площадки для резерва</legend>
           <p className="muted">{fromDrive ? "Выберите хотя бы одну площадку." : "Выберите площадки, если хотите сразу добавить материал в график."} Для каждой появится отдельная карточка в резерве.</p>
-          {platforms.map(({ key, label }) => (
-            <label className="import-markdown" key={key}>
-              <input type="checkbox" checked={selectedPlatforms.includes(key)} onChange={(event) => {
-                const checked = event.target.checked;
-                setSelectedPlatforms((current) => checked ? [...current, key] : current.filter((item) => item !== key));
-              }} />
-              {label}
-            </label>
-          ))}
+          {platforms.map(({ key, label }) => {
+            const checked = selectedPlatforms.includes(key);
+            const available = publicationMethodsForFormat(key, format);
+            const disabled = available.length === 0;
+            return <div key={key} className="mt-1.5">
+              <label className="import-markdown">
+                <input type="checkbox" checked={checked} disabled={disabled} onChange={(event) => {
+                  if (event.target.checked) {
+                    setSelectedPlatforms((current) => [...current, key]);
+                    setMethods((current) => ({ ...current, [key]: available.length === 1 ? available[0].method : undefined }));
+                  } else {
+                    setSelectedPlatforms((current) => current.filter((item) => item !== key));
+                    setMethods((current) => {
+                      const next = { ...current };
+                      delete next[key];
+                      return next;
+                    });
+                  }
+                }} />
+                {label}
+                {disabled && <span className="muted"> — нет способа для формата «{formats[format]}»</span>}
+              </label>
+              {checked && available.length > 0 && <div className="ms-6 mt-1 flex flex-wrap items-center gap-2">
+                <label htmlFor={`import-method-${key}`} className="text-xs text-muted-foreground">Способ публикации</label>
+                <select id={`import-method-${key}`} value={methods[key] ?? ""}
+                  onChange={(event) => setMethods((current) => ({ ...current, [key]: event.target.value ? event.target.value as PublicationMethod : undefined }))}>
+                  <option value="">Выберите способ</option>
+                  {available.map((definition) => <option key={definition.method} value={definition.method}>{definition.label}</option>)}
+                </select>
+              </div>}
+            </div>;
+          })}
         </fieldset>
       </fieldset>
       {error && <p className="form-error" role="alert">{error}</p>}

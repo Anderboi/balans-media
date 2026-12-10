@@ -1,6 +1,7 @@
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
 import { displayDate, httpsLinkSchema, type PublicationEntry } from "@/lib/publications";
+import { publicationLabel } from "@/lib/publication-methods";
 import { formats } from "@/lib/studio";
 
 const shortDate = { day: "numeric", month: "short" } as const;
@@ -17,7 +18,7 @@ export function PublicationList({ entries, date = false, links = false }: {
           <li key={entry.id}>
             <div>
               <Link className="publication-title" href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
-              <p>{entry.platform.label} · {formats[entry.material.format]}
+              <p>{publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label)} · {formats[entry.material.format]}
                 {date && day && <> · <time dateTime={day}>{displayDate(day, { ...shortDate, year: links ? "numeric" : undefined })}</time></>}
                 {!links && entry.scheduled_time && <> · {entry.scheduled_time.slice(0, 5)} МСК</>}
               </p>

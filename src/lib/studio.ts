@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { JSONContent } from "@tiptap/core";
 import { folderName, relativeSegments } from "./file-layout.ts";
+import { publicationMethodKeys } from "./publication-methods.ts";
 import { httpsLinkSchema } from "./publications.ts";
 import { driveLinkSchema } from "./drive-link.ts";
 
@@ -44,6 +45,7 @@ const platformKey = z.string().regex(/^[a-z][a-z0-9_]{0,47}$/);
 const importFields = createPackageSchema.extend({
   packageId: id.nullable(), status,
   platforms: z.array(platformKey).max(25).refine((keys) => new Set(keys).size === keys.length).default([]),
+  publicationMethods: z.record(platformKey, z.enum(publicationMethodKeys).nullable()).optional(),
 });
 const fileImportSchema = z.discriminatedUnion("format", [
   importFields.extend({ format: z.literal("article"), text: importText, markdown: z.boolean() }),
@@ -53,7 +55,10 @@ const fileImportSchema = z.discriminatedUnion("format", [
 const driveImportSchema = importFields.extend({
   format: z.enum(["article", "carousel"]), sourceUrl: driveLinkSchema,
 }).refine(({ platforms }) => platforms.length > 0);
-export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema]);
+export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema]).refine((value) => {
+  const methods = value.publicationMethods ?? {};
+  return Object.keys(methods).every((key) => value.platforms.includes(key));
+}, { message: "Способ публикации указан для невыбранной площадки." });
 
 const materialFields = z.object({ id, revision, title, status });
 export const saveItemSchema = z.discriminatedUnion("format", [

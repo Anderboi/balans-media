@@ -12,13 +12,14 @@ import { Button } from "@/components/ui/button";
 import { contentPath, folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
 import { displayDate, httpsLinkSchema, type Publication } from "@/lib/publications";
+import { publicationLabel } from "@/lib/publication-methods";
 import { changeSlideOrder } from "@/lib/studio-import";
-import { documentFromNote, formats, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
+import { documentFromNote, formats, type Format, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
 import { networkMessage } from "@/lib/studio-save";
 import type { VideoAsset } from "@/lib/video/model";
 
-function VariantEditor({ userId, itemId, platform, initial, publication, today, allowEmpty, expanded }: {
-  userId: string; itemId: string; platform: Platform; initial?: StudioVariant;
+function VariantEditor({ userId, itemId, platform, format, initial, publication, today, allowEmpty, expanded }: {
+  userId: string; itemId: string; platform: Platform; format: Format; initial?: StudioVariant;
   publication?: Publication; today: string; allowEmpty: boolean; expanded: boolean;
 }) {
   const [text, setText] = useState(initial?.text_body ?? "");
@@ -61,7 +62,7 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
 
   return (
     <details id={key} className="platform-details" open={expanded || !initial}>
-      <summary><strong>{platform.label}</strong><span>{scheduleLabel}</span></summary>
+      <summary><strong>{entry?.publication_method ? publicationLabel(platform.key, entry.publication_method, platform.label) : platform.label}</strong><span>{scheduleLabel}</span></summary>
       <div className="idea-form variant-form">
         <label htmlFor={`${key}-text`}>Текст публикации</label>
         <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => setText(event.target.value)} />
@@ -80,7 +81,8 @@ function VariantEditor({ userId, itemId, platform, initial, publication, today, 
         {revision === null && <p className="muted">Сохраните площадку, чтобы выбрать дату или добавить в резерв.</p>}
         {feedback && <p className={feedback.error ? "form-error" : "editor-feedback"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       </div>
-      {revision !== null && <PublicationControl userId={userId} itemId={itemId} platform={platform.key} today={today} entry={entry} onChange={setEntry} />}
+      {revision !== null && <PublicationControl userId={userId} itemId={itemId} platform={platform.key} format={format}
+        today={today} entry={entry} onChange={setEntry} />}
     </details>
   );
 }
@@ -254,7 +256,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
           </form>}
           {visiblePlatforms.map((platform) => (
             <VariantEditor key={platform.key} userId={userId} itemId={material.id}
-              platform={platform} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
+              platform={platform} format={material.format} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
               today={today} allowEmpty={isLinkedFormat} expanded={openPlatform === platform.key} />
           ))}
         </section>

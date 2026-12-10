@@ -9,7 +9,8 @@ import { IconButton } from "@/components/ui/icon-button";
 import { PlatformLabel } from "@/components/ui/platform-label";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Surface } from "@/components/ui/surface";
-import { defaultSchedule, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
+import { isPublicationMethodCompatible, publicationLabel, publicationMethodsForPlatform, type PublicationMethod } from "@/lib/publication-methods";
+import { defaultSchedule, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import {
   newTemplateSlot, orderedSlots, removeSlotFromDraft, slotsForDay, templateCountLabel,
   templatesEqual, validateTemplateDraft, type TemplateField, type TemplateFieldErrors,
@@ -17,7 +18,7 @@ import {
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
-import { scheduleCategoryBadge, scheduleContentCategory } from "./schedule-content-category";
+import { scheduleCategoryBadge, scheduleSlotCategory } from "./schedule-content-category";
 
 type TemplateEditorProps = {
   initial: ScheduleSlot[];
@@ -34,7 +35,11 @@ const controlClass = "mt-1.5 min-h-11 w-full rounded-control border border-input
 const fieldErrorClass = "mt-1 text-xs font-medium text-destructive";
 
 function cloneSlots(slots: ScheduleSlot[]): ScheduleSlot[] {
-  return slots.map((slot) => ({ ...slot, platforms: [...slot.platforms] }));
+  return slots.map((slot) => ({
+    ...slot,
+    platforms: [...slot.platforms],
+    targets: slot.targets ? slot.targets.map((target) => ({ ...target })) : undefined,
+  }));
 }
 
 function dataFieldId(prefix: string, field: TemplateField) {
@@ -56,10 +61,28 @@ function SlotSettings({ slot, platforms, instance, errors, onUpdate, onRemove, o
     const ids = [errors[field] ? errorId(field) : null, hint].filter(Boolean);
     return ids.length ? ids.join(" ") : undefined;
   };
+  function targetMethod(key: string) {
+    return slot.targets?.find((target) => target.platformKey === key)?.method ?? null;
+  }
+  function defaultMethod(key: string): PublicationMethod | null {
+    const compatible = publicationMethodsForPlatform(key)
+      .filter((definition) => isPublicationMethodCompatible(key, definition.method, slot.format));
+    return compatible.length === 1 ? compatible[0].method : null;
+  }
+  function withTargets(platformKeys: string[], methods?: Map<string, PublicationMethod | null>): Partial<ScheduleSlot> {
+    const targets = platformKeys.map((key) => ({
+      platformKey: key,
+      method: methods?.has(key) ? methods.get(key) ?? null : targetMethod(key),
+    }));
+    return { platforms: platformKeys, targets: targets.length ? targets : undefined };
+  }
   function togglePlatform(key: string, checked: boolean) {
-    onUpdate({
-      platforms: checked ? [...slot.platforms, key] : slot.platforms.filter((item) => item !== key),
-    });
+    const next = checked ? [...slot.platforms, key] : slot.platforms.filter((item) => item !== key);
+    onUpdate(withTargets(next, checked ? new Map([[key, defaultMethod(key)]]) : undefined));
+  }
+  function changeMethod(key: string, value: string) {
+    const method = value ? value as PublicationMethod : null;
+    onUpdate(withTargets(slot.platforms, new Map([[key, method]])));
   }
   return <Surface variant="card" className="p-3 md:p-4">
     <SectionHeader as={instance === "pane" ? "h3" : "h4"} title="Настройки слота"
@@ -105,24 +128,49 @@ function SlotSettings({ slot, platforms, instance, errors, onUpdate, onRemove, o
         </select>
         {errors.format && <p id={errorId("format")} className={fieldErrorClass}>{errors.format}</p>}
       </div>
-      <fieldset aria-describedby={errors.platforms ? errorId("platforms") : undefined}>
-        <legend className="text-sm font-medium text-foreground">Площадки</legend>
-        <p className="mt-0.5 text-xs text-muted-foreground">Можно выбрать несколько площадок для одного слота.</p>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+      <fieldset aria-describedby={[errors.platforms ? errorId("platforms") : null, errors.targets ? errorId("targets") : null]
+        .filter(Boolean).join(" ") || undefined}>
+        <legend className="text-sm font-medium text-foreground">Площадки и способы публикации</legend>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          Для каждой площадки выберите способ. «Способ не указан» сохраняет прежнюю совместимость по формату материала.
+        </p>
+        <ul className="mt-2 space-y-1.5">
           {platforms.map(({ key, label }) => {
             const checked = slot.platforms.includes(key);
-            return <label key={key} className={cn(
-              "inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border px-2.5 transition-colors",
-              checked ? "border-accent-foreground bg-accent" : "border-border bg-card hover:bg-muted",
+            const method = targetMethod(key);
+            const compatible = method === null || isPublicationMethodCompatible(key, method, slot.format);
+            return <li key={key} className={cn(
+              "rounded-control border p-2.5 transition-colors",
+              checked ? "border-accent-foreground bg-accent/25" : "border-border bg-card",
             )}>
-              <input id={`${prefix}-platform-${key}`} type="checkbox" checked={checked} className="size-4 accent-accent-foreground"
-                onChange={(event) => togglePlatform(key, event.target.checked)} />
-              <PlatformLabel label={label} platformKey={key}
-                className={cn("text-sm", checked ? "text-foreground" : "text-muted-foreground")} />
-            </label>;
+              <label className="flex min-h-9 cursor-pointer items-center gap-2">
+                <input id={`${prefix}-platform-${key}`} type="checkbox" checked={checked} className="size-4 accent-accent-foreground"
+                  onChange={(event) => togglePlatform(key, event.target.checked)} />
+                <PlatformLabel label={label} platformKey={key}
+                  className={cn("text-sm", checked ? "text-foreground" : "text-muted-foreground")} />
+              </label>
+              {checked && <div className="mt-1.5 sm:ps-6">
+                <label htmlFor={`${prefix}-method-${key}`} className="text-xs text-muted-foreground">Способ публикации</label>
+                <select id={`${prefix}-method-${key}`} value={method ?? ""}
+                  onChange={(event) => changeMethod(key, event.target.value)}
+                  className={cn(controlClass, "mt-1 min-h-9 py-1 text-xs")}>
+                  <option value="">Способ не указан</option>
+                  {publicationMethodsForPlatform(key).map((definition) => (
+                    <option key={definition.method} value={definition.method}
+                      disabled={!isPublicationMethodCompatible(key, definition.method, slot.format)}>
+                      {definition.label}
+                    </option>
+                  ))}
+                </select>
+                {!compatible && <p className="mt-1 text-xs font-medium text-destructive">
+                  Несовместимо с форматом «{formats[slot.format]}».
+                </p>}
+              </div>}
+            </li>;
           })}
-        </div>
+        </ul>
         {errors.platforms && <p id={errorId("platforms")} className={fieldErrorClass}>{errors.platforms}</p>}
+        {errors.targets && <p id={errorId("targets")} className={fieldErrorClass}>{errors.targets}</p>}
       </fieldset>
       <div>
         <label htmlFor={dataFieldId(prefix, "description")} className="text-sm font-medium text-foreground">Описание</label>
@@ -329,7 +377,7 @@ export function TemplateEditor({ initial, platforms, busy, error, save, cancel }
                   {daySlots.length ? <ul className="divide-y divide-border/40">
                     {daySlots.map((slot) => {
                       const isSelected = slot.id === selectedId;
-                      const category = scheduleContentCategory(slot.format, slot.platforms);
+                      const category = scheduleSlotCategory(slot);
                       const badge = scheduleCategoryBadge(slot.title, slot.format, category, formats[slot.format]);
                       const slotErrors = errors[slot.id];
                       return <li key={slot.id} id={`template-slot-${slot.id}`}
@@ -350,7 +398,9 @@ export function TemplateEditor({ initial, platforms, busy, error, save, cancel }
                                 </span>
                                 <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                                   {badge.show && <ContentTypeBadge category={category ?? "unknown"} label={badge.label} showIcon={false} />}
-                                  {slot.platforms.map((key) => <PlatformLabel key={key} label={platformLabels.get(key) ?? key} platformKey={key} />)}
+                                  {slotTargets(slot).map(({ platformKey, method }) => <PlatformLabel key={platformKey}
+                                    label={publicationLabel(platformKey, method, platformLabels.get(platformKey) ?? platformKey)}
+                                    platformKey={platformKey} />)}
                                   {slot.platforms.length === 0 && <span className="text-xs text-destructive">Площадки не выбраны</span>}
                                 </span>
                                 {slot.description && <span className="mt-1 line-clamp-1 whitespace-pre-line break-words text-xs text-muted-foreground">

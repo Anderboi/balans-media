@@ -8,12 +8,13 @@ import { moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/a
 import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
+import { publicationLabel } from "@/lib/publication-methods";
 import { canFillSlot, dayCompletion, filterCounts, filterTargets, slotCompletion, weekCompletion, type ScheduleFilter, type ScheduleTarget } from "@/lib/schedule-completion";
-import { fitsSlot, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
+import { fitsSlot, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleDay } from "./schedule-day";
-import { scheduleContentCategory } from "./schedule-content-category";
+import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
 import { SchedulePublicationCard } from "./schedule-publication-card";
 import { ScheduleReserve } from "./schedule-reserve";
@@ -95,6 +96,12 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const week = weekCompletion(targets, latest);
   const counts = filterCounts(targets, latest, today);
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
+  function targetPlatforms(slot: ScheduleSlot) {
+    return slotTargets(slot).map(({ platformKey, method }) => ({
+      key: platformKey,
+      label: publicationLabel(platformKey, method, platformLabels.get(platformKey) ?? platformKey),
+    }));
+  }
   const selectedTarget = selectedSlot
     ? targets.find(({ slot, date }) => slot.id === selectedSlot.slotId && date === selectedSlot.date)
     : undefined;
@@ -107,14 +114,12 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     ? reserve.filter((entry) => canFill(assigningTarget, entry))
     : [];
   const selectedEntries = selectedTarget ? entriesForTarget(selectedTarget) : [];
-  const selectedPlatforms = selectedTarget
-    ? selectedTarget.slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))
-    : [];
+  const selectedPlatforms = selectedTarget ? targetPlatforms(selectedTarget.slot) : [];
   const details = selectedTarget ? <ScheduleSlotDetails
     slot={selectedTarget.slot}
     date={selectedTarget.date}
     weekday={weekdays[selectedTarget.slot.day]}
-    category={scheduleContentCategory(selectedTarget.slot.format, selectedTarget.slot.platforms)}
+    category={scheduleSlotCategory(selectedTarget.slot)}
     formatLabel={formats[selectedTarget.slot.format]}
     platforms={selectedPlatforms}
     entries={selectedEntries}
@@ -362,7 +367,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   const visibleTargets = filterTargets(dayTargets, latest, filter, today);
                   const dayEntries = latest.filter((entry) => entry.scheduled_on === day && entry.status !== "reserve");
                   const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
-                    && fitsSlot(slot, day, entry.material.format, entry.platform_key)));
+                    && fitsSlot(slot, day, entry.material.format, entry.platform_key, entry.publication_method ?? null)));
                   const visibleOutside = filter === "all" ? outside : [];
                   if (filter !== "all" && visibleTargets.length === 0) return null;
                   return <ScheduleDay key={day} date={day} weekday={weekdays[index]} isToday={day === today} isPast={past}
@@ -384,9 +389,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                           }}>
                           {({ ref, isDropTarget }) => <ScheduleSlotCard
                             slot={slot}
-                            category={scheduleContentCategory(slot.format, slot.platforms)}
+                            category={scheduleSlotCategory(slot)}
                             formatLabel={formats[slot.format]}
-                            platforms={slot.platforms.map((key) => ({ key, label: platformLabels.get(key) ?? key }))}
+                            platforms={targetPlatforms(slot)}
                             completion={slotState}
                             publications={slotState.entries.length ? <ul className="space-y-1.5">{slotState.entries.map((entry) => card(entry, "nested"))}</ul> : undefined}
                             dropState={active ? (compatible ? "available" : "blocked") : undefined}
@@ -442,7 +447,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       onClose={() => setRemoving(undefined)}>
       <div className="dialog-heading"><h2 id="reserve-remove-title" ref={removeHeading} tabIndex={-1}>Удалить выпуск из резерва?</h2></div>
       <p id="reserve-remove-description">
-        {removing && <>«{removing.material.title}» · {removing.platform.label}. </>}
+        {removing && <>«{removing.material.title}» · {publicationLabel(removing.platform_key, removing.publication_method, removing.platform.label)}. </>}
         Материал и текст для площадки останутся в Studio.
       </p>
       {removeError && <p className="form-error" role="alert">{removeError}</p>}

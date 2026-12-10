@@ -223,7 +223,11 @@ test("published occupant blocks the position even when its old format no longer 
   const stalePublished = makeEntry("stale-published", monday, videoSlot.id, "instagram", "article", "published");
   const reserve = makeEntry("reserve-ig", monday, videoSlot.id, "instagram", "video", "reserve");
   const target: ScheduleTarget = { slot: videoSlot, date: monday };
-  assert.deepEqual(slotCompletion(videoSlot, monday, [stalePublished]).freePlatforms, ["instagram", "vk"]);
+  const completion = slotCompletion(videoSlot, monday, [stalePublished]);
+  assert.deepEqual(completion.freePlatforms, ["vk"]);
+  assert.deepEqual(completion.blockedPlatforms, ["instagram"]);
+  assert.deepEqual(completion.blockedEntries.map(({ id }) => id), ["stale-published"]);
+  assert.equal(completion.partial, true);
   assert.equal(canFillSlot(target, reserve, [stalePublished], monday), false);
 });
 

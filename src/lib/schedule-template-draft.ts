@@ -7,7 +7,7 @@ import { templateSchema, weekdays, type ScheduleSlot } from "./schedule-template
  * helpers are shared by the editor and the tests so validation messages and
  * neighbour selection do not depend on array indexes in the UI.
  */
-export type TemplateField = "id" | "day" | "title" | "description" | "time" | "format" | "platforms";
+export type TemplateField = "id" | "day" | "title" | "description" | "time" | "format" | "platforms" | "targets";
 
 export type TemplateFieldErrors = Partial<Record<TemplateField, string>>;
 
@@ -26,6 +26,7 @@ const templateFieldMessages: Record<TemplateField, string> = {
   time: "Укажите время в формате ЧЧ:ММ.",
   format: "Выберите формат публикации.",
   platforms: "Выберите хотя бы одну площадку.",
+  targets: "Проверьте способы публикации: для каждой площадки нужен совместимый способ.",
 };
 
 function isTemplateField(value: unknown): value is TemplateField {
@@ -96,11 +97,20 @@ function samePlatforms(a: readonly string[], b: readonly string[]) {
   return a.length === b.length && a.every((key, index) => key === b[index]);
 }
 
+function sameTargets(a: ScheduleSlot["targets"], b: ScheduleSlot["targets"]) {
+  const left = a ?? [];
+  const right = b ?? [];
+  return left.length === right.length && left.every((target, index) => {
+    const other = right[index];
+    return target.platformKey === other.platformKey && target.method === other.method;
+  });
+}
+
 export function templatesEqual(a: ScheduleSlot[], b: ScheduleSlot[]): boolean {
   return a.length === b.length && a.every((slot, index) => {
     const other = b[index];
     return slot.id === other.id && slot.day === other.day && slot.title === other.title
       && slot.description === other.description && slot.time === other.time && slot.format === other.format
-      && samePlatforms(slot.platforms, other.platforms);
+      && samePlatforms(slot.platforms, other.platforms) && sameTargets(slot.targets, other.targets);
   });
 }

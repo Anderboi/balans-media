@@ -1,3 +1,6 @@
+import type { PublicationEntry } from "../../lib/publications.ts";
+import { publicationMethodCategory } from "../../lib/publication-methods.ts";
+import type { ScheduleSlot } from "../../lib/schedule-template.ts";
 import type { Format } from "../../lib/studio.ts";
 import { contentCategoryMeta, type ContentCategory } from "../ui/content-type.ts";
 
@@ -28,6 +31,25 @@ export type ScheduleCategoryBadge = {
   label: string | undefined;
   show: boolean;
 };
+
+/** Category of a release: the explicit publication method wins over format heuristics. */
+export function scheduleEntryCategory(entry: PublicationEntry): ContentCategory | null {
+  if (entry.publication_method) {
+    return (publicationMethodCategory(entry.platform_key, entry.publication_method) as ContentCategory | null) ?? null;
+  }
+  return scheduleContentCategory(entry.material.format, [entry.platform_key]);
+}
+
+/** Category of a slot target list. Mixed or unspecified targets fall back to the format. */
+export function scheduleSlotCategory(slot: ScheduleSlot): ContentCategory | null {
+  const explicit = (slot.targets ?? [])
+    .map((target) => target.method ? publicationMethodCategory(target.platformKey, target.method) : null)
+    .filter((category): category is ContentCategory => category !== null);
+  const unique = [...new Set(explicit)];
+  if (unique.length === 1) return unique[0];
+  if (unique.length > 1) return null;
+  return scheduleContentCategory(slot.format, slot.platforms);
+}
 
 export function scheduleCategoryBadge(
   slotTitle: string,

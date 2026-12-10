@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { publicationMethodKeys, type PublicationMethod } from "./publication-methods.ts";
 import type { Format } from "./studio.ts";
 
 export const httpsLinkSchema = z.string().trim().max(2048).refine((value) => {
@@ -24,7 +25,10 @@ const publicationFields = z.object({
 });
 
 export const publicationRequest = z.discriminatedUnion("kind", [
-  publicationFields.extend({ kind: z.literal("plan"), date: calendarDate.nullable() }),
+  publicationFields.extend({
+    kind: z.literal("plan"), date: calendarDate.nullable(),
+    publicationMethod: z.enum(publicationMethodKeys).nullable().optional(),
+  }),
   publicationFields.extend({ kind: z.literal("publish"), date: calendarDate, url: httpsLinkSchema }),
 ]);
 
@@ -33,6 +37,7 @@ export type Publication = {
   status: "reserve" | "scheduled" | "published";
   scheduled_on: string | null; published_on: string | null; published_url: string | null;
   schedule_slot?: string | null; scheduled_time?: string | null;
+  publication_method?: PublicationMethod | null;
 };
 export type PublicationEntry = Publication & { material: { title: string; format: Format }; platform: { label: string } };
 

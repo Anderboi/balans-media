@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
+import { isPublicationMethodCompatible } from "@/lib/publication-methods";
 import { changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
 import { conflictMessage, materialUpdateFields, saveFailureMessage, unexpectedMessage, validationErrorMessage } from "@/lib/studio-save";
 import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
@@ -115,6 +116,13 @@ export async function importStudioMaterial(userId: string, input: unknown) {
   if (!supabase) return { error: sessionError };
 
   const material = parsed.data;
+  const methods = material.publicationMethods ?? {};
+  for (const platform of material.platforms) {
+    const method = methods[platform];
+    if (method && !isPublicationMethodCompatible(platform, method, material.format)) {
+      return { error: "Способ публикации несовместим с форматом материала и площадкой." };
+    }
+  }
   let document: ReturnType<typeof importArticleDocument> | { type: "carousel"; slides: CarouselSlide[] } | null = null;
   if (material.format === "article") {
     try {
@@ -135,8 +143,13 @@ export async function importStudioMaterial(userId: string, input: unknown) {
       source_url: "sourceUrl" in material ? material.sourceUrl : null,
       document, text_body: material.format === "post" ? material.text : "",
     };
+    const methodValues = material.platforms.map((key) => methods[key] ?? null);
     const { error } = material.platforms.length
-      ? await supabase.rpc("import_material_into_reserve", { item, platform_keys: material.platforms })
+      ? methodValues.some((method) => method !== null)
+        ? await supabase.rpc("import_material_into_reserve", {
+          item, platform_keys: material.platforms, publication_methods: methodValues,
+        })
+        : await supabase.rpc("import_material_into_reserve", { item, platform_keys: material.platforms })
       : await supabase.from("content_items").upsert(item, { onConflict: "workspace_id,id", ignoreDuplicates: true });
     if (!error && material.platforms.length) {
       revalidatePath("/");

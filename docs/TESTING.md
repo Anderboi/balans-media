@@ -27,7 +27,11 @@
 | `tests/materials-composition.test.ts` | Тайминг 30/60 FPS, снимок шаблона, музыка, подписи, шрифты, вторая композиция |
 | `tests/publications.test.ts` | HTTPS-ссылки, план и факт публикации, часовой пояс и неделя |
 | `tests/scene-engine.test.ts` | Компиляция пяти Layout, слоты Duo, переходы, Cinema, горизонтальный клип, обрезка, F02 и его параметры |
-| `tests/schedule-template.test.ts` | Повторяемые слоты, занятость площадки и даты, прошедшие дни |
+| `tests/schedule-template.test.ts` | Повторяемые слоты, занятость площадки и даты, прошедшие дни, позиционная занятость |
+| `tests/schedule-methods.test.ts` | Справочник способов, цели слота, Stories с видео и каруселью, legacy-слоты, многоплатформенный слот, несовместимая занятая позиция, категории |
+| `tests/schedule-completion.test.ts` | Заполненность слота, дня и недели, published, несколько платформ, блокировка несовместимой позиции |
+| `tests/schedule-slot-occupancy.test.ts` | Инвариант позиции UI-02E.2A: scheduled/published, площадки, даты, workspace, self-save |
+| `tests/schedule-template-draft.test.ts` | Валидация черновика шаблона, порядок дней, удаление с выбором соседа, сравнение целей |
 | `tests/studio.test.ts` | Документ Tiptap из идеи, различия статьи и поста, версия площадки, HTTPS-изображения |
 | `tests/studio-import.test.ts` | Markdown, UTF-8/UTF-16, порядок слайдов, импорт карусели и Google Диска |
 | `tests/video-edit-plan.test.ts` | Детерминированный план, кадры и перекрытия, короткий клип, SRT и аудио |
@@ -55,7 +59,7 @@
 
 SQL-проверки лежат в `supabase/tests/*.sql` и запускаются вручную с ролью администратора базы после применения миграций. Каждый сценарий выполняется в транзакции и завершается `rollback`, поэтому тестовые строки не остаются в базе. Не запускайте их с publishable/anon key.
 
-Проверяются изоляция двух пользователей, составные связи внутри рабочей области, RLS, идемпотентность импорта, уникальность активного выпуска, занятость позиции scheduled и published, переходы графика и сохранение снимков:
+Проверяются изоляция двух пользователей, составные связи внутри рабочей области, RLS, идемпотентность импорта, уникальность активного выпуска и способа, занятость позиции scheduled и published, переходы графика и сохранение снимков:
 
 - `personal_workspaces_and_ideas.sql`
 - `studio_content.sql`
@@ -65,6 +69,7 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 - `video_montage_materials.sql`
 - `weekly_schedule_template.sql`
 - `published_slot_occupancy.sql`
+- `publication_methods.sql`
 - `import_material_into_reserve.sql`
 - `delete_reserve_publications.sql`
 - `delete_studio_materials.sql`
@@ -73,6 +78,8 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 - `video_template_builder.sql`
 
 Перед применением миграции занятости позиции выполните read-only проверку `supabase/checks/ui02e2a_slot_occupancy_conflicts.sql` и разрешите конфликты вручную: миграция `20261210090000_enforce_published_slot_occupancy.sql` намеренно завершается ошибкой, если они остались.
+
+Перед применением миграции способов публикации выполните `supabase/checks/ui02e2b_method_active_conflicts.sql`. Порядок: `20261210090000_enforce_published_slot_occupancy.sql`, затем `20261210120000_publication_methods.sql`, затем код UI-02E.2B. Новый код читает `publication_method`; на базе без миграции он получает `42703`, поэтому миграция должна быть применена раньше.
 
 Перед работой с целевым проектом проверьте его ID `lzarofdolvjxyuvhorqa`. Схема и ограничения описаны в [DATA_MODEL.md](DATA_MODEL.md).
 
@@ -84,6 +91,7 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 - File System Access API, IndexedDB и восстановление доступа к рабочей папке.
 - Удалённый Supabase и RLS без отдельного SQL-прогона.
 - Конкурентные операции PostgreSQL без локальной тестовой БД: уникальный индекс и гонки проверяются отдельным SQL-сценарием на локальной базе.
+- Новые способы публикации и цели слота в живом Supabase: миграция `20261210120000_publication_methods.sql` не применена, поэтому проверены unit-тесты и mock-интерфейс, но не реальные чтения и записи `publication_method`.
 - Сквозные сценарии в браузере: вход, создание материала, публикация.
 
 Эти пункты проверяются вручную по чек-листу ниже и фиксируются в [PROGRESS.md](PROGRESS.md).
