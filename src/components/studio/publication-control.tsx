@@ -5,10 +5,10 @@ import { useRef, useState, type FormEvent } from "react";
 import { savePublication } from "@/app/studio/publication-actions";
 import { Button } from "@/components/ui/button";
 import { displayDate, httpsLinkSchema, isPastPublicationDate, type Publication } from "@/lib/publications";
-import { isPublicationMethodCompatible, publicationMethodsForPlatform, type PublicationMethod } from "@/lib/publication-methods";
-import { formats, type Format } from "@/lib/studio";
+import { publicationMethodDefinition, publicationMethodsForFormat, type PublicationMethod } from "@/lib/publication-methods";
+import type { Format } from "@/lib/studio";
 
-type Mode = "plan" | "publish";
+type Mode = "plan" | "publish" | "method";
 
 export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange }: {
   userId: string; itemId: string; platform: string; format: Format; today: string; entry?: Publication;
@@ -23,48 +23,38 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
   const attempt = useRef<string | null>(null);
   const prefix = `publication-${platform}`;
   const publishedLink = httpsLinkSchema.safeParse(entry?.published_url);
-  const methods = publicationMethodsForPlatform(platform);
-  const compatible = methods.filter((definition) => isPublicationMethodCompatible(platform, definition.method, format));
-
-  function defaultMethod(): PublicationMethod | null {
-    if (entry) return entry.publication_method ?? null;
-    return compatible.length === 1 ? compatible[0].method : null;
-  }
+  const compatible = publicationMethodsForFormat(platform, format);
+  const active = entry && entry.status !== "published" ? entry : null;
+  const currentMethod = entry?.publication_method ?? null;
+  const methodLabel = currentMethod ? publicationMethodDefinition(platform, currentMethod)?.label : undefined;
+  const choosingMethod = mode === "method" || (mode === "plan" && !active);
 
   function open(next: Mode) {
     setError("");
     const planned = entry?.status === "scheduled" ? entry.scheduled_on : null;
     setDate(next === "publish" ? today : planned && !isPastPublicationDate(planned, today) ? planned : "");
     setUrl("");
-    setMethod(defaultMethod());
+    setMethod(currentMethod && compatible.some(({ method }) => method === currentMethod)
+      ? currentMethod : compatible.length === 1 ? compatible[0].method : null);
     setMode(next);
   }
 
   async function submit(kind: Mode, day: string | null) {
     if (pending) return;
-    if (kind === "plan") {
-      if (!entry && compatible.length === 0) {
-        setError("Для этого формата и площадки нет совместимого способа.");
-        return;
-      }
-      if (!entry && compatible.length > 0 && method === null) {
-        setError("Выберите способ публикации.");
-        return;
-      }
-      if (method !== null && !isPublicationMethodCompatible(platform, method, format)) {
-        setError("Способ публикации несовместим с форматом материала и площадкой.");
-        return;
-      }
+    if ((kind === "method" || (kind === "plan" && !active)) && !method) {
+      setError("Выберите способ публикации.");
+      return;
     }
-    const active = entry && entry.status !== "published" ? entry : null;
+    if (kind === "method" && !active) return;
     const id = active?.id ?? attempt.current ?? crypto.randomUUID();
     attempt.current = id;
     setPending(true);
     setError("");
     try {
-      const input = kind === "plan"
-        ? { kind, id, itemId, platformKey: platform, revision: active?.revision ?? null, date: day, publicationMethod: method }
-        : { kind, id, itemId, platformKey: platform, revision: active?.revision ?? null, date: day, url };
+      const identity = { id, itemId, platformKey: platform, revision: active?.revision ?? null };
+      const input = kind === "method" ? { ...identity, kind, publicationMethod: method }
+        : kind === "plan" ? { ...identity, kind, date: day, publicationMethod: active ? undefined : method }
+          : { ...identity, kind, date: day, url };
       const result = await savePublication(userId, input);
       if ("error" in result) {
         setError(result.error);
@@ -82,14 +72,15 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mode && date) void submit(mode, date);
+    if (mode === "method") void submit(mode, null);
+    else if (mode && date) void submit(mode, date);
   }
 
   const actualDate = entry?.published_on ? displayDate(entry.published_on, { day: "numeric", month: "long", year: "numeric" }) : "";
   const plannedDate = entry?.scheduled_on ? displayDate(entry.scheduled_on, { day: "numeric", month: "long", year: "numeric" }) : "";
 
   return (
-    <div className="publication-control">
+    <div className="publication-control" id={prefix}>
       {entry?.status === "published" && (
         <p className="publication-state" role="status">
           Опубликовано {actualDate}{" "}
@@ -104,6 +95,13 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
       {entry?.status === "reserve" && (
         <p className="publication-state" role="status"><Link className="folder-inline-link" href="/schedule#schedule-reserve">В резерве</Link></p>
       )}
+      {active && <div className="mt-2 flex flex-wrap items-center gap-x-2">
+        <p className="text-sm">Способ публикации · {methodLabel ?? "не указан"}</p>
+        {compatible.length > 0 && <Button variant="ghost" disabled={pending}
+          onClick={() => open("method")}>
+          {methodLabel ? "Изменить способ" : "Выбрать способ"}
+        </Button>}
+      </div>}
       <div className="studio-actions">
         <Button variant="outline" disabled={pending} onClick={() => open("plan")}>
           {entry?.status === "published" ? "Запланировать снова" : entry ? "Изменить план" : "Запланировать"}
@@ -115,29 +113,23 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
       </div>
       {mode && (
         <form className="idea-form publication-form" onSubmit={handleSubmit}>
-          <label htmlFor={`${prefix}-date`}>{mode === "plan" ? "Дата в графике" : "Фактическая дата"}</label>
-          <input id={`${prefix}-date`} type="date" required value={date} disabled={pending}
-            min={mode === "plan" ? today : undefined} max={mode === "publish" ? today : undefined}
-            onChange={(event) => setDate(event.target.value)} />
-          {mode === "plan" && (
+          {mode !== "method" && <>
+            <label htmlFor={`${prefix}-date`}>{mode === "plan" ? "Дата в графике" : "Фактическая дата"}</label>
+            <input id={`${prefix}-date`} type="date" required value={date} disabled={pending}
+              min={mode === "plan" ? today : undefined} max={mode === "publish" ? today : undefined}
+              onChange={(event) => setDate(event.target.value)} />
+          </>}
+          {choosingMethod && (
             <>
               <label htmlFor={`${prefix}-method`}>Способ публикации</label>
               <select id={`${prefix}-method`} value={method ?? ""} disabled={pending}
                 onChange={(event) => setMethod(event.target.value ? event.target.value as PublicationMethod : null)}>
-                {entry
-                  ? <option value="">Способ не указан</option>
-                  : <option value="" disabled>Выберите способ</option>}
-                {methods.map((definition) => <option key={definition.method} value={definition.method}
-                  disabled={!isPublicationMethodCompatible(platform, definition.method, format)}>
-                  {definition.label}
-                </option>)}
+                <option value="" disabled>Выберите способ</option>
+                {compatible.map(({ method, label }) => <option key={method} value={method}>{label}</option>)}
               </select>
-              {method !== null && !isPublicationMethodCompatible(platform, method, format) && (
-                <p className="form-error">Способ несовместим с форматом «{formats[format]}».</p>
-              )}
-              {!entry && compatible.length === 0 && (
-                <p className="form-error">Для этого формата и площадки нет совместимого способа.</p>
-              )}
+              {mode === "method" && active?.status === "scheduled" &&
+                <p className="mt-1 text-xs text-muted-foreground">Дата и слот в графике сохранятся.</p>}
+              {compatible.length === 0 && <p className="form-error">Для этого формата и площадки нет совместимого способа.</p>}
             </>
           )}
           {mode === "publish" && (
@@ -151,7 +143,9 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
           <div className="form-actions">
             <Button variant="ghost" disabled={pending} onClick={() => setMode(null)}>Отмена</Button>
             {mode === "plan" && <Button variant="outline" disabled={pending} onClick={() => submit("plan", null)}>В резерв</Button>}
-            <Button type="submit" disabled={pending || !date}>{pending ? "Сохраняем…" : "Сохранить"}</Button>
+            <Button type="submit" disabled={pending || (mode !== "method" && !date) || (choosingMethod && !method)}>
+              {pending ? "Сохраняем…" : mode === "method" ? "Сохранить способ" : "Сохранить"}
+            </Button>
           </div>
         </form>
       )}

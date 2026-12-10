@@ -648,6 +648,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     const disabled = busy || editing || entry.status === "published";
     return <DraggableCard key={entry.id} entry={entry} disabled={disabled}
       actions={entry.status === "published" ? undefined : <>
+        <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
+          href={`/studio/${entry.item_id}?platform=${encodeURIComponent(entry.platform_key)}#publication-${encodeURIComponent(entry.platform_key)}`}>
+          Уточнить способ
+        </Link>
         <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled}
           onClick={(event) => openPicker(entry.id, entry.item_id, [entry.id], event.currentTarget)}>
           Выбрать слот

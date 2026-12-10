@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { isPastPublicationDate, publicationRequest, type Publication } from "@/lib/publications";
-import { isPublicationMethodCompatible } from "@/lib/publication-methods";
+import { isPublicationMethodCompatible, publicationMethodDefinition } from "@/lib/publication-methods";
 import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
-import { isSlotPositionOccupied, publicationFields, publicationWorkspace } from "@/lib/supabase/publications";
+import { fitsSlot, slotTargets } from "@/lib/schedule-template";
+import { isSlotPositionOccupied, publicationFields, publicationWorkspace, readScheduleTemplate } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
 import type { Format } from "@/lib/studio";
 
@@ -23,18 +24,52 @@ export async function savePublication(userId: string, input: unknown): Promise<{
     if (!workspace) return { error: unavailable };
     if (request.kind === "plan" && isPastPublicationDate(request.date, today)) return { error: "Прошедшие дни закрыты для планирования." };
     if (request.kind === "publish" && request.date > today) return { error: "Фактическая дата ещё не наступила." };
-    if (request.kind === "plan" && request.publicationMethod) {
-      const material = await supabase.from("content_items").select("format")
-        .eq("workspace_id", workspace).eq("id", request.itemId).maybeSingle<{ format: Format }>();
-      if (!material.data) return { error: unavailable };
-      if (!isPublicationMethodCompatible(request.platformKey, request.publicationMethod, material.data.format)) {
-        return { error: "Способ публикации несовместим с форматом материала и площадкой." };
-      }
-    }
+    const method = request.kind === "publish" ? undefined : request.publicationMethod;
     const match = () => supabase.from("publications").select(publicationFields)
       .eq("workspace_id", workspace).eq("id", request.id)
       .eq("item_id", request.itemId).eq("platform_key", request.platformKey)
       .maybeSingle<Publication>();
+    if (method) {
+      const material = await supabase.from("content_items").select("format")
+        .eq("workspace_id", workspace).eq("id", request.itemId).maybeSingle<{ format: Format }>();
+      if (!material.data) return { error: unavailable };
+      if (!isPublicationMethodCompatible(request.platformKey, method, material.data.format)) {
+        return { error: "Способ публикации несовместим с форматом материала и площадкой." };
+      }
+      if (request.kind === "method") {
+        const current = await match();
+        if (current.error) return { error: unavailable };
+        const entry = current.data;
+        if (!entry || entry.status === "published") return { error: conflict };
+        const alreadySaved = entry.publication_method === method &&
+          (entry.revision === request.revision || entry.revision === request.revision + 1);
+        if (alreadySaved) return { data: entry };
+        if (entry.revision !== request.revision) return { error: conflict };
+        if (entry.schedule_slot && entry.scheduled_on) {
+          const { slots } = await readScheduleTemplate(supabase, workspace);
+          const slot = slots.find(({ id }) => id === entry.schedule_slot);
+          const expected = slot && slotTargets(slot).find(({ platformKey }) => platformKey === request.platformKey)?.method;
+          if (slot && expected && expected !== method &&
+            fitsSlot(slot, entry.scheduled_on, material.data.format, request.platformKey, expected)) {
+            const label = publicationMethodDefinition(request.platformKey, expected)?.label;
+            return { error: `Для текущего слота выберите «${label}». Для другого способа выберите другой слот или верните выпуск в резерв.` };
+          }
+        }
+        const updated = await supabase.from("publications").update({
+          publication_method: method, revision: request.revision + 1, updated_at: new Date().toISOString(),
+        }).eq("workspace_id", workspace).eq("id", request.id).eq("item_id", request.itemId)
+          .eq("platform_key", request.platformKey).eq("revision", request.revision).in("status", ["reserve", "scheduled"])
+          .select(publicationFields).maybeSingle<Publication>();
+        if (updated.error?.code === "23505") return { error: "У материала уже есть активный выпуск с этим способом публикации." };
+        if (updated.error) return { error: unavailable };
+        if (!updated.data) return { error: conflict };
+        revalidatePath("/");
+        revalidatePath("/schedule");
+        revalidatePath(`/studio/${request.itemId}`);
+        return { data: updated.data };
+      }
+    }
+    if (request.kind === "method") return { error: unavailable };
     const fields = request.kind === "publish" ? {
       status: "published", published_on: request.date, published_url: request.url,
     } : {
@@ -42,12 +77,14 @@ export async function savePublication(userId: string, input: unknown): Promise<{
       ...(request.publicationMethod !== undefined ? { publication_method: request.publicationMethod } : {}),
     };
 
+    const keepsSlot = request.kind === "plan" && request.revision !== null && request.date &&
+      request.publicationMethod === undefined && (await match()).data?.scheduled_on === request.date;
     const result = request.revision === null
       ? await supabase.from("publications").insert({
         id: request.id, workspace_id: workspace, item_id: request.itemId, platform_key: request.platformKey, ...fields,
       }).select(publicationFields).maybeSingle<Publication>()
       : await supabase.from("publications").update({
-        ...fields, ...(request.kind === "plan" ? { schedule_slot: null, scheduled_time: null } : {}),
+        ...fields, ...(request.kind === "plan" && !keepsSlot ? { schedule_slot: null, scheduled_time: null } : {}),
         revision: request.revision + 1, updated_at: new Date().toISOString(),
       }).eq("workspace_id", workspace).eq("id", request.id).eq("item_id", request.itemId)
         .eq("platform_key", request.platformKey).eq("revision", request.revision).neq("status", "published")

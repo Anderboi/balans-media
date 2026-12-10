@@ -17,11 +17,12 @@ export const calendarDate = z.iso.date().refine((value) => !value.startsWith("00
 export function isPastPublicationDate(date: string | null, today: string) {
   return date !== null && date < today;
 }
+const publicationRevision = z.number().int().min(0).max(2_147_483_646);
 const publicationFields = z.object({
   id: z.uuid(),
   itemId: z.uuid(),
   platformKey: z.string().regex(/^[a-z][a-z0-9_]{0,47}$/),
-  revision: z.number().int().min(0).max(2_147_483_646).nullable(),
+  revision: publicationRevision.nullable(),
 });
 
 export const publicationRequest = z.discriminatedUnion("kind", [
@@ -30,6 +31,9 @@ export const publicationRequest = z.discriminatedUnion("kind", [
     publicationMethod: z.enum(publicationMethodKeys).nullable().optional(),
   }),
   publicationFields.extend({ kind: z.literal("publish"), date: calendarDate, url: httpsLinkSchema }),
+  publicationFields.extend({
+    kind: z.literal("method"), revision: publicationRevision, publicationMethod: z.enum(publicationMethodKeys),
+  }),
 ]);
 
 export type Publication = {
