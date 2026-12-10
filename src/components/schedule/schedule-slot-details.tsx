@@ -14,6 +14,7 @@ import type { ScheduleSlot } from "@/lib/schedule-template";
 import { formats } from "@/lib/studio";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategoryBadge, scheduleGroupCategory } from "./schedule-content-category";
+import { PublishedReleaseDetails } from "./published-release-details";
 import { ScheduleReleaseStatus } from "./schedule-release-status";
 
 type ScheduleSlotDetailsProps = {
@@ -95,12 +96,15 @@ export function ScheduleSlotDetails({
                   {formats[group.format]} · {platformCountLabel(group.platformKeys.length)}
                 </p>
                 <ul className="mt-1 space-y-1">
-                  {group.releases.map((release) => <li key={release.id}
-                    className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-                    <PlatformLabel label={publicationLabel(release.platform_key, release.publication_method, release.platform.label)}
-                      platformKey={release.platform_key} />
-                    <ScheduleReleaseStatus status={release.status} />
-                  </li>)}
+                  {group.releases.map((release) => {
+                    const label = publicationLabel(release.platform_key, release.publication_method, release.platform.label);
+                    return <li key={release.id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                      <PlatformLabel label={label} platformKey={release.platform_key} />
+                      {release.status === "published"
+                        ? <PublishedReleaseDetails entry={release} platformLabel={label} showStatus />
+                        : <ScheduleReleaseStatus status={release.status} />}
+                    </li>;
+                  })}
                 </ul>
               </div>
             </div>

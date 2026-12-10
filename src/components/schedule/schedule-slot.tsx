@@ -87,10 +87,10 @@ export function ScheduleSlot({
               {completion.freePlatforms.length === completion.totalPlatforms ? "Свободный слот" : `Свободно: ${missing.join(", ")}`}
             </span>
             <div className="flex flex-wrap items-center gap-1">
-              {onRegister && <button type="button" aria-label={`Уже опубликовано · ${slot.title}`}
+              {onRegister && <button type="button" aria-label={`Записать публикацию · ${slot.title}`}
                 onClick={onRegister}
                 className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/20 md:min-h-8">
-                Уже опубликовано
+                Записать публикацию
               </button>}
               {!past && <button type="button" disabled={disabled} aria-expanded={assigning}
                 onClick={(event) => onAssign(event.currentTarget)}

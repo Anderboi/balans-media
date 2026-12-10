@@ -1,24 +1,25 @@
-import { Check, GripVertical, MoreHorizontal } from "lucide-react";
+import { GripVertical, MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import { PlatformLabel } from "@/components/ui/platform-label";
 import { publicationLabel } from "@/lib/publication-methods";
-import { platformCountLabel, releaseCountLabel, type GroupPlatform, type MaterialGroup } from "@/lib/schedule-grouping";
+import { releaseCountLabel, type GroupPlatform, type MaterialGroup } from "@/lib/schedule-grouping";
 import { formats } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleGroupCategory } from "./schedule-content-category";
 import { ScheduleReleaseStatus } from "./schedule-release-status";
+import { PublishedReleaseDetails } from "./published-release-details";
 
 type DragRef = (element: Element | null) => void;
 
 type ScheduleGroupCardProps = {
   group: MaterialGroup;
-  variant: "reserve" | "nested" | "overlay";
-  dragRef: DragRef;
-  handleRef: DragRef;
+  variant: "reserve" | "nested" | "overlay" | "outside";
+  dragRef?: DragRef;
+  handleRef?: DragRef;
   isDragging?: boolean;
   disabled?: boolean;
   primaryAction?: ReactNode;
@@ -40,19 +41,8 @@ function PlatformList({ platforms, className }: { platforms: GroupPlatform[]; cl
   </div>;
 }
 
-function GroupStatus({ group }: { group: MaterialGroup }) {
-  if (group.allPublished) {
-    return <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-success">
-      <Check size={12} aria-hidden="true" />Опубликовано
-    </span>;
-  }
-  return <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-muted-foreground">
-    <Check size={12} aria-hidden="true" />Назначено
-  </span>;
-}
-
 function DragHandle({ handleRef, group, disabled, describedBy }: {
-  handleRef: DragRef;
+  handleRef?: DragRef;
   group: MaterialGroup;
   disabled: boolean;
   describedBy?: string;
@@ -136,25 +126,26 @@ export function ScheduleGroupCard({
   return <li ref={dragRef} data-dragging={isDragging || undefined}
     className={cn("rounded-control border p-2", surface.border, surface.background, isDragging && "opacity-0")}>
     <div className="flex items-start gap-2">
-      <DragHandle handleRef={handleRef} group={group} disabled={disabled} describedBy="schedule-drag-instructions" />
+      {group.movable.length > 0 && <DragHandle handleRef={handleRef} group={group} disabled={disabled}
+        describedBy="schedule-drag-instructions" />}
       <ScheduleCategoryIcon category={category} className="size-7 rounded-control" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
             href={`/studio/${group.itemId}`}>{group.title}</Link>
-          <GroupStatus group={group} />
+          {group.allPublished && <ScheduleReleaseStatus status="published" />}
         </div>
-        <p className="mt-0.5 text-[11px] text-muted-foreground">
-          {platformCountLabel(group.platformKeys.length)}
-          {group.movable.length < count && ` · опубликовано: ${count - group.movable.length} · не переносится`}
-        </p>
-        <ul className="mt-1 space-y-1">
-          {group.releases.map((release) => <li key={release.id}
-            className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <PlatformLabel label={publicationLabel(release.platform_key, release.publication_method, release.platform.label)}
-              platformKey={release.platform_key} />
-            <ScheduleReleaseStatus status={release.status} />
-          </li>)}
+        {variant === "outside" && <p className="mt-0.5 text-xs text-muted-foreground">{formats[group.format]}</p>}
+        <ul className="mt-1 divide-y divide-border/60">
+          {group.releases.map((release) => {
+            const label = publicationLabel(release.platform_key, release.publication_method, release.platform.label);
+            return <li key={release.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 py-1">
+              <PlatformLabel label={label} platformKey={release.platform_key} />
+              {release.status === "published"
+                ? <PublishedReleaseDetails entry={release} platformLabel={label} showStatus={!group.allPublished} />
+                : <ScheduleReleaseStatus status={release.status} />}
+            </li>;
+          })}
         </ul>
         {(menu || individuals || picker) && <div className="mt-1">
           {menu && <GroupMenu>{menu}</GroupMenu>}

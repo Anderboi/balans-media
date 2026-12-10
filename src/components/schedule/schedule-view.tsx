@@ -623,7 +623,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     const isExpanded = expanded.has(dragId);
     const scheduledIds = group.scheduled.map((release) => release.id);
     return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="nested" disabled={disabled}
-      menu={<>
+      menu={!group.allPublished ? <>
         <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
           href={`/studio/${group.itemId}`}>Открыть материал</Link>
         <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled || !group.movable.length}
@@ -638,8 +638,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           onClick={() => toggleExpanded(dragId)}>
           {isExpanded ? "Скрыть выпуски" : "Отдельные выпуски"}
         </Button>
-      </>}
-      individuals={isExpanded ? group.releases.map((release) => releaseRow(release)) : undefined}
+      </> : undefined}
+      individuals={isExpanded && !group.allPublished ? group.releases.map((release) => releaseRow(release)) : undefined}
       picker={picker?.sourceId === dragId ? pickerElement() : undefined}
     />;
   }
@@ -788,12 +788,17 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
                     && fitsSlot(slot, day, entry.material.format, entry.platform_key, entry.publication_method ?? null)));
                   const visibleOutside = filter === "all" ? outside : [];
+                  const publishedOutside = groupByMaterial(visibleOutside.filter((entry) => entry.status === "published"));
+                  const outsideCards = [
+                    ...publishedOutside.map((group) => <ScheduleGroupCard key={group.itemId} group={group} variant="outside" />),
+                    ...visibleOutside.filter((entry) => entry.status === "scheduled").map(outsideCard),
+                  ];
                   if (filter !== "all" && visibleTargets.length === 0) return null;
                   return <ScheduleDay key={day} date={day} weekday={weekdays[index]} isToday={day === today} isPast={past}
                     completion={completion}
                     isEmpty={dayTargets.length === 0 && visibleOutside.length === 0}
                     emptyDescription={index === 6 ? "Резерв, аналитика и подготовка следующей недели" : undefined}
-                    outside={visibleOutside.length ? visibleOutside.map((entry) => outsideCard(entry)) : undefined}>
+                    outside={outsideCards.length ? outsideCards : undefined}>
                     {visibleTargets.map((target) => {
                       const { slot } = target;
                       const slotState = slotCompletion(slot, day, latest);

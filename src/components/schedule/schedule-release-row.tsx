@@ -4,6 +4,7 @@ import { PlatformLabel } from "@/components/ui/platform-label";
 import { publicationLabel } from "@/lib/publication-methods";
 import type { PublicationEntry } from "@/lib/publications";
 import { formats } from "@/lib/studio";
+import { PublishedReleaseDetails } from "./published-release-details";
 import { ScheduleReleaseStatus } from "./schedule-release-status";
 
 type ScheduleReleaseRowProps = {
@@ -29,9 +30,7 @@ export function ScheduleReleaseRow({ entry, actions, picker }: ScheduleReleaseRo
       <span aria-hidden="true">·</span>
       <span>{formats[entry.material.format]}</span>
     </div>
-    {entry.status === "published" && <p className="mt-1 text-[11px] text-muted-foreground">
-      Опубликованный выпуск остаётся в графике и не переносится.
-    </p>}
+    {entry.status === "published" && <PublishedReleaseDetails entry={entry} platformLabel={label} />}
     {actions && <div className="mt-1 flex flex-wrap items-center gap-1">{actions}</div>}
     {picker && <div className="mt-1">{picker}</div>}
   </div>;
