@@ -26,12 +26,13 @@ type ScheduleSlotProps = {
   assigning?: boolean;
   onAssign: (trigger: HTMLButtonElement) => void;
   assignmentPicker?: ReactNode;
+  onRegister?: () => void;
 };
 
 export function ScheduleSlot({
   slot, category, formatLabel, platforms, completion, publications,
   dropState, isDropTarget, disabled, past, selected = false, onSelect, dropRef,
-  assigning = false, onAssign, assignmentPicker,
+  assigning = false, onAssign, assignmentPicker, onRegister,
 }: ScheduleSlotProps) {
   const badge = scheduleCategoryBadge(slot.title, slot.format, category, formatLabel);
   const stateClass = isDropTarget ? "border-s-foreground bg-foreground/5 ring-1 ring-inset ring-foreground/25"
@@ -85,12 +86,18 @@ export function ScheduleSlot({
               <Plus size={13} aria-hidden="true" />
               {completion.freePlatforms.length === completion.totalPlatforms ? "Свободный слот" : `Свободно: ${missing.join(", ")}`}
             </span>
-            {past ? <span className="text-xs text-muted-foreground">Недоступно</span>
-              : <button type="button" disabled={disabled} aria-expanded={assigning}
+            <div className="flex flex-wrap items-center gap-1">
+              {onRegister && <button type="button" aria-label={`Уже опубликовано · ${slot.title}`}
+                onClick={onRegister}
+                className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/20 md:min-h-8">
+                Уже опубликовано
+              </button>}
+              {!past && <button type="button" disabled={disabled} aria-expanded={assigning}
                 onClick={(event) => onAssign(event.currentTarget)}
                 className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 md:min-h-8">
                 {assigning ? "Отмена" : "Назначить"}
               </button>}
+            </div>
           </div>
           {assigning && assignmentPicker}
         </div>}

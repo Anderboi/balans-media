@@ -1,7 +1,7 @@
 "use client";
 
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { ArrowLeft, ArrowRight, Trash2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -26,6 +26,7 @@ import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
 import { ScheduleGroupCard } from "./schedule-group-card";
 import { SchedulePublicationCard } from "./schedule-publication-card";
+import { SchedulePublicationDialog, type RegistrationSlot } from "./schedule-publication-dialog";
 import { ScheduleReleaseRow } from "./schedule-release-row";
 import { ScheduleReserve } from "./schedule-reserve";
 import { ScheduleReservePicker, type ReserveMaterialOption } from "./schedule-reserve-picker";
@@ -115,6 +116,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [filter, setFilter] = useState<ScheduleFilter>("all");
   const filterBeforeDrag = useRef<ScheduleFilter | undefined>(undefined);
   const [dragFilterNote, setDragFilterNote] = useState(false);
+  const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [removing, setRemoving] = useState<PublicationEntry>();
   const [removeError, setRemoveError] = useState("");
@@ -719,6 +721,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
           </nav>
         </div>
+        {!failed && !editing && <Button variant="outline" className="mt-3" disabled={busy}
+          onClick={() => setRegistration({})}>
+          <Check size={16} aria-hidden="true" /> Отметить внеплановую публикацию
+        </Button>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
           {message && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
           {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy}
@@ -824,6 +830,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                             dropRef={ref}
                             assigning={isAssigning}
                             onAssign={() => toggleAssignment(slot.id, day)}
+                            onRegister={busy || moving || !slotState.freePlatforms.length ? undefined : () => setRegistration({
+                              target: { ...target, revision: currentTemplate.revision, freePlatforms: slotState.freePlatforms },
+                            })}
                             assignmentPicker={isAssigning ? <ScheduleReservePicker
                               options={assignmentOptions}
                               value={assignmentChoice}
@@ -965,6 +974,15 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </Button>
       </div>
     </dialog>
+    {registration && <SchedulePublicationDialog userId={userId} today={today} platforms={platforms}
+      target={registration.target} onClose={() => setRegistration(undefined)} onSaved={(calendarDay) => {
+        setRegistration(undefined);
+        applyFilter("all");
+        setMessage({ text: "Публикация зарегистрирована." });
+        const calendarWeek = weekStart(calendarDay);
+        if (calendarWeek !== start) router.push(`/schedule?week=${calendarWeek}`);
+        else router.refresh();
+      }} />}
     <DragOverlay>
       {(source) => {
         const key = String(source.id);
