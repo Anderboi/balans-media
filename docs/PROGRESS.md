@@ -340,3 +340,14 @@ F02 ожидает визуального согласования. После �
 - SQL-тест не выполнялся: в окружении нет PostgreSQL/Docker. `FOR SHARE` под `authenticated`, `constraint_name` для unique-индексов и транзакционный откат остаются неподтверждёнными; mock-тест не считается доказательством отката. Миграция статически исправлена, но к применению не готова до успешного SQL-прогона на изолированной БД.
 - Прошли `npm run typecheck`, `npm run lint`, `npm test` (288) и `npm run build`. Отчёт — [UI-02E.2B.1C-ATOMIC-SCHEDULING-REVIEW.md](UI-02E.2B.1C-ATOMIC-SCHEDULING-REVIEW.md).
 - SQL hotfix: `IF CASE ... END` и `OR CASE ... END` в PL/pgSQL заключены в скобки (PostgreSQL 17.12, `42601`); интеграционный тест больше не пишет JSON-объект в `schedule_template` — CHECK допускает только массив или NULL.
+
+## 10 декабря 2026 · HOTFIX-VIDEO-01 — MP4 Export Diagnostics
+
+- Общее сообщение «Браузер не поддерживает MP4…» заменено структурированной диагностикой: WebCodecs, secure context, H.264, AAC, разрешение, FPS, bitrate, sampleRate, аудиодорожки, WebGL, контейнер, output target и ошибка фактического рендера.
+- `hasAudio` стал шаблонно-зависимым: видео-звук учитывается у Material Editorial V1 и Interior Showcase (включая secondary video); у V2, Materials, Clay Story и Universal видео всегда muted. Ролики без звука идут с `muted: true`, AAC получает статус «skipped» и не блокирует экспорт.
+- `canRenderMediaOnWeb` и `renderMediaOnWeb` получают одинаковые контейнер, кодеки, muted, размеры и bitrate; sampleRate 48 000 передаётся в рендер. `canRenderMediaOnWeb` не принимает FPS/sampleRate — они проверяются отдельно.
+- В Studio добавлен блок «Технические детали экспорта» с копируемым текстом и кнопкой копирования; ошибка не очищает монтаж, черновик и настройки. Звук не отключается автоматически, MP4 не заменяется на WebM.
+- Добавлено 10 тестов `tests/video-export-diagnostics.test.ts`; всего 298 тестов.
+- Реальный harness: MP4 без музыки — 164 455 байт, с музыкой — 221 841 байт (Chrome/Chromium). После удаления `AudioEncoder` экспорт с музыкой успешен; при удалении `VideoEncoder` диагностика назвала WebCodecs. Исходную пользовательскую ошибку воспроизвести не удалось.
+- Предложена архитектура локального резервного экспорта через `@remotion/renderer` + FFmpeg без реализации. Снимки — [docs/assets/hotfix-video-01](assets/hotfix-video-01); отчёт — [HOTFIX-VIDEO-01-MP4-DIAGNOSTICS.md](HOTFIX-VIDEO-01-MP4-DIAGNOSTICS.md).
+- Прошли `npm run typecheck`, `npm run lint`, `npm test` (298) и `npm run build`.

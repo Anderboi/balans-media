@@ -4,10 +4,22 @@ import type { VideoProps } from "./clay-story";
 import { calculateVideoMetadata, videoComposition, videoDimensions } from "./registry";
 import { prepareSceneTypography } from "./scene-typography";
 import { missingAssets } from "../lib/video/edit-plan";
+import {
+  diagnoseExport, ExportDiagnosticError, planHasAudio, type ExportBitrate, type ExportEnvironment,
+} from "./export-diagnostics";
 
 export type RenderProvider<Output> = {
   render: (input: VideoProps, signal: AbortSignal, onProgress: (ratio: number) => void) => Promise<Output>;
 };
+
+function browserEnvironment(): ExportEnvironment {
+  return {
+    secureContext: typeof window !== "undefined" ? window.isSecureContext : false,
+    videoEncoder: typeof VideoEncoder !== "undefined",
+    audioEncoder: typeof AudioEncoder !== "undefined",
+    userAgent: typeof navigator !== "undefined" ? navigator.userAgent : undefined,
+  };
+}
 
 export const browserRenderProvider: RenderProvider<Blob> = {
   async render(input, signal, onProgress) {
@@ -23,10 +35,34 @@ export const browserRenderProvider: RenderProvider<Blob> = {
     signal.throwIfAborted();
     const { canRenderMediaOnWeb, renderMediaOnWeb } = await import("@remotion/web-renderer");
     const { width, height } = input.plan;
-    const hasAudio = input.plan.audio.length > 0 || input.plan.scenes.some(({ kind, volume }) => kind === "video" && (volume ?? 0) > 0);
+    const hasAudio = planHasAudio(input.plan);
     const encoding = { container: "mp4", videoCodec: "h264", audioCodec: "aac", muted: !hasAudio } as const;
-    const check = await canRenderMediaOnWeb({ ...encoding, width, height });
-    if (!check.canRender) throw new Error("Браузер не поддерживает MP4 с этими параметрами. Нужна поддержка H.264 и AAC в WebCodecs.");
+    // Material V2 and Interior have always exported with these quality settings.
+    // Other templates use Remotion defaults; sampleRate is 48 kHz in both cases.
+    const quality: ExportBitrate = input.plan.materialsV2 || input.plan.interior
+      ? { videoBitrate: 12_000_000, audioBitrate: 192_000, sampleRate: 48_000 }
+      : { sampleRate: 48_000 };
+    const bitrate = quality;
+    const environment = browserEnvironment();
+    let check: Awaited<ReturnType<typeof canRenderMediaOnWeb>>;
+    try {
+      // Keep the preview and the real render on the same container, codecs,
+      // dimensions, mute flag and bitrates. canRenderMediaOnWeb does not accept
+      // fps or sampleRate; diagnoseExport checks those separately.
+      check = await canRenderMediaOnWeb({
+        ...encoding, width, height,
+        ...(quality.videoBitrate ? { videoBitrate: quality.videoBitrate } : {}),
+        ...(quality.audioBitrate ? { audioBitrate: quality.audioBitrate } : {}),
+      });
+    } catch (error) {
+      throw new ExportDiagnosticError(diagnoseExport({
+        plan: input.plan, hasAudio, environment, bitrate, error,
+      }));
+    }
+    const precheck = diagnoseExport({
+      plan: input.plan, hasAudio, environment, check, bitrate,
+    });
+    if (!check.canRender || !precheck.ok) throw new ExportDiagnosticError(precheck);
     const fonts = input.plan.fonts;
     if (fonts) {
       const intro = videoFonts[fonts.intro];
@@ -43,14 +79,20 @@ export const browserRenderProvider: RenderProvider<Blob> = {
       signal.throwIfAborted();
     }
     const template = videoComposition(input.plan);
-    const result = await renderMediaOnWeb({
-      ...encoding, signal, onProgress: ({ progress }) => onProgress(progress), inputProps: input,
-      ...(input.plan.materialsV2 || input.plan.interior ? { sampleRate: 48000, audioBitrate: 192_000, videoBitrate: 12_000_000 } : {}),
-      composition: {
-        id: template.id, component: template.component, defaultProps: input,
-        ...videoDimensions(input.plan), calculateMetadata: calculateVideoMetadata,
-      },
-    });
-    return result.getBlob();
+    try {
+      const result = await renderMediaOnWeb({
+        ...encoding, ...quality, signal, onProgress: ({ progress }) => onProgress(progress), inputProps: input,
+        composition: {
+          id: template.id, component: template.component, defaultProps: input,
+          ...videoDimensions(input.plan), calculateMetadata: calculateVideoMetadata,
+        },
+      });
+      return await result.getBlob();
+    } catch (error) {
+      if (signal.aborted) throw error;
+      throw new ExportDiagnosticError(diagnoseExport({
+        plan: input.plan, hasAudio, environment, check, bitrate, error,
+      }));
+    }
   },
 };

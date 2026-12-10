@@ -30,6 +30,7 @@ import { platformGuideDisclaimer, safeZoneHints, safeZoneLabels, safeZoneModes, 
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import { templateChoiceItems } from "@/lib/video/template-visibility";
 import { browserRenderProvider } from "@/video/browser-renderer";
+import { ExportDiagnosticError } from "@/video/export-diagnostics";
 import { motionTemplates, videoComposition } from "@/video/registry";
 import { prepareEditorialTypography } from "@/video/editorial-typography";
 import { prepareInteriorTypography } from "@/video/interior-typography";
@@ -115,7 +116,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const [restoring, setRestoring] = useState(true);
   const [draftCandidate, setDraftCandidate] = useState<LocalDraft<VideoProject>>();
   const [assembly, setAssembly] = useState<Assembly>();
-  const [notice, setNotice] = useState<{ text: string; error?: boolean }>();
+  const [notice, setNotice] = useState<{ text: string; error?: boolean; details?: string }>();
+  const [detailsCopied, setDetailsCopied] = useState(false);
   const [working, setWorking] = useState(false);
   const [progress, setProgress] = useState<number>();
   const [finished, setFinished] = useState<{ blob: Blob; project: VideoProject }>();
@@ -225,7 +227,10 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     return () => window.removeEventListener("beforeunload", warn);
   }, [draft, saved, progress]);
 
-  function report(text: string, error = false) { setNotice({ text, error }); }
+  function report(text: string, error = false, details?: string) {
+    setNotice({ text, error, details });
+    setDetailsCopied(false);
+  }
 
   async function restoreDraft() {
     if (!draftCandidate) return;
@@ -262,7 +267,11 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     try {
       await task();
     } catch (error) {
-      report(error instanceof Error ? error.message : "Операция не завершилась.", true);
+      if (error instanceof ExportDiagnosticError) {
+        report(`${error.message} Монтаж и настройки не изменены.`, true, error.diagnostics.technical);
+      } else {
+        report(error instanceof Error ? error.message : "Операция не завершилась.", true);
+      }
     } finally {
       pending.current = false;
       setWorking(false);
@@ -589,7 +598,25 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
           {progress !== undefined && <Button variant="ghost" onClick={() => abort.current?.abort()}>Отменить рендер</Button>}
         </div>
         {progress !== undefined && <progress aria-label="Ход рендеринга" value={progress} max={1} />}
-        {notice && <p className={notice.error ? "form-error" : "muted"} role={notice.error ? "alert" : "status"}>{notice.text}</p>}
+        {notice && <div>
+          <p className={notice.error ? "form-error" : "muted"} role={notice.error ? "alert" : "status"}>{notice.text}</p>
+          {notice.details && <details className="mt-2">
+            <summary className="cursor-pointer text-xs font-medium text-foreground">Технические детали экспорта</summary>
+            <textarea readOnly value={notice.details} rows={12} spellCheck={false}
+              aria-label="Технические детали экспорта"
+              className="mt-1 w-full rounded-control border border-border bg-muted/30 p-2 font-mono text-xs text-foreground" />
+            <div className="mt-1 flex flex-wrap items-center gap-2">
+              <Button variant="ghost" onClick={() => {
+                const details = notice.details;
+                if (!details || !navigator.clipboard) return;
+                void navigator.clipboard.writeText(details)
+                  .then(() => setDetailsCopied(true))
+                  .catch(() => setDetailsCopied(false));
+              }}>{detailsCopied ? "Скопировано" : "Копировать детали"}</Button>
+              <span className="text-xs text-muted-foreground">Текст можно выделить и скопировать вручную.</span>
+            </div>
+          </details>}
+        </div>}
         {finished && <div className="studio-actions montage-controls">
           <Button variant="ghost" onClick={() => download(finished.blob)}>Скачать MP4</Button>
           <Button variant="ghost" disabled={working || autosave.saving || finished.project !== draft}
