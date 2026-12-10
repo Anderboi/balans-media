@@ -27,7 +27,7 @@ export default async function MaterialPage({ params, searchParams }: {
   if (!workspace) notFound();
   const item = await readMaterial(supabase, workspace, id.data);
   if (!item) notFound();
-  const [platforms, variants, publications, packageInfo, idea] = await Promise.all([
+  const [platforms, variants, { publications, publishedPlatforms }, packageInfo, idea] = await Promise.all([
     readPlatforms(supabase), readVariants(supabase, workspace, item.id),
     readMaterialPublications(supabase, workspace, item.id),
     item.package_id ? supabase.from("content_packages").select("id,title,folder_name").eq("workspace_id", workspace)
@@ -50,7 +50,7 @@ export default async function MaterialPage({ params, searchParams }: {
     <Workspace section="studio" pageTitle={item.title} cloud={cloud}>
       <StudioNav current="videos" />
       <MaterialEditor key={item.id} userId={identity.id} material={material} platforms={platforms} variants={variants}
-        publications={publications} today={today} openPlatform={openPlatform}
+        publications={publications} publishedPlatforms={publishedPlatforms} today={today} openPlatform={openPlatform}
         videoOutput={montage?.output?.path} videoPreviewAsset={previewAsset}
         packageTitle={packageInfo?.data?.title}
         packageFolder={packageInfo?.data ? studioPackageFolder(packageInfo.data) : undefined} ideaTitle={idea?.title} />

@@ -57,14 +57,18 @@ export async function readScheduleTemplate(supabase: Client, workspaceId: string
 
 export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string) {
   const list = new Map<string, Publication>();
+  const publishedPlatforms = new Set<string>();
   for (const status of ["reserve", "scheduled", "published"] as const) {
     const { data, error } = await supabase.from("publications").select(publicationFields)
       .eq("workspace_id", workspace).eq("item_id", itemId).eq("status", status)
       .order("updated_at", { ascending: false }).order("id", { ascending: false }).returns<Publication[]>();
     if (error) throw error;
-    for (const row of data) if (!list.has(row.platform_key)) list.set(row.platform_key, row);
+    for (const row of data) {
+      if (!list.has(row.platform_key)) list.set(row.platform_key, row);
+      if (status === "published") publishedPlatforms.add(row.platform_key);
+    }
   }
-  return [...list.values()];
+  return { publications: [...list.values()], publishedPlatforms: [...publishedPlatforms] };
 }
 
 type Query = { kind: "schedule"; from: string; to: string } | { kind: "archive" };

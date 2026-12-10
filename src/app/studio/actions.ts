@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
 import { isPublicationMethodCompatible } from "@/lib/publication-methods";
-import { changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
+import { changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, removeVariantSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
 import { conflictMessage, materialUpdateFields, saveFailureMessage, unexpectedMessage, validationErrorMessage } from "@/lib/studio-save";
 import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
 import { clientFor } from "@/lib/supabase/server";
@@ -192,6 +192,30 @@ export async function saveStudioMaterial(userId: string, input: unknown) {
   }
 }
 
+export async function removeStudioVariant(userId: string, input: unknown) {
+  const parsed = removeVariantSchema.safeParse(input);
+  if (!parsed.success) return { error: "Подтвердите удаление площадки." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: sessionError };
+  const { itemId, platform, revision, createdAt } = parsed.data;
+  const unavailable = "Не удалось удалить площадку. Попробуйте ещё раз.";
+  try {
+    const { data, error } = await supabase.rpc("delete_studio_platform", {
+      material_id: itemId, selected_platform: platform, expected_revision: revision, expected_created_at: createdAt,
+    });
+    if (error?.code === "PGRST202") return { error: "Удаление сохранённых площадок станет доступно после обновления базы." };
+    if (error) return { error: unavailable };
+    if (data === "published") return { error: "У этой площадки есть опубликованные выпуски в архиве." };
+    if (data === "changed") return { error: conflictMessage };
+    if (data === "access_denied") return { error: sessionError };
+    if (data !== "deleted" && data !== "missing") return { error: unavailable };
+    for (const path of ["/", "/studio", `/studio/${itemId}`, "/schedule"]) revalidatePath(path);
+    return { error: null };
+  } catch {
+    return { error: unavailable };
+  }
+}
+
 export async function saveStudioVariant(userId: string, input: unknown) {
   const parsed = saveVariantSchema.safeParse(input);
   if (!parsed.success) return { error: badInput };
@@ -203,15 +227,16 @@ export async function saveStudioVariant(userId: string, input: unknown) {
     if (!workspaceId) return { error: sessionError };
     const fields = { text_body: variant.text, hashtags: variant.hashtags };
     if (variant.revision === null) {
-      const { error } = await supabase.from("content_variants").insert({
+      const { data, error } = await supabase.from("content_variants").insert({
         workspace_id: workspaceId, item_id: variant.itemId, platform_key: variant.platform, ...fields,
-      });
-      return { error: error ? saveFailureMessage(error) : null };
+      }).select("created_at").single<{ created_at: string }>();
+      return error ? { error: saveFailureMessage(error) } : { error: null, createdAt: data.created_at };
     }
+    if (!variant.createdAt) return { error: conflictMessage };
     const { data, error } = await supabase.from("content_variants").update({
       ...fields, revision: variant.revision + 1, updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspaceId).eq("item_id", variant.itemId).eq("platform_key", variant.platform)
-      .eq("revision", variant.revision).select("revision").maybeSingle();
+      .eq("revision", variant.revision).eq("created_at", variant.createdAt).select("revision").maybeSingle();
     if (error) return { error: saveFailureMessage(error) };
     return data ? { error: null } : { error: conflictMessage };
   } catch {

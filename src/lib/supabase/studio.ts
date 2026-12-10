@@ -63,7 +63,7 @@ export async function readPlatforms(supabase: Client) {
 }
 
 export async function readVariants(supabase: Client, workspaceId: string, itemId: string) {
-  const { data, error } = await supabase.from("content_variants").select("platform_key,revision,text_body,hashtags")
+  const { data, error } = await supabase.from("content_variants").select("platform_key,revision,text_body,hashtags,created_at")
     .eq("workspace_id", workspaceId).eq("item_id", itemId).returns<StudioVariant[]>();
   if (error) throw error;
   return data;

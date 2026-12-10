@@ -3,7 +3,7 @@
 import type { JSONContent } from "@tiptap/core";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
+import { removeStudioVariant, saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
 import { ArticleEditor } from "@/components/studio/article-editor";
 import { SlideList, StoredSlidePreview } from "@/components/studio/carousel-files";
 import { PublicationControl } from "@/components/studio/publication-control";
@@ -18,17 +18,25 @@ import { documentFromNote, formats, type Format, type Platform, type Readiness, 
 import { networkMessage } from "@/lib/studio-save";
 import type { VideoAsset } from "@/lib/video/model";
 
-function VariantEditor({ userId, itemId, platform, format, initial, publication, today, allowEmpty, expanded }: {
+function VariantEditor({ userId, itemId, platform, format, initial, publication, today, allowEmpty, expanded, hasHistory, onRemove }: {
   userId: string; itemId: string; platform: Platform; format: Format; initial?: StudioVariant;
   publication?: Publication; today: string; allowEmpty: boolean; expanded: boolean;
+  hasHistory: boolean; onRemove: () => void;
 }) {
   const [text, setText] = useState(initial?.text_body ?? "");
   const [hashtags, setHashtags] = useState(initial?.hashtags ?? "");
   const [revision, setRevision] = useState<number | null>(initial?.revision ?? null);
+  const [createdAt, setCreatedAt] = useState(initial?.created_at);
   const [entry, setEntry] = useState(publication);
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
+  const removeDialog = useRef<HTMLDialogElement>(null);
+  const deleting = useRef(false);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState("");
   const key = `variant-${platform.key}`;
+  const label = publicationLabel(platform.key, entry?.publication_method, platform.label);
+  const archived = hasHistory || entry?.status === "published";
   const scheduleLabel = entry?.status === "scheduled" && entry.scheduled_on
     ? `В графике · ${displayDate(entry.scheduled_on, { day: "numeric", month: "short" })}`
     : entry?.status === "published" ? "Опубликовано" : entry?.status === "reserve" ? "В резерве"
@@ -38,16 +46,40 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
     setPending(true);
     setFeedback(undefined);
     try {
-      const result = await saveStudioVariant(userId, { itemId, platform: platform.key, revision, text, hashtags });
+      const result = await saveStudioVariant(userId, { itemId, platform: platform.key, revision, createdAt, text, hashtags });
       if (result.error) setFeedback({ text: result.error, error: true });
       else {
         setRevision(revision === null ? 0 : revision + 1);
+        if (result.createdAt) setCreatedAt(result.createdAt);
         setFeedback({ text: "Площадка сохранена." });
       }
     } catch {
         setFeedback({ text: "Не удалось сохранить площадку.", error: true });
     } finally {
       setPending(false);
+    }
+  }
+
+  async function remove() {
+    if (deleting.current || pending || archived) return;
+    deleting.current = true;
+    setRemoving(true);
+    setRemoveError("");
+    try {
+      if (revision !== null) {
+        const result = await removeStudioVariant(userId, { itemId, platform: platform.key, revision, createdAt, confirmed: true });
+        if (result.error) {
+          setRemoveError(result.error);
+          return;
+        }
+      }
+      removeDialog.current?.close();
+      onRemove();
+    } catch {
+      setRemoveError("Не удалось удалить площадку. Попробуйте ещё раз.");
+    } finally {
+      deleting.current = false;
+      setRemoving(false);
     }
   }
 
@@ -62,7 +94,7 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
 
   return (
     <details id={key} className="platform-details" open={expanded || !initial}>
-      <summary><strong>{entry?.publication_method ? publicationLabel(platform.key, entry.publication_method, platform.label) : platform.label}</strong><span>{scheduleLabel}</span></summary>
+      <summary><strong>{label}</strong><span>{scheduleLabel}</span></summary>
       <div className="idea-form variant-form">
         <label htmlFor={`${key}-text`}>Текст публикации</label>
         <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => setText(event.target.value)} />
@@ -83,13 +115,40 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
       </div>
       {revision !== null && <PublicationControl userId={userId} itemId={itemId} platform={platform.key} format={format}
         today={today} entry={entry} onChange={setEntry} />}
+      {archived ? <p className="mt-2 text-xs text-muted-foreground">У площадки есть опубликованные выпуски в архиве.</p>
+        : <div className="mt-2">
+          <Button variant="ghost" className="text-destructive hover:bg-destructive/10" disabled={pending || removing}
+            onClick={() => {
+              setRemoveError("");
+              removeDialog.current?.showModal();
+            }}>
+            Удалить площадку
+          </Button>
+          <dialog ref={removeDialog} className="idea-dialog removal-dialog"
+            aria-labelledby={`${key}-remove-title`} aria-describedby={`${key}-remove-description`}
+            onCancel={(event) => { if (deleting.current) event.preventDefault(); }}>
+            <div className="dialog-heading"><h2 id={`${key}-remove-title`}>Удалить площадку?</h2></div>
+            <p id={`${key}-remove-description`}>
+              {revision === null
+                ? `Черновик для «${label}» будет закрыт, введённый текст будет потерян.`
+                : `Версия для «${label}», её текст, хештеги и неопубликованные выпуски будут удалены из материала, резерва и графика.`}
+            </p>
+            {removeError && <p className="form-error" role="alert">{removeError}</p>}
+            <div className="form-actions">
+              <Button variant="ghost" disabled={removing} onClick={() => removeDialog.current?.close()}>Отмена</Button>
+              <Button variant="outline" className="border-destructive text-destructive" disabled={removing} onClick={remove}>
+                {removing ? "Удаляем…" : "Удалить площадку"}
+              </Button>
+            </div>
+          </dialog>
+        </div>}
     </details>
   );
 }
 
-export function MaterialEditor({ userId, material, platforms, variants, publications, today, openPlatform, packageTitle, packageFolder, ideaTitle, videoOutput, videoPreviewAsset }: {
+export function MaterialEditor({ userId, material, platforms, variants, publications, publishedPlatforms, today, openPlatform, packageTitle, packageFolder, ideaTitle, videoOutput, videoPreviewAsset }: {
   userId: string; material: StudioItem; platforms: Platform[]; variants: StudioVariant[];
-  publications: Publication[]; today: string; openPlatform?: string;
+  publications: Publication[]; publishedPlatforms: string[]; today: string; openPlatform?: string;
   packageTitle?: string; packageFolder?: string; ideaTitle?: string;
   videoOutput?: string; videoPreviewAsset?: VideoAsset;
 }) {
@@ -104,10 +163,15 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const [error, setError] = useState("");
   const [chosenPlatforms, setChosenPlatforms] = useState<string[]>([]);
   const [platformToAdd, setPlatformToAdd] = useState("");
+  const [removedPlatforms, setRemovedPlatforms] = useState<ReadonlySet<string>>(() => new Set());
+  const [platformFeedback, setPlatformFeedback] = useState("");
+  const platformPicker = useRef<HTMLSelectElement>(null);
   const busy = useRef(false);
   const dirty = saved.draft !== draft;
-  const byPlatform = new Map(variants.map((variant) => [variant.platform_key, variant]));
-  const entriesByPlatform = new Map(publications.map((entry) => [entry.platform_key, entry]));
+  const byPlatform = new Map(variants.filter(({ platform_key }) => !removedPlatforms.has(platform_key))
+    .map((variant) => [variant.platform_key, variant]));
+  const entriesByPlatform = new Map(publications.filter(({ platform_key }) => !removedPlatforms.has(platform_key))
+    .map((entry) => [entry.platform_key, entry]));
   const visiblePlatforms = platforms.filter(({ key }) => byPlatform.has(key) || chosenPlatforms.includes(key));
   const availablePlatforms = platforms.filter(({ key }) => !byPlatform.has(key) && !chosenPlatforms.includes(key));
   const isLinkedFormat = material.format === "carousel" || material.format === "video" ||
@@ -243,21 +307,30 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
             event.preventDefault();
             if (!availablePlatforms.some(({ key }) => key === platformToAdd)) return;
             setChosenPlatforms([...chosenPlatforms, platformToAdd]);
+            setPlatformFeedback("");
             setPlatformToAdd("");
           }}>
             <label htmlFor="publication-platform">Площадка</label>
             <div>
-              <select id="publication-platform" value={platformToAdd} onChange={(event) => setPlatformToAdd(event.target.value)}>
+              <select ref={platformPicker} id="publication-platform" value={platformToAdd} onChange={(event) => setPlatformToAdd(event.target.value)}>
                 <option value="">Выберите площадку</option>
                 {availablePlatforms.map(({ key, label }) => <option value={key} key={key}>{label}</option>)}
               </select>
               <Button type="submit" variant="outline" disabled={!platformToAdd}>Добавить</Button>
             </div>
           </form>}
+          {platformFeedback && <p className="muted mt-2" role="status">{platformFeedback}</p>}
           {visiblePlatforms.map((platform) => (
             <VariantEditor key={platform.key} userId={userId} itemId={material.id}
               platform={platform} format={material.format} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
-              today={today} allowEmpty={isLinkedFormat} expanded={openPlatform === platform.key} />
+              today={today} allowEmpty={isLinkedFormat} expanded={openPlatform === platform.key}
+              hasHistory={publishedPlatforms.includes(platform.key) && !removedPlatforms.has(platform.key)}
+              onRemove={() => {
+                setRemovedPlatforms((previous) => new Set([...previous, platform.key]));
+                setChosenPlatforms((previous) => previous.filter((key) => key !== platform.key));
+                setPlatformFeedback(`Площадка «${platform.label}» удалена.`);
+                requestAnimationFrame(() => platformPicker.current?.focus());
+              }} />
           ))}
         </section>
       </div>

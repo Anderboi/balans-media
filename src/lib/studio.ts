@@ -72,12 +72,21 @@ export const saveItemSchema = z.discriminatedUnion("format", [
   materialFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema.nullable() }),
 ]);
 
+const variantCreatedAt = z.iso.datetime({ offset: true });
+
 export const saveVariantSchema = z.object({
   itemId: id,
   platform: platformKey,
   revision: revision.nullable(),
+  createdAt: variantCreatedAt.nullish(),
   text: z.string().max(30_000),
   hashtags: z.string().max(1000),
+});
+
+export const removeVariantSchema = saveVariantSchema.pick({ itemId: true, platform: true }).extend({
+  revision,
+  createdAt: variantCreatedAt,
+  confirmed: z.literal(true),
 });
 
 export function documentFromNote(note: string) {
@@ -109,5 +118,5 @@ export type StudioItem = StudioItemSummary & {
   | { format: "post" | "video"; document: null }
   | { format: "carousel"; document: z.infer<typeof carouselDocumentSchema> | null }
 );
-export type StudioVariant = { platform_key: string; revision: number; text_body: string; hashtags: string };
+export type StudioVariant = { platform_key: string; revision: number; text_body: string; hashtags: string; created_at: string };
 export type Platform = { key: string; label: string };
