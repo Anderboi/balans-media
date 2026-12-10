@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { calendarDate, isPastPublicationDate, type Publication, type PublicationEntry } from "@/lib/publications";
+import { groupMoveError, groupMoveRequestSchema, type GroupMoveResult } from "@/lib/publication-group";
 import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
 import { fitsSlot, preserveSlotTargets, slotId, templateSchema } from "@/lib/schedule-template";
 import {
@@ -122,4 +123,32 @@ export async function moveScheduleEntry(userId: string, input: unknown): Promise
     revalidatePath(`/studio/${result.data.item_id}`);
     return { data: result.data };
   } catch { return { error: "Не удалось перенести выпуск." }; }
+}
+
+/**
+ * Atomic group assignment/return for one material. All checks and updates run
+ * in the move_publication_group PostgreSQL function; the server action only
+ * validates the request shape and maps structured errors.
+ */
+export async function movePublicationGroup(userId: string, input: unknown): Promise<GroupMoveResult> {
+  const request = groupMoveRequestSchema.safeParse(input);
+  if (!request.success) return { error: { code: "invalid", message: "Выберите выпуски и корректный слот." } };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: { code: "access", message: "Войдите снова." } };
+  try {
+    const { data, error } = await supabase.rpc("move_publication_group", { payload: request.data });
+    if (error) return { error: groupMoveError(error) };
+    const publications = Array.isArray(data) ? data as Publication[] : [];
+    if (!publications.length) {
+      return { error: { code: "release_changed", message: "Выпуск изменился в другой вкладке. Обновите график." } };
+    }
+    revalidatePath("/");
+    revalidatePath("/schedule");
+    for (const itemId of new Set(publications.map((publication) => publication.item_id))) {
+      revalidatePath(`/studio/${itemId}`);
+    }
+    return { data: publications };
+  } catch {
+    return { error: { code: "conflict", message: "Не удалось назначить группу. Попробуйте ещё раз." } };
+  }
 }

@@ -29,6 +29,7 @@
 | `tests/scene-engine.test.ts` | Компиляция пяти Layout, слоты Duo, переходы, Cinema, горизонтальный клип, обрезка, F02 и его параметры |
 | `tests/schedule-template.test.ts` | Повторяемые слоты, занятость площадки и даты, прошедшие дни, позиционная занятость |
 | `tests/schedule-methods.test.ts` | Справочник способов, цели слота, Stories с видео и каруселью, legacy-слоты, многоплатформенный слот, несовместимая занятая позиция, категории |
+| `tests/publication-group.test.ts` | План группового назначения: совместимые/занятые/опубликованные выпуски, частичное назначение, разные материалы, дубли ID, запрос и ошибки RPC |
 | `tests/schedule-completion.test.ts` | Заполненность слота, дня и недели, published, несколько платформ, блокировка несовместимой позиции |
 | `tests/schedule-slot-occupancy.test.ts` | Инвариант позиции UI-02E.2A: scheduled/published, площадки, даты, workspace, self-save |
 | `tests/schedule-template-draft.test.ts` | Валидация черновика шаблона, порядок дней, удаление с выбором соседа, сравнение целей |
@@ -70,6 +71,7 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 - `weekly_schedule_template.sql`
 - `published_slot_occupancy.sql`
 - `publication_methods.sql`
+- `atomic_publication_group.sql`
 - `import_material_into_reserve.sql`
 - `delete_reserve_publications.sql`
 - `delete_studio_materials.sql`
@@ -81,6 +83,15 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 
 Перед применением миграции способов публикации выполните `supabase/checks/ui02e2b_method_active_conflicts.sql`. Порядок: `20261210090000_enforce_published_slot_occupancy.sql`, затем `20261210120000_publication_methods.sql`, затем код UI-02E.2B. Новый код читает `publication_method`; на базе без миграции он получает `42703`, поэтому миграция должна быть применена раньше.
 
+Для группового назначения подготовлена миграция `20261210150000_atomic_publication_group.sql`. Она не меняет таблицы и RLS: создаёт две функции и выдаёт EXECUTE только `authenticated`. SQL-тест `atomic_publication_group.sql` проверяет атомарность, откат, авторизацию, занятость и ошибки. Конкурентные сценарии выполняются вручную в двух psql-сессиях на тестовой базе:
+
+1. Создать тестовый workspace, материал и две группы выпусков.
+2. В сессии 1: `begin; select public.move_publication_group(payload_a);` — не завершать транзакцию.
+3. В сессии 2: `begin; select public.move_publication_group(payload_b);` — вызов должен ждать блокировку workspace/строки.
+4. Завершить сессию 1 (`commit`); сессия 2 должна получить `position_occupied` или `release_changed`, но не создать второй выпуск на позиции. Проверить `publications_unique_occupied_slot_platform`.
+5. Для изменения шаблона: в сессии 1 начать групповой вызов, в сессии 2 выполнить `update workspaces set schedule_revision = schedule_revision + 1 ...`; сессия 2 ждёт `FOR SHARE`, затем коммитит. Групповой вызов с устаревшей `templateRevision` должен вернуть `template_changed`.
+6. Откатить тестовые транзакции/данные; не выполнять на production.
+
 Перед работой с целевым проектом проверьте его ID `lzarofdolvjxyuvhorqa`. Схема и ограничения описаны в [DATA_MODEL.md](DATA_MODEL.md).
 
 ## Что не покрыто автоматически
@@ -91,6 +102,7 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 - File System Access API, IndexedDB и восстановление доступа к рабочей папке.
 - Удалённый Supabase и RLS без отдельного SQL-прогона.
 - Конкурентные операции PostgreSQL без локальной тестовой БД: уникальный индекс и гонки проверяются отдельным SQL-сценарием на локальной базе.
+- Атомарность `move_publication_group` и конкурентные сценарии UI-02E.2B.1A: SQL-тест подготовлен, но не выполнялся без локальной PostgreSQL.
 - Новые способы публикации и цели слота в живом Supabase: миграция `20261210120000_publication_methods.sql` не применена, поэтому проверены unit-тесты и mock-интерфейс, но не реальные чтения и записи `publication_method`.
 - Сквозные сценарии в браузере: вход, создание материала, публикация.
 
