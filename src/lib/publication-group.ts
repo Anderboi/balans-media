@@ -30,6 +30,7 @@ export type GroupMoveErrorCode =
   | "published"
   | "slot_incompatible"
   | "position_occupied"
+  | "active_method_conflict"
   | "template_changed"
   | "release_changed"
   | "rpc_unavailable"
@@ -54,6 +55,7 @@ const groupMoveMessages: Record<GroupMoveErrorCode, string> = {
   published: "Опубликованный выпуск нельзя перенести или вернуть в резерв.",
   slot_incompatible: "Слот не подходит по формату, площадке, способу публикации или дню недели.",
   position_occupied: "На эту площадку в выбранном слоте уже назначен или опубликован выпуск.",
+  active_method_conflict: "У этого материала уже есть активный выпуск на эту площадку с таким способом.",
   template_changed: "Шаблон изменился в другой вкладке. Обновите график.",
   release_changed: "Выпуск изменился в другой вкладке. Обновите график.",
   rpc_unavailable: "Групповое назначение недоступно: миграция 20261210150000_atomic_publication_group.sql не применена.",
@@ -71,6 +73,8 @@ const databaseMessages: Record<string, GroupMoveErrorCode> = {
   past_date: "slot_incompatible",
   slot_incompatible: "slot_incompatible",
   position_occupied: "position_occupied",
+  active_method_conflict: "active_method_conflict",
+  unique_conflict: "conflict",
   template_changed: "template_changed",
   release_changed: "release_changed",
 };
@@ -99,7 +103,7 @@ export function groupMoveError(error: { code?: string | null; message?: string |
   const mapped = missingRpc ? "rpc_unavailable"
     : databaseMessages[message]
       ?? Object.entries(databaseMessages).find(([key]) => message.includes(key))?.[1]
-      ?? (error.code === "23505" ? "position_occupied" : error.code === "42501" ? "access" : "conflict");
+      ?? (error.code === "42501" ? "access" : "conflict");
   const detail = parsedDetail(error.details);
   return {
     code: mapped,

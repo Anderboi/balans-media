@@ -64,6 +64,15 @@ export function slotTargets(slot: ScheduleSlot): ScheduleSlotTarget[] {
   return slot.targets?.length ? slot.targets : slot.platforms.map((key) => ({ platformKey: key, method: null }));
 }
 
+/**
+ * The single TypeScript rule for the effective stored template:
+ * NULL or malformed JSON falls back to the standard template, while an
+ * explicitly empty array stays empty. The SQL RPC mirrors this rule.
+ */
+export function parseScheduleTemplate(value: unknown): ScheduleSlot[] {
+  return templateSchema.safeParse(value).data ?? defaultSchedule;
+}
+
 export function slotTargetFor(slot: ScheduleSlot, platform: string) {
   return slot.targets?.find((target) => target.platformKey === platform);
 }

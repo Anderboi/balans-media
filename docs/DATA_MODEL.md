@@ -54,3 +54,13 @@
 - `public.publication_method_matches(platform, method, format)` — SQL-копия доменного справочника для проверки внутри транзакции. Её нужно синхронизировать с `src/lib/publication-methods.ts` при расширении каталога.
 - Одиночный `moveScheduleEntry` сохранён. Он использует те же правила `fitsSlot`/занятости в TypeScript; групповая функция повторяет их в SQL как транзакционный guard.
 - UI-02E.2B.1B не меняет схему и RPC: группировка по `item_id` — только представление резерва и графика. Групповая операция по-прежнему выполняется одним вызовом `move_publication_group`; опубликованные выпуски в выборку не попадают.
+
+## Действующий шаблон и ошибки RPC (UI-02E.2B.1C)
+
+- `workspaces.schedule_template IS NULL` означает стандартный шаблон. SQL-функция `public.default_schedule_template()` возвращает тот же массив, что `defaultSchedule` в `src/lib/schedule-template.ts`; `tests/default-schedule-sql.test.ts` статически сверяет литералы.
+- `[]` — намеренно пустой шаблон: стандартный шаблон не подставляется. Сохранённый валидный пользовательский шаблон имеет приоритет.
+- Некорректный JSON (не массив, неполный слот, несовместимая цель) не заменяет пользовательские данные и не даёт случайную ошибку cast: `public.schedule_template_is_valid(jsonb)` возвращает false, и RPC использует стандартный шаблон. TypeScript делает то же через `parseScheduleTemplate`.
+- `templateRevision` продолжает проверяться; workspace блокируется `FOR SHARE`. Существующий шаблон не перезаписывается.
+- `payload.target` и `payload.templateRevision` обязательны как ключи. `target = null` — явный возврат в резерв; отсутствующий `target` — `invalid_request`, а не возврат.
+- Revision и templateRevision с переполнением, невалидные календарные даты, отсутствующие поля и некорректные UUID возвращают структурированный `invalid_request`, а не `22003`/`22008`.
+- `unique_violation` различается по имени ограничения: occupied-slot индексы → `position_occupied` с площадкой; active-method индексы → `active_method_conflict`; неизвестное ограничение → `unique_conflict` без выдуманной площадки.

@@ -38,6 +38,296 @@ revoke all on function public.publication_method_matches(text, text, text)
   from public, anon, authenticated;
 grant execute on function public.publication_method_matches(text, text, text) to authenticated;
 
+-- The standard weekly template. Keep this literal in sync with
+-- src/lib/schedule-template.ts (defaultSchedule); tests/default-schedule-sql.test.ts
+-- parses this function and fails when the two definitions diverge.
+create function public.default_schedule_template()
+returns jsonb
+language sql
+immutable
+security invoker
+set search_path = ''
+as $function$
+  select $json$
+[
+  {
+    "id": "mon-video",
+    "day": 0,
+    "title": "Эстетический ролик",
+    "description": "Реализованный интерьер. Атмосфера, свет, материалы.",
+    "time": "19:00",
+    "format": "video",
+    "platforms": ["instagram", "vk"]
+  },
+  {
+    "id": "tue-carousel",
+    "day": 1,
+    "title": "Карусель",
+    "description": "Архитектурные решения, материалы или полезная подборка.",
+    "time": "12:00",
+    "format": "carousel",
+    "platforms": ["instagram", "vk"]
+  },
+  {
+    "id": "tue-post",
+    "day": 1,
+    "title": "Пост к карусели",
+    "description": "",
+    "time": "12:00",
+    "format": "post",
+    "platforms": ["telegram"]
+  },
+  {
+    "id": "wed-video",
+    "day": 2,
+    "title": "Познавательный ролик",
+    "description": "Интересная деталь, материал, мебель или сравнение решений.",
+    "time": "19:00",
+    "format": "video",
+    "platforms": ["instagram", "vk"]
+  },
+  {
+    "id": "thu-article",
+    "day": 3,
+    "title": "Экспертная статья",
+    "description": "Подробное раскрытие профессиональной темы.",
+    "time": "12:00",
+    "format": "article",
+    "platforms": ["dzen"]
+  },
+  {
+    "id": "thu-post",
+    "day": 3,
+    "title": "Пост к статье",
+    "description": "",
+    "time": "12:00",
+    "format": "post",
+    "platforms": ["telegram"]
+  },
+  {
+    "id": "fri-video",
+    "day": 4,
+    "title": "Экспертный ролик",
+    "description": "Разбор собственного проекта с авторской озвучкой.",
+    "time": "19:00",
+    "format": "video",
+    "platforms": ["instagram", "vk"]
+  },
+  {
+    "id": "sat-carousel",
+    "day": 5,
+    "title": "Карусель",
+    "description": "Портфолио, интерьерная композиция или история проекта.",
+    "time": "11:00",
+    "format": "carousel",
+    "platforms": ["instagram", "vk"]
+  },
+  {
+    "id": "sat-post",
+    "day": 5,
+    "title": "Пост к карусели",
+    "description": "",
+    "time": "11:00",
+    "format": "post",
+    "platforms": ["telegram"]
+  },
+  {
+    "id": "threads-0",
+    "day": 0,
+    "title": "Пост в Threads",
+    "description": "",
+    "time": "09:00",
+    "format": "post",
+    "platforms": ["threads"]
+  },
+  {
+    "id": "threads-1",
+    "day": 1,
+    "title": "Пост в Threads",
+    "description": "",
+    "time": "09:00",
+    "format": "post",
+    "platforms": ["threads"]
+  },
+  {
+    "id": "threads-2",
+    "day": 2,
+    "title": "Пост в Threads",
+    "description": "",
+    "time": "09:00",
+    "format": "post",
+    "platforms": ["threads"]
+  },
+  {
+    "id": "threads-3",
+    "day": 3,
+    "title": "Пост в Threads",
+    "description": "",
+    "time": "09:00",
+    "format": "post",
+    "platforms": ["threads"]
+  },
+  {
+    "id": "threads-4",
+    "day": 4,
+    "title": "Пост в Threads",
+    "description": "",
+    "time": "09:00",
+    "format": "post",
+    "platforms": ["threads"]
+  }
+]
+  $json$::jsonb;
+$function$;
+
+revoke all on function public.default_schedule_template() from public, anon, authenticated;
+grant execute on function public.default_schedule_template() to authenticated;
+
+-- Mirrors templateSchema from src/lib/schedule-template.ts. A malformed stored
+-- template falls back to the standard template instead of producing an
+-- unstructured cast error inside move_publication_group.
+create function public.schedule_template_is_valid(template jsonb)
+returns boolean
+language plpgsql
+immutable
+security invoker
+set search_path = ''
+as $function$
+declare
+  slot jsonb;
+  target jsonb;
+  platforms jsonb;
+  targets jsonb;
+  platform_count integer;
+  target_count integer;
+  slot_id text;
+  slot_format text;
+  seen_ids text[] := '{}';
+begin
+  if template is null or jsonb_typeof(template) is distinct from 'array' then
+    return false;
+  end if;
+  if jsonb_array_length(template) > 40 then
+    return false;
+  end if;
+
+  for slot in select value from jsonb_array_elements(template) loop
+    if jsonb_typeof(slot) is distinct from 'object' then
+      return false;
+    end if;
+
+    slot_id := slot ->> 'id';
+    if slot_id is null or slot_id !~ '^[a-z0-9-]{1,64}$' then
+      return false;
+    end if;
+    if slot_id = any(seen_ids) then
+      return false;
+    end if;
+    seen_ids := array_append(seen_ids, slot_id);
+
+    if jsonb_typeof(slot -> 'day') is distinct from 'number' then
+      return false;
+    end if;
+    if case
+         when (slot ->> 'day') ~ '^-?[0-9]+(\.[0-9]+)?$'
+           then (slot ->> 'day')::numeric <> trunc((slot ->> 'day')::numeric)
+             or (slot ->> 'day')::numeric < 0
+             or (slot ->> 'day')::numeric > 6
+         else true
+       end then
+      return false;
+    end if;
+
+    if jsonb_typeof(slot -> 'title') is distinct from 'string'
+      or char_length(btrim(slot ->> 'title')) not between 1 and 100 then
+      return false;
+    end if;
+    if jsonb_typeof(slot -> 'description') is distinct from 'string'
+      or char_length(btrim(slot ->> 'description')) > 220 then
+      return false;
+    end if;
+    if jsonb_typeof(slot -> 'time') is distinct from 'string'
+      or (slot ->> 'time') !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' then
+      return false;
+    end if;
+
+    slot_format := slot ->> 'format';
+    if jsonb_typeof(slot -> 'format') is distinct from 'string'
+      or slot_format is null
+      or slot_format not in ('article', 'post', 'carousel', 'video') then
+      return false;
+    end if;
+
+    platforms := slot -> 'platforms';
+    if jsonb_typeof(platforms) is distinct from 'array' then
+      return false;
+    end if;
+    platform_count := jsonb_array_length(platforms);
+    if platform_count < 1 or platform_count > 20 then
+      return false;
+    end if;
+    if exists (
+      select 1
+      from jsonb_array_elements(platforms) as platform(value)
+      where jsonb_typeof(platform.value) is distinct from 'string'
+        or (platform.value #>> '{}') !~ '^[a-z][a-z0-9_]{0,47}$'
+    ) then
+      return false;
+    end if;
+    if (select count(distinct (platform.value #>> '{}'))
+          from jsonb_array_elements(platforms) as platform(value)) <> platform_count then
+      return false;
+    end if;
+
+    if slot ? 'targets' then
+      targets := slot -> 'targets';
+      if jsonb_typeof(targets) is distinct from 'array' then
+        return false;
+      end if;
+      target_count := jsonb_array_length(targets);
+      if target_count < 1 or target_count > 20 or target_count <> platform_count then
+        return false;
+      end if;
+      for target in select value from jsonb_array_elements(targets) loop
+        if jsonb_typeof(target) is distinct from 'object' then
+          return false;
+        end if;
+        if jsonb_typeof(target -> 'platformKey') is distinct from 'string'
+          or (target ->> 'platformKey') !~ '^[a-z][a-z0-9_]{0,47}$' then
+          return false;
+        end if;
+        if not (platforms ? (target ->> 'platformKey')) then
+          return false;
+        end if;
+        if not (target ? 'method') then
+          return false;
+        end if;
+        if jsonb_typeof(target -> 'method') is distinct from 'null' then
+          if jsonb_typeof(target -> 'method') is distinct from 'string'
+            or (target ->> 'method') not in ('reels', 'stories', 'carousel', 'post', 'clips', 'video', 'article', 'short') then
+            return false;
+          end if;
+          if not public.publication_method_matches(
+            target ->> 'platformKey', target ->> 'method', slot_format
+          ) then
+            return false;
+          end if;
+        end if;
+      end loop;
+      if (select count(distinct (target.value ->> 'platformKey'))
+            from jsonb_array_elements(targets) as target(value)) <> target_count then
+        return false;
+      end if;
+    end if;
+  end loop;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.schedule_template_is_valid(jsonb) from public, anon, authenticated;
+grant execute on function public.schedule_template_is_valid(jsonb) to authenticated;
+
 create function public.move_publication_group(payload jsonb)
 returns jsonb
 language plpgsql
@@ -71,6 +361,9 @@ declare
   occupant record;
   selected_platforms text[] := '{}';
   changed integer;
+  current_release_id uuid;
+  current_platform text;
+  violated_constraint text;
   result jsonb;
 begin
   uid := (select auth.uid());
@@ -79,6 +372,12 @@ begin
   end if;
 
   if payload is null or jsonb_typeof(payload) <> 'object' then
+    raise exception using errcode = 'PT400', message = 'invalid_request';
+  end if;
+  -- A missing target used to be indistinguishable from target = null and
+  -- silently returned releases to reserve. Both keys are required; target may
+  -- still be JSON null when the caller explicitly returns releases to reserve.
+  if not (payload ? 'target') or not (payload ? 'templateRevision') then
     raise exception using errcode = 'PT400', message = 'invalid_request';
   end if;
   if jsonb_typeof(payload -> 'publications') is distinct from 'array' then
@@ -95,11 +394,31 @@ begin
     where jsonb_typeof(item.value) <> 'object'
       or item.value ->> 'id' is null
       or item.value ->> 'revision' is null
+      or jsonb_typeof(item.value -> 'id') <> 'string'
+      or jsonb_typeof(item.value -> 'revision') <> 'number'
       or (item.value ->> 'id') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-      or (item.value ->> 'revision') !~ '^[0-9]+$'
-      or (item.value ->> 'revision')::bigint > 2147483646
+      or case
+           when (item.value ->> 'revision') !~ '^[0-9]+$' then true
+           when length(item.value ->> 'revision') > 10 then true
+           else (item.value ->> 'revision')::bigint > 2147483646
+         end
   ) then
     raise exception using errcode = 'PT400', message = 'invalid_request';
+  end if;
+
+  if jsonb_typeof(payload -> 'templateRevision') = 'null' then
+    expected_template := null;
+  else
+    if jsonb_typeof(payload -> 'templateRevision') <> 'number'
+      or case
+           when (payload ->> 'templateRevision') !~ '^[0-9]+$' then true
+           when length(payload ->> 'templateRevision') > 10 then true
+           else (payload ->> 'templateRevision')::bigint > 2147483646
+         end
+    then
+      raise exception using errcode = 'PT400', message = 'invalid_request';
+    end if;
+    expected_template := (payload ->> 'templateRevision')::integer;
   end if;
 
   select array_agg((item.value ->> 'id')::uuid order by item.ord),
@@ -113,7 +432,15 @@ begin
 
   -- Keep the template revision stable for the duration of the group operation.
   -- saveScheduleTemplate updates this row, so it waits for the share lock.
-  select w.id, w.time_zone, w.schedule_revision, w.schedule_template
+  -- NULL means the standard template; [] stays an intentionally empty template;
+  -- a valid stored template wins; malformed JSON falls back to the standard
+  -- template, matching readScheduleTemplate and parseScheduleTemplate.
+  select w.id, w.time_zone, w.schedule_revision,
+         case
+           when w.schedule_template is null then public.default_schedule_template()
+           when public.schedule_template_is_valid(w.schedule_template) then w.schedule_template
+           else public.default_schedule_template()
+         end
     into workspace, workspace_timezone, template_revision, schedule_template
     from public.workspaces w
    where w.owner_id = uid
@@ -122,32 +449,39 @@ begin
     raise exception using errcode = 'PT403', message = 'access_denied';
   end if;
 
-  if payload -> 'target' is null or jsonb_typeof(payload -> 'target') = 'null' then
+  if jsonb_typeof(payload -> 'target') = 'null' then
     target_date := null;
     target_slot := null;
   else
     if jsonb_typeof(payload -> 'target') <> 'object' then
       raise exception using errcode = 'PT400', message = 'invalid_request';
     end if;
-    if (payload -> 'target' ->> 'date') is null or (payload -> 'target' ->> 'slot') is null then
+    if (payload -> 'target' ->> 'date') is null
+      or (payload -> 'target' ->> 'slot') is null
+      or jsonb_typeof(payload -> 'target' -> 'date') <> 'string'
+      or jsonb_typeof(payload -> 'target' -> 'slot') <> 'string'
+    then
       raise exception using errcode = 'PT400', message = 'invalid_request';
     end if;
     if (payload -> 'target' ->> 'date') !~ '^\d{4}-\d{2}-\d{2}$'
+      or (payload -> 'target' ->> 'date') like '0000-%'
       or (payload -> 'target' ->> 'slot') !~ '^[a-z0-9-]{1,64}$'
     then
       raise exception using errcode = 'PT400', message = 'invalid_request';
     end if;
-    target_date := (payload -> 'target' ->> 'date')::date;
+    -- Validate the calendar date without letting a cast error escape as 22008.
+    begin
+      target_date := (payload -> 'target' ->> 'date')::date;
+    exception when others then
+      raise exception using errcode = 'PT400', message = 'invalid_request';
+    end;
     target_slot := payload -> 'target' ->> 'slot';
     if target_date < (now() at time zone workspace_timezone)::date then
       raise exception using errcode = 'PT422', message = 'past_date';
     end if;
-    if (payload ->> 'templateRevision') is null
-      or (payload ->> 'templateRevision') !~ '^[0-9]+$'
-    then
+    if expected_template is null then
       raise exception using errcode = 'PT400', message = 'invalid_request';
     end if;
-    expected_template := (payload ->> 'templateRevision')::integer;
     if expected_template is distinct from template_revision then
       raise exception using errcode = 'PT412', message = 'template_changed';
     end if;
@@ -314,6 +648,11 @@ begin
         from unnest(ids, expected_revisions) as items(expected_id, expected_revision)
        order by items.expected_id
     loop
+      current_release_id := expected.expected_id;
+      current_platform := null;
+      select p.platform_key into current_platform
+        from public.publications p
+       where p.workspace_id = workspace and p.id = expected.expected_id;
       if target_date is null then
         update public.publications
            set status = 'reserve', scheduled_on = null, schedule_slot = null,
@@ -336,7 +675,38 @@ begin
       end if;
     end loop;
   exception when unique_violation then
-    raise exception using errcode = 'PT409', message = 'position_occupied';
+    -- Distinguish the occupied-position indexes from the active-release key.
+    -- If PostgreSQL does not report an index name, report a generic unique
+    -- conflict instead of inventing a slot occupant.
+    get stacked diagnostics violated_constraint = constraint_name;
+    if violated_constraint in (
+      'publications_unique_occupied_slot_platform',
+      'publications_unique_scheduled_slot_platform'
+    ) then
+      raise exception using errcode = 'PT409', message = 'position_occupied',
+        detail = jsonb_strip_nulls(jsonb_build_object(
+          'publicationId', current_release_id,
+          'platformKey', current_platform,
+          'slotId', target_slot,
+          'date', target_date
+        ))::text;
+    elsif violated_constraint in (
+      'publications_one_active_method_idx',
+      'publications_one_active_idx'
+    ) then
+      raise exception using errcode = 'PT409', message = 'active_method_conflict',
+        detail = jsonb_strip_nulls(jsonb_build_object(
+          'publicationId', current_release_id,
+          'platformKey', current_platform
+        ))::text;
+    else
+      raise exception using errcode = 'PT409', message = 'unique_conflict',
+        detail = jsonb_strip_nulls(jsonb_build_object(
+          'publicationId', current_release_id,
+          'platformKey', current_platform,
+          'constraint', violated_constraint
+        ))::text;
+    end if;
   end;
 
   select jsonb_agg(

@@ -262,6 +262,10 @@ export function groupMoveErrorMessage(
     const label = platformLabel?.(error.platformKey) ?? error.platformKey;
     return `Площадка «${label}» уже занята в выбранном слоте. Обновите график и выберите другую цель.`;
   }
+  if (error.code === "active_method_conflict" && error.platformKey) {
+    const label = platformLabel?.(error.platformKey) ?? error.platformKey;
+    return `У материала уже есть активный выпуск на площадке «${label}» с тем же способом. Обновите график.`;
+  }
   return error.message;
 }
 

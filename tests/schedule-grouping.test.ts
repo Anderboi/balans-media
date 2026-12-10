@@ -396,4 +396,13 @@ test("ошибка занятой позиции называет конфлик
     details: JSON.stringify({ platformKey: "instagram" }),
   });
   assert.equal(groupMoveErrorMessage(error, (key) => key === "instagram" ? "Instagram" : key), "Площадка «Instagram» уже занята в выбранном слоте. Обновите график и выберите другую цель.");
+
+  const methodConflict = groupMoveError({
+    code: "PT409",
+    message: "active_method_conflict",
+    details: JSON.stringify({ platformKey: "vk" }),
+  });
+  assert.equal(methodConflict.code, "active_method_conflict");
+  assert.equal(groupMoveErrorMessage(methodConflict, () => "VK Клипы"),
+    "У материала уже есть активный выпуск на площадке «VK Клипы» с тем же способом. Обновите график.");
 });

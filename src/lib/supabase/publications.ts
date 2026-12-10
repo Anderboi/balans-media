@@ -1,7 +1,7 @@
 import "server-only";
 import { dateInZone, type Publication, type PublicationEntry } from "@/lib/publications";
 import { findSlotOccupant, occupiedPublicationStatuses, type SlotOccupant } from "@/lib/schedule-slot-occupancy";
-import { defaultSchedule, templateSchema } from "@/lib/schedule-template";
+import { parseScheduleTemplate } from "@/lib/schedule-template";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
@@ -52,7 +52,7 @@ export async function readScheduleTemplate(supabase: Client, workspaceId: string
   const { data, error } = await supabase.from("workspaces").select("schedule_template,schedule_revision")
     .eq("id", workspaceId).single<{ schedule_template: unknown; schedule_revision: number }>();
   if (error) throw error;
-  return { slots: templateSchema.safeParse(data.schedule_template).data ?? defaultSchedule, revision: data.schedule_revision };
+  return { slots: parseScheduleTemplate(data.schedule_template), revision: data.schedule_revision };
 }
 
 export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string) {

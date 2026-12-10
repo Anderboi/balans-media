@@ -208,8 +208,12 @@ test("ошибки RPC переводятся в структурированн�
     code: "position_occupied", message: "На эту площадку в выбранном слоте уже назначен или опубликован выпуск.",
     publicationId: "pub-1", platformKey: "instagram", slotId: "mon-video", date,
   });
-  assert.equal(groupMoveError({ code: "23505", message: "duplicate key" }).code, "position_occupied");
+  assert.equal(groupMoveError({ code: "23505", message: "duplicate key" }).code, "conflict");
   assert.equal(groupMoveError({ code: "42501", message: "permission denied" }).code, "access");
   assert.equal(groupMoveError({ code: "PT412", message: "template_changed" }).code, "template_changed");
+  assert.equal(groupMoveError({
+    code: "PT409", message: "active_method_conflict", details: JSON.stringify({ platformKey: "vk" }),
+  }).code, "active_method_conflict");
+  assert.equal(groupMoveError({ code: "PT409", message: "unique_conflict" }).code, "conflict");
   assert.equal(groupMoveError({ code: "XX000", message: "unexpected" }).code, "conflict");
 });
