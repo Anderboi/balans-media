@@ -228,13 +228,13 @@ begin
     if jsonb_typeof(slot -> 'day') is distinct from 'number' then
       return false;
     end if;
-    if case
+    if (case
          when (slot ->> 'day') ~ '^-?[0-9]+(\.[0-9]+)?$'
            then (slot ->> 'day')::numeric <> trunc((slot ->> 'day')::numeric)
              or (slot ->> 'day')::numeric < 0
              or (slot ->> 'day')::numeric > 6
          else true
-       end then
+       end) then
       return false;
     end if;
 
@@ -397,11 +397,11 @@ begin
       or jsonb_typeof(item.value -> 'id') <> 'string'
       or jsonb_typeof(item.value -> 'revision') <> 'number'
       or (item.value ->> 'id') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
-      or case
+      or (case
            when (item.value ->> 'revision') !~ '^[0-9]+$' then true
            when length(item.value ->> 'revision') > 10 then true
            else (item.value ->> 'revision')::bigint > 2147483646
-         end
+         end)
   ) then
     raise exception using errcode = 'PT400', message = 'invalid_request';
   end if;
@@ -410,11 +410,11 @@ begin
     expected_template := null;
   else
     if jsonb_typeof(payload -> 'templateRevision') <> 'number'
-      or case
+      or (case
            when (payload ->> 'templateRevision') !~ '^[0-9]+$' then true
            when length(payload ->> 'templateRevision') > 10 then true
            else (payload ->> 'templateRevision')::bigint > 2147483646
-         end
+         end)
     then
       raise exception using errcode = 'PT400', message = 'invalid_request';
     end if;

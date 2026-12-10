@@ -459,10 +459,10 @@ begin
 
   -- Malformed stored JSON falls back to the standard template.
   update public.workspaces
-     set schedule_template = '{"bad": true}'::jsonb, schedule_revision = 3
+     set schedule_template = '[{"bad": true}]'::jsonb, schedule_revision = 3
    where id = workspace_c;
   if public.schedule_template_is_valid((select schedule_template from public.workspaces where id = workspace_c)) then
-    raise exception 'A malformed object was accepted as a valid template';
+    raise exception 'A malformed template array was accepted as valid';
   end if;
   payload := jsonb_build_object(
     'templateRevision', 3,

@@ -8,6 +8,10 @@ const migration = readFileSync(
   new URL("../supabase/migrations/20261210150000_atomic_publication_group.sql", import.meta.url),
   "utf8",
 );
+const integrationTest = readFileSync(
+  new URL("../supabase/tests/atomic_publication_group.sql", import.meta.url),
+  "utf8",
+);
 
 function sqlJsonBody(pattern: RegExp) {
   const match = migration.match(pattern);
@@ -61,6 +65,16 @@ test("parseScheduleTemplate: NULL и некорректный JSON дают ст
   assert.deepEqual(parseScheduleTemplate([]), []);
   const custom = [{ ...defaultSchedule[0], time: "20:00" as const }];
   assert.deepEqual(parseScheduleTemplate(custom), custom);
+});
+
+test("PL/pgSQL CASE в условиях IF заключён в скобки", () => {
+  assert.doesNotMatch(migration, /\bif\s+case\b/i);
+  assert.doesNotMatch(migration, /\bor\s+case\b/i);
+});
+
+test("SQL-тест не пишет JSON-объект в schedule_template", () => {
+  // The CHECK constraint allows only an array or SQL NULL.
+  assert.doesNotMatch(integrationTest, /\bschedule_template\s*=\s*'\{/);
 });
 
 test("RPC использует стандартный шаблон, проверяет шаблон и различает unique-конфликты", () => {
