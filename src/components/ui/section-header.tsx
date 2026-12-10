@@ -6,7 +6,7 @@ type SectionHeaderProps = Omit<ComponentProps<"div">, "title" | "id"> & {
   title: ReactNode;
   description?: ReactNode;
   icon?: LucideIcon;
-  count?: number;
+  count?: number | string;
   actions?: ReactNode;
   as?: "h2" | "h3" | "h4";
   id?: string;

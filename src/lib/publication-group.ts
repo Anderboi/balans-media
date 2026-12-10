@@ -32,6 +32,7 @@ export type GroupMoveErrorCode =
   | "position_occupied"
   | "template_changed"
   | "release_changed"
+  | "rpc_unavailable"
   | "conflict";
 
 export type GroupMoveError = {
@@ -55,6 +56,7 @@ const groupMoveMessages: Record<GroupMoveErrorCode, string> = {
   position_occupied: "На эту площадку в выбранном слоте уже назначен или опубликован выпуск.",
   template_changed: "Шаблон изменился в другой вкладке. Обновите график.",
   release_changed: "Выпуск изменился в другой вкладке. Обновите график.",
+  rpc_unavailable: "Групповое назначение недоступно: миграция 20261210150000_atomic_publication_group.sql не применена.",
   conflict: "Не удалось назначить группу. Попробуйте ещё раз.",
 };
 
@@ -91,9 +93,13 @@ function textField(detail: Record<string, unknown>, key: string) {
 /** Maps a PostgREST/PostgreSQL error from move_publication_group to a UI-safe result. */
 export function groupMoveError(error: { code?: string | null; message?: string | null; details?: string | null }): GroupMoveError {
   const message = error.message ?? "";
-  const mapped = databaseMessages[message]
-    ?? Object.entries(databaseMessages).find(([key]) => message.includes(key))?.[1]
-    ?? (error.code === "23505" ? "position_occupied" : error.code === "42501" ? "access" : "conflict");
+  const missingRpc = error.code === "PGRST202"
+    || error.code === "PGRST203"
+    || /could not find the function|schema cache/i.test(message);
+  const mapped = missingRpc ? "rpc_unavailable"
+    : databaseMessages[message]
+      ?? Object.entries(databaseMessages).find(([key]) => message.includes(key))?.[1]
+      ?? (error.code === "23505" ? "position_occupied" : error.code === "42501" ? "access" : "conflict");
   const detail = parsedDetail(error.details);
   return {
     code: mapped,

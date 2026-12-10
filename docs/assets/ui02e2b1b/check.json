@@ -1,0 +1,53 @@
+{
+  "desktopMetrics": {
+    "label": "1440x1000",
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "overflow": false,
+    "reserveHeader": "Резерв\n3 материала · 6 выпусков\n\nПеретащите материал на подходящий слот графика или выберите его вручную.",
+    "currentNumberFont": "64px",
+    "currentBorder": "rgb(155, 77, 53)",
+    "currentShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(32, 31, 27, 0.07) 0px 6px 24px 0px",
+    "mondayBorder": "rgb(50, 99, 72)",
+    "reserveCards": 3
+  },
+  "responsive": [
+    {
+      "label": "1280x900",
+      "innerWidth": 1280,
+      "scrollWidth": 1280,
+      "overflow": false,
+      "reserveHeader": "Резерв\n3 материала · 6 выпусков\n\nПеретащите материал на подходящий слот графика или выберите его вручную.",
+      "currentNumberFont": "64px",
+      "currentBorder": "rgb(155, 77, 53)",
+      "currentShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(32, 31, 27, 0.07) 0px 6px 24px 0px",
+      "mondayBorder": "rgb(50, 99, 72)",
+      "reserveCards": 3
+    },
+    {
+      "label": "1024x900",
+      "innerWidth": 1024,
+      "scrollWidth": 1024,
+      "overflow": false,
+      "reserveHeader": "Резерв\n3 материала · 6 выпусков\n\nПеретащите материал на подходящий слот графика или выберите его вручную.",
+      "currentNumberFont": "64px",
+      "currentBorder": "rgb(155, 77, 53)",
+      "currentShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(32, 31, 27, 0.07) 0px 6px 24px 0px",
+      "mondayBorder": "rgb(50, 99, 72)",
+      "reserveCards": 3
+    },
+    {
+      "label": "390x844",
+      "innerWidth": 390,
+      "scrollWidth": 390,
+      "overflow": false,
+      "reserveHeader": "Резерв\n3 материала · 6 выпусков\n\nПеретащите материал на подходящий слот графика или выберите его вручную.",
+      "currentNumberFont": "44px",
+      "currentBorder": "rgb(155, 77, 53)",
+      "currentShadow": "rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(0, 0, 0, 0) 0px 0px 0px 0px, rgba(32, 31, 27, 0.07) 0px 6px 24px 0px",
+      "mondayBorder": "rgb(50, 99, 72)",
+      "reserveCards": 3
+    }
+  ],
+  "errors": []
+}

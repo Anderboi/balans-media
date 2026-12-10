@@ -40,6 +40,21 @@ export function scheduleEntryCategory(entry: PublicationEntry): ContentCategory 
   return scheduleContentCategory(entry.material.format, [entry.platform_key]);
 }
 
+/**
+ * Category of a material group. One method gives a precise category (Stories,
+ * Telegram). Mixed methods of one material fall back to the source format so
+ * the icon and frame stay stable while the releases keep their own statuses.
+ */
+export function scheduleGroupCategory(group: {
+  format: Format;
+  platformKeys: readonly string[];
+  releases: readonly PublicationEntry[];
+}): ContentCategory | null {
+  const categories = [...new Set(group.releases.map((entry) => scheduleEntryCategory(entry)))];
+  if (categories.length === 1) return categories[0];
+  return scheduleContentCategory(group.format, group.platformKeys);
+}
+
 /** Category of a slot target list. Mixed or unspecified targets fall back to the format. */
 export function scheduleSlotCategory(slot: ScheduleSlot): ContentCategory | null {
   const explicit = (slot.targets ?? [])

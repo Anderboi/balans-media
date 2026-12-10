@@ -6,14 +6,15 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { PlatformLabel } from "@/components/ui/platform-label";
 import { SectionHeader } from "@/components/ui/section-header";
-import { StatusLabel } from "@/components/ui/status-label";
 import { Surface } from "@/components/ui/surface";
 import { displayDate, type PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
+import { groupByMaterial, platformCountLabel } from "@/lib/schedule-grouping";
 import type { ScheduleSlot } from "@/lib/schedule-template";
 import { formats } from "@/lib/studio";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
-import { scheduleCategoryBadge } from "./schedule-content-category";
+import { scheduleCategoryBadge, scheduleGroupCategory } from "./schedule-content-category";
+import { ScheduleReleaseStatus } from "./schedule-release-status";
 
 type ScheduleSlotDetailsProps = {
   slot: ScheduleSlot;
@@ -81,19 +82,27 @@ export function ScheduleSlotDetails({
         </p>
       </div>
       <div className="mt-5">
-        <h4 className="text-sm font-medium text-foreground">Связанные выпуски</h4>
+        <h4 className="text-sm font-medium text-foreground">Связанные материалы</h4>
         {entries.length ? <ul className="mt-2 space-y-2">
-          {entries.map((entry) => <li key={entry.id} className="rounded-card border border-border bg-background/60 p-3">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
-                href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
-              <StatusLabel group="publication" status={entry.status} />
-            </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <PlatformLabel label={publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label)}
-                platformKey={entry.platform_key} />
-              <span aria-hidden="true">·</span>
-              <span>{formats[entry.material.format]}</span>
+          {groupByMaterial(entries).map((group) => <li key={group.itemId}
+            className="rounded-card border border-border bg-background/60 p-3">
+            <div className="flex items-start gap-2">
+              <ScheduleCategoryIcon category={scheduleGroupCategory(group)} className="size-7 rounded-control" />
+              <div className="min-w-0 flex-1">
+                <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
+                  href={`/studio/${group.itemId}`}>{group.title}</Link>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  {formats[group.format]} · {platformCountLabel(group.platformKeys.length)}
+                </p>
+                <ul className="mt-1 space-y-1">
+                  {group.releases.map((release) => <li key={release.id}
+                    className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                    <PlatformLabel label={publicationLabel(release.platform_key, release.publication_method, release.platform.label)}
+                      platformKey={release.platform_key} />
+                    <ScheduleReleaseStatus status={release.status} />
+                  </li>)}
+                </ul>
+              </div>
             </div>
           </li>)}
         </ul> : <EmptyState compact className="mt-2 border-0 bg-transparent px-0 py-3"

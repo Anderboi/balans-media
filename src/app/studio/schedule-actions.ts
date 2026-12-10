@@ -139,7 +139,9 @@ export async function movePublicationGroup(userId: string, input: unknown): Prom
     const { data, error } = await supabase.rpc("move_publication_group", { payload: request.data });
     if (error) return { error: groupMoveError(error) };
     const publications = Array.isArray(data) ? data as Publication[] : [];
-    if (!publications.length) {
+    if (publications.length !== request.data.publications.length) {
+      // Never update a part of the group on the client: an incomplete response
+      // is a revision conflict, not a successful partial move.
       return { error: { code: "release_changed", message: "Выпуск изменился в другой вкладке. Обновите график." } };
     }
     revalidatePath("/");
