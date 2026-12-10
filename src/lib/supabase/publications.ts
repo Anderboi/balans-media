@@ -1,11 +1,45 @@
 import "server-only";
 import { dateInZone, type Publication, type PublicationEntry } from "@/lib/publications";
+import { findSlotOccupant, occupiedPublicationStatuses, type SlotOccupant } from "@/lib/schedule-slot-occupancy";
 import { defaultSchedule, templateSchema } from "@/lib/schedule-template";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
 export const publicationFields = "id,item_id,platform_key,revision,status,scheduled_on,published_on,published_url,schedule_slot,scheduled_time";
 export const joinedFields = publicationFields + ",material:content_items!publications_material_fk(title,format),platform:platforms(label)";
+
+/** Scheduled and published releases that can occupy one weekly-template position. */
+export async function readSlotOccupants(
+  supabase: Client, workspace: string, date: string, slot: string,
+): Promise<SlotOccupant[]> {
+  const { data, error } = await supabase.from("publications")
+    .select("id,workspace_id,platform_key,status,scheduled_on,schedule_slot")
+    .eq("workspace_id", workspace)
+    .eq("scheduled_on", date)
+    .eq("schedule_slot", slot)
+    .in("status", [...occupiedPublicationStatuses])
+    .returns<SlotOccupant[]>();
+  if (error) throw error;
+  return data;
+}
+
+/**
+ * Shared occupancy check for every server path that assigns a release to a
+ * weekly-template slot. The database unique index remains the concurrency
+ * guard; this check returns a friendly conflict before the update.
+ */
+export async function isSlotPositionOccupied(
+  supabase: Client,
+  target: { workspace: string; date: string; slot: string; platform: string; excludeId?: string },
+) {
+  const occupants = await readSlotOccupants(supabase, target.workspace, target.date, target.slot);
+  return Boolean(findSlotOccupant(occupants, {
+    workspaceId: target.workspace,
+    date: target.date,
+    slotId: target.slot,
+    platformKey: target.platform,
+  }, target.excludeId));
+}
 
 export async function publicationWorkspace(supabase: Client, userId: string) {
   const { data, error } = await supabase.from("workspaces").select("id,time_zone")

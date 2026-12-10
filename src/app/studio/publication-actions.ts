@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { isPastPublicationDate, publicationRequest, type Publication } from "@/lib/publications";
-import { publicationFields, publicationWorkspace } from "@/lib/supabase/publications";
+import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
+import { isSlotPositionOccupied, publicationFields, publicationWorkspace } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
 
 const conflict = "Выпуск изменился в другой вкладке. Обновите страницу и повторите.";
@@ -41,6 +42,16 @@ export async function savePublication(userId: string, input: unknown): Promise<{
         .eq("platform_key", request.platformKey).eq("revision", request.revision).neq("status", "published")
         .select(publicationFields).maybeSingle<Publication>();
 
+    if (result.error?.code === "23505" && request.kind === "publish") {
+      const currentRow = (await match()).data;
+      const occupied = currentRow?.schedule_slot && currentRow.scheduled_on
+        ? await isSlotPositionOccupied(supabase, {
+          workspace, date: currentRow.scheduled_on, slot: currentRow.schedule_slot,
+          platform: currentRow.platform_key, excludeId: currentRow.id,
+        })
+        : false;
+      return { error: occupied ? occupiedSlotMessage : conflict };
+    }
     if (result.error && result.error.code !== "23505") return { error: unavailable };
     const saved = result.data ?? (await match()).data;
     if (!saved || saved.status !== fields.status || (request.kind === "plan"

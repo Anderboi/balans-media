@@ -27,11 +27,31 @@ test("занятый слот блокирует только ту же площ
   const monday = defaultSchedule.find(({ id }) => id === "mon-video")!;
   const date = "2026-12-07";
   const placed: PublicationEntry = { ...video, id: "other", status: "scheduled", scheduled_on: date, schedule_slot: monday.id };
+  const archived: PublicationEntry = {
+    ...placed, id: "archived", status: "published",
+    published_on: date, published_url: "https://example.com/published",
+  };
   assert.equal(canPlace(video, monday, date, date, [placed]), false);
   assert.equal(canPlace(video, monday, date, date, [{ ...placed, platform_key: "instagram" }]), true);
   assert.equal(canPlace(video, monday, "2026-12-14", date, [placed]), true);
   assert.equal(canPlace(placed, monday, date, date, [placed]), true);
   assert.equal(canPlace({ ...video, status: "published" }, monday, date, date, []), false);
+  assert.equal(canPlace(video, monday, date, date, [archived]), false);
+  assert.equal(canPlace(video, monday, date, date, [{ ...archived, platform_key: "instagram" }]), true);
+  assert.equal(canPlace(video, monday, "2026-12-14", date, [archived]), true);
+});
+
+test("позиционная занятость не зависит от текущего формата слота", () => {
+  const monday = defaultSchedule.find(({ id }) => id === "mon-video")!;
+  const date = "2026-12-07";
+  const postSlot = { ...monday, format: "post" as const };
+  const postEntry: PublicationEntry = { ...video, material: { ...video.material, format: "post" } };
+  const stalePublished: PublicationEntry = {
+    ...video, id: "archived", status: "published", scheduled_on: date, schedule_slot: monday.id,
+    published_on: date, published_url: "https://example.com/published",
+  };
+  assert.equal(canPlace(postEntry, postSlot, date, date, []), true);
+  assert.equal(canPlace(postEntry, postSlot, date, date, [stalePublished]), false);
 });
 
 test("совместимый слот доступен сегодня и позже, но недоступен в прошедший день", () => {

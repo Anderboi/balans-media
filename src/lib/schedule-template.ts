@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isPastPublicationDate, shiftDate, weekStart, type PublicationEntry } from "./publications.ts";
+import { occupiesSlotStatus } from "./schedule-slot-occupancy.ts";
 
 export const slotId = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const slotSchema = z.object({
@@ -32,6 +33,6 @@ export function fitsSlot(slot: ScheduleSlot, date: string, format: PublicationEn
 
 export function canPlace(entry: PublicationEntry, slot: ScheduleSlot, date: string, today: string, entries: PublicationEntry[]) {
   return !isPastPublicationDate(date, today) && entry.status !== "published" && fitsSlot(slot, date, entry.material.format, entry.platform_key)
-    && !entries.some((other) => other.id !== entry.id && other.status === "scheduled" && other.scheduled_on === date
+    && !entries.some((other) => other.id !== entry.id && occupiesSlotStatus(other.status) && other.scheduled_on === date
       && other.schedule_slot === slot.id && other.platform_key === entry.platform_key);
 }

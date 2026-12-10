@@ -219,6 +219,14 @@ test("published platform is not offered for a new assignment", () => {
   assert.equal(canFillSlot(target, vkReserve, fullyPublished, monday), false);
 });
 
+test("published occupant blocks the position even when its old format no longer fits", () => {
+  const stalePublished = makeEntry("stale-published", monday, videoSlot.id, "instagram", "article", "published");
+  const reserve = makeEntry("reserve-ig", monday, videoSlot.id, "instagram", "video", "reserve");
+  const target: ScheduleTarget = { slot: videoSlot, date: monday };
+  assert.deepEqual(slotCompletion(videoSlot, monday, [stalePublished]).freePlatforms, ["instagram", "vk"]);
+  assert.equal(canFillSlot(target, reserve, [stalePublished], monday), false);
+});
+
 test("fully filled day is complete", () => {
   const completion = dayCompletion([
     { slot: videoSlot, date: monday },

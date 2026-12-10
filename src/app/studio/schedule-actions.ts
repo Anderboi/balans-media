@@ -3,8 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { calendarDate, isPastPublicationDate, type Publication, type PublicationEntry } from "@/lib/publications";
+import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
 import { fitsSlot, slotId, templateSchema } from "@/lib/schedule-template";
-import { joinedFields, publicationFields, publicationWorkspace, readScheduleTemplate } from "@/lib/supabase/publications";
+import {
+  isSlotPositionOccupied, joinedFields, publicationFields, publicationWorkspace, readScheduleTemplate,
+} from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
 import { readPlatforms } from "@/lib/supabase/studio";
 
@@ -85,6 +88,12 @@ export async function moveScheduleEntry(userId: string, input: unknown): Promise
       if (!slot || !fitsSlot(slot, target.date, current.data.material.format, current.data.platform_key)) {
         return { error: "Слот не подходит по формату, площадке или дню недели." };
       }
+      if (await isSlotPositionOccupied(supabase, {
+        workspace, date: target.date, slot: target.slot,
+        platform: current.data.platform_key, excludeId: id,
+      })) {
+        return { error: occupiedSlotMessage };
+      }
       time = slot.time;
     }
     const result = await supabase.from("publications").update({
@@ -92,7 +101,13 @@ export async function moveScheduleEntry(userId: string, input: unknown): Promise
       schedule_slot: target?.slot ?? null, scheduled_time: time, revision: revision + 1, updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspace).eq("id", id).eq("revision", revision).in("status", ["reserve", "scheduled"])
       .select(publicationFields).maybeSingle<Publication>();
-    if (result.error?.code === "23505") return { error: "Для этой площадки слот уже занят." };
+    if (result.error?.code === "23505") {
+      const occupied = target ? await isSlotPositionOccupied(supabase, {
+        workspace, date: target.date, slot: target.slot,
+        platform: current.data.platform_key, excludeId: id,
+      }) : false;
+      return { error: occupied ? occupiedSlotMessage : "Для этой площадки слот уже занят." };
+    }
     if (result.error || !result.data) return { error: conflict };
     revalidatePath("/");
     revalidatePath("/schedule");
