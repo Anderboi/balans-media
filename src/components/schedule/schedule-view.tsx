@@ -778,7 +778,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                   const dayTargets = targets.filter((target) => target.date === day);
                   const completion = dayCompletion(dayTargets, latest);
                   const visibleTargets = filterTargets(dayTargets, latest, filter, today);
-                  const dayEntries = latest.filter((entry) => entry.scheduled_on === day && entry.status !== "reserve");
+                  const dayEntries = latest.filter((entry) => (entry.scheduled_on ?? entry.published_on) === day && entry.status !== "reserve");
                   const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
                     && fitsSlot(slot, day, entry.material.format, entry.platform_key, entry.publication_method ?? null)));
                   const visibleOutside = filter === "all" ? outside : [];

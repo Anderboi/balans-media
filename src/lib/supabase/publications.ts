@@ -76,7 +76,7 @@ export async function readPublicationEntries(supabase: Client, workspace: string
     const query = supabase.from("publications").select(joinedFields)
       .eq("workspace_id", workspace).order("id").limit(200);
     if (scope.kind === "archive") query.eq("status", "published");
-    else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to})`);
+    else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.is.null,published_on.gte.${scope.from},published_on.lte.${scope.to})`);
     if (after) query.gt("id", after);
     const { data, error } = await query.returns<PublicationEntry[]>();
     if (error) throw error;
@@ -88,7 +88,7 @@ export async function readPublicationEntries(supabase: Client, workspace: string
   return list.sort((a, b) => {
     const byDate = scope.kind === "archive"
       ? (b.published_on ?? "").localeCompare(a.published_on ?? "")
-      : (a.scheduled_on ?? "").localeCompare(b.scheduled_on ?? "");
+      : (a.scheduled_on ?? a.published_on ?? "").localeCompare(b.scheduled_on ?? b.published_on ?? "");
     return byDate || a.material.title.localeCompare(b.material.title, "ru") || a.id.localeCompare(b.id);
   });
 }
