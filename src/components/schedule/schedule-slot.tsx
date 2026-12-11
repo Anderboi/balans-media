@@ -1,10 +1,11 @@
-import { AlertTriangle, Check, ChevronRight, CircleDashed } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, CircleDashed, ClipboardCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import type { ContentCategory } from "@/components/ui/content-type";
 import type { SlotCompletion } from "@/lib/schedule-completion";
 import type { ScheduleSlot as ScheduleSlotData } from "@/lib/schedule-template";
 import { cn } from "@/lib/utils";
+import { ScheduleActionMenu } from "./schedule-action-menu";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategoryBadge } from "./schedule-content-category";
 
@@ -84,16 +85,13 @@ export function ScheduleSlot({
           {publications}
           {completion.freePlatforms.length > 0 && (onRegister || !past) &&
             <div className="flex flex-wrap items-center justify-end gap-1">
-              {onRegister && <button type="button" aria-label={`Записать публикацию · ${slot.title}`}
-                onClick={onRegister}
-                className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/20 md:min-h-8">
-                Записать публикацию
-              </button>}
               {!past && <button type="button" disabled={disabled} aria-haspopup="dialog"
                 onClick={(event) => onAssign(event.currentTarget)}
-                className="inline-flex min-h-10 items-center rounded-control border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 md:min-h-8">
+                className="inline-flex min-h-11 items-center rounded-control border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:pointer-events-none disabled:opacity-50 md:min-h-10">
                 Назначить
               </button>}
+              {onRegister && <ScheduleActionMenu label={`Действия слота «${slot.title}»`}
+                actions={[{ label: "Записать публикацию", icon: ClipboardCheck, opensDialog: true, onSelect: onRegister }]} />}
             </div>}
         </div>}
     </div>

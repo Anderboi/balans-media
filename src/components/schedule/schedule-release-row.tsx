@@ -1,15 +1,15 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { PlatformLabel } from "@/components/ui/platform-label";
 import { publicationLabel } from "@/lib/publication-methods";
 import type { PublicationEntry } from "@/lib/publications";
 import { formats } from "@/lib/studio";
 import { PublishedReleaseDetails } from "./published-release-details";
+import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleReleaseStatus } from "./schedule-release-status";
 
 type ScheduleReleaseRowProps = {
   entry: PublicationEntry;
-  actions?: ReactNode;
+  actions?: ScheduleMenuAction[];
 };
 
 /**
@@ -22,7 +22,10 @@ export function ScheduleReleaseRow({ entry, actions }: ScheduleReleaseRowProps) 
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
       <Link className="min-w-0 break-words text-xs font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
         href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
-      <ScheduleReleaseStatus status={entry.status} />
+      <div className="flex items-center gap-1.5">
+        <ScheduleReleaseStatus status={entry.status} />
+        {actions && <ScheduleActionMenu label={`Действия выпуска · ${label}`} actions={actions} />}
+      </div>
     </div>
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <PlatformLabel label={label} platformKey={entry.platform_key} />
@@ -30,6 +33,5 @@ export function ScheduleReleaseRow({ entry, actions }: ScheduleReleaseRowProps) 
       <span>{formats[entry.material.format]}</span>
     </div>
     {entry.status === "published" && <PublishedReleaseDetails entry={entry} platformLabel={label} />}
-    {actions && <div className="mt-1 flex flex-wrap items-center gap-1">{actions}</div>}
   </div>;
 }

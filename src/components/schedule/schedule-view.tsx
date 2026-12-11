@@ -1,12 +1,12 @@
 "use client";
 
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { Archive, ArrowLeft, ArrowRight, Check, Trash2, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, List, Pencil, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { movePublicationGroup, moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
@@ -21,6 +21,7 @@ import {
 import { fitsSlot, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import type { ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleAutofillDialog } from "./schedule-autofill-dialog";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
@@ -55,7 +56,7 @@ type MoveGroup = (userId: string, input: unknown) => Promise<GroupMoveResult>;
 function DraggableCard({ entry, disabled, actions }: {
   entry: PublicationEntry;
   disabled: boolean;
-  actions?: ReactNode;
+  actions?: ScheduleMenuAction[];
 }) {
   const { ref, handleRef, isDragging } = useDraggable({ id: entry.id, disabled });
   return <SchedulePublicationCard entry={entry} variant="outside" dragRef={ref} handleRef={handleRef}
@@ -68,7 +69,7 @@ function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, m
   variant: "reserve" | "nested";
   disabled: boolean;
   primaryAction?: ReactNode;
-  menu?: ReactNode;
+  menu?: ScheduleMenuAction[];
   individuals?: ReactNode;
 }) {
   const { ref, handleRef, isDragging } = useDraggable({
@@ -614,26 +615,24 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     setSelectedSlot({ slotId, date });
   }
 
-  function releaseActions(release: PublicationEntry) {
-    if (release.status === "published") return undefined;
-    return <>
-      <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={busy || editing} aria-haspopup="dialog"
-        onClick={(event) => openPicker(release.item_id, [release.id], event.currentTarget)}>
-        Выбрать слот
-      </Button>
-      {release.status === "scheduled" && <Button variant="ghost" className="min-h-9 px-2 text-xs"
-        disabled={busy || editing} onClick={() => submitGroup(release.item_id, null, [release.id])}>
-        В резерв
-      </Button>}
-      {release.status === "reserve" && <>
-        <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
-          href={`/studio/${release.item_id}?platform=${encodeURIComponent(release.platform_key)}#variant-${encodeURIComponent(release.platform_key)}`}>
-          Редактировать
-        </Link>
-        <IconButton label="Удалить выпуск из резерва" icon={Trash2} variant="destructive"
-          disabled={busy || Boolean(moving)} onClick={() => openRemove(release)} />
-      </>}
-    </>;
+  function releaseActions(release: PublicationEntry): ScheduleMenuAction[] | undefined {
+    if (release.status === "published") return;
+    const disabled = busy || editing;
+    const chooseSlot = {
+      label: "Выбрать слот", icon: CalendarDays, disabled, opensDialog: true,
+      onSelect: (trigger: HTMLButtonElement) => openPicker(release.item_id, [release.id], trigger),
+    };
+    if (release.status === "scheduled") return [
+      chooseSlot,
+      { label: "Вернуть в резерв", icon: Archive, disabled, onSelect: () => submitGroup(release.item_id, null, [release.id]) },
+    ];
+    const platform = encodeURIComponent(release.platform_key);
+    return [
+      chooseSlot,
+      { label: "Редактировать", icon: Pencil, href: `/studio/${release.item_id}?platform=${platform}#variant-${platform}` },
+      { label: "Удалить выпуск из резерва", icon: Trash2, disabled: busy || Boolean(moving),
+        destructive: true, opensDialog: true, onSelect: () => openRemove(release) },
+    ];
   }
 
   function releaseRow(release: PublicationEntry) {
@@ -650,14 +649,11 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         onClick={(event) => openPicker(group.itemId, group.movable.map((release) => release.id), event.currentTarget)}>
         Назначить
       </Button>,
-      menu: <>
-        <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
-          href={`/studio/${group.itemId}`}>Открыть материал</Link>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled}
-          onClick={() => toggleExpanded(dragId)}>
-          {isExpanded ? "Скрыть выпуски" : "Отдельные выпуски"}
-        </Button>
-      </>,
+      menu: [
+        { label: "Открыть материал", icon: FileText, href: `/studio/${group.itemId}` },
+        { label: isExpanded ? "Скрыть выпуски" : "Отдельные выпуски", icon: List, disabled,
+          onSelect: () => toggleExpanded(dragId) },
+      ] satisfies ScheduleMenuAction[],
       individuals: isExpanded ? group.releases.map((release) => releaseRow(release)) : undefined,
     };
     return inDrawer ? <ScheduleGroupCard key={dragId} {...content} /> : <DraggableGroupCard key={dragId} dragId={dragId} {...content} />;
@@ -669,41 +665,30 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     const isExpanded = expanded.has(dragId);
     const scheduledIds = group.scheduled.map((release) => release.id);
     return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="nested" disabled={disabled}
-      menu={!group.allPublished ? <>
-        <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
-          href={`/studio/${group.itemId}`}>Открыть материал</Link>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled || !group.movable.length} aria-haspopup="dialog"
-          onClick={(event) => openPicker(group.itemId, group.movable.map((release) => release.id), event.currentTarget)}>
-          Выбрать другой слот
-        </Button>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled || !scheduledIds.length}
-          onClick={() => submitGroup(group.itemId, null, scheduledIds)}>
-          Вернуть в резерв
-        </Button>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled}
-          onClick={() => toggleExpanded(dragId)}>
-          {isExpanded ? "Скрыть выпуски" : "Отдельные выпуски"}
-        </Button>
-      </> : undefined}
+      menu={group.allPublished ? undefined : [
+        { label: "Открыть материал", icon: FileText, href: `/studio/${group.itemId}` },
+        { label: "Выбрать другой слот", icon: CalendarDays, disabled: disabled || !group.movable.length, opensDialog: true,
+          onSelect: (trigger) => openPicker(group.itemId, group.movable.map((release) => release.id), trigger) },
+        { label: "Вернуть в резерв", icon: Archive, disabled: disabled || !scheduledIds.length,
+          onSelect: () => submitGroup(group.itemId, null, scheduledIds) },
+        { label: isExpanded ? "Скрыть выпуски" : "Отдельные выпуски", icon: List, disabled,
+          onSelect: () => toggleExpanded(dragId) },
+      ]}
       individuals={isExpanded && !group.allPublished ? group.releases.map((release) => releaseRow(release)) : undefined}
     />;
   }
 
   function outsideCard(entry: PublicationEntry) {
     const disabled = busy || editing || entry.status === "published";
+    const platform = encodeURIComponent(entry.platform_key);
     return <DraggableCard key={entry.id} entry={entry} disabled={disabled}
-      actions={entry.status === "published" ? undefined : <>
-        <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
-          href={`/studio/${entry.item_id}?platform=${encodeURIComponent(entry.platform_key)}#publication-${encodeURIComponent(entry.platform_key)}`}>
-          Уточнить способ
-        </Link>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled} aria-haspopup="dialog"
-          onClick={(event) => openPicker(entry.item_id, [entry.id], event.currentTarget)}>
-          Выбрать слот
-        </Button>
-        {entry.status === "scheduled" && <Button variant="ghost" className="min-h-9 px-2 text-xs"
-          disabled={disabled} onClick={() => move(entry, null)}>В резерв</Button>}
-      </>}
+      actions={entry.status === "published" ? undefined : [
+        { label: "Уточнить способ", icon: Pencil, href: `/studio/${entry.item_id}?platform=${platform}#publication-${platform}` },
+        { label: "Выбрать слот", icon: CalendarDays, disabled, opensDialog: true,
+          onSelect: (trigger) => openPicker(entry.item_id, [entry.id], trigger) },
+        ...(entry.status === "scheduled"
+          ? [{ label: "Вернуть в резерв", icon: Archive, disabled, onSelect: () => move(entry, null) }] : []),
+      ]}
     />;
   }
 

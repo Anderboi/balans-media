@@ -1,4 +1,4 @@
-import { GripVertical, MoreHorizontal } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
@@ -7,6 +7,7 @@ import { publicationLabel } from "@/lib/publication-methods";
 import { releaseCountLabel, type GroupPlatform, type MaterialGroup } from "@/lib/schedule-grouping";
 import { formats } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleGroupCategory } from "./schedule-content-category";
@@ -23,7 +24,7 @@ type ScheduleGroupCardProps = {
   isDragging?: boolean;
   disabled?: boolean;
   primaryAction?: ReactNode;
-  menu?: ReactNode;
+  menu?: ScheduleMenuAction[];
   individuals?: ReactNode;
 };
 
@@ -54,15 +55,6 @@ function DragHandle({ handleRef, group, disabled, describedBy }: {
     aria-describedby={describedBy}>
     <GripVertical size={17} aria-hidden="true" />
   </button>;
-}
-
-function GroupMenu({ children }: { children: ReactNode }) {
-  return <details className="min-w-0">
-    <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1 rounded-control px-2 text-xs text-muted-foreground hover:bg-muted md:min-h-8 [&::-webkit-details-marker]:hidden">
-      <MoreHorizontal size={14} aria-hidden="true" /> Действия
-    </summary>
-    <div className="mt-1 flex flex-wrap items-center gap-1">{children}</div>
-  </details>;
 }
 
 export function ScheduleGroupCard({
@@ -112,9 +104,9 @@ export function ScheduleGroupCard({
           <PlatformList platforms={group.platformEntries} className="mt-1" />
         </div>
       </div>
-      {(primaryAction || menu) && <div className="mt-2 flex flex-wrap items-center gap-1">
+      {(primaryAction || menu) && <div className="mt-2 flex items-center gap-1">
         {primaryAction}
-        {menu && <GroupMenu>{menu}</GroupMenu>}
+        {menu && <ScheduleActionMenu label={`Действия материала «${group.title}»`} actions={menu} />}
       </div>}
       {individuals && <div className="mt-2 space-y-1.5">{individuals}</div>}
     </li>;
@@ -145,11 +137,9 @@ export function ScheduleGroupCard({
             </li>;
           })}
         </ul>
-        {(menu || individuals) && <div className="mt-1">
-          {menu && <GroupMenu>{menu}</GroupMenu>}
-          {individuals && <div className="mt-1 space-y-1.5">{individuals}</div>}
-        </div>}
+        {individuals && <div className="mt-1 space-y-1.5">{individuals}</div>}
       </div>
+      {menu && <ScheduleActionMenu label={`Действия материала «${group.title}»`} actions={menu} />}
     </div>
   </li>;
 }

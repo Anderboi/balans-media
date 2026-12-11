@@ -1,6 +1,5 @@
-import { Check, GripVertical, MoreHorizontal } from "lucide-react";
+import { Check, GripVertical } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import { PlatformLabel } from "@/components/ui/platform-label";
 import { StatusLabel } from "@/components/ui/status-label";
@@ -8,6 +7,7 @@ import type { PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
 import { formats } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleCategoryBadge, scheduleEntryCategory } from "./schedule-content-category";
@@ -21,7 +21,7 @@ type SchedulePublicationCardProps = {
   handleRef: DragRef;
   isDragging?: boolean;
   disabled?: boolean;
-  actions?: ReactNode;
+  actions?: ScheduleMenuAction[];
   showCategory?: boolean;
 };
 
@@ -31,6 +31,7 @@ export function SchedulePublicationCard({
   const category = scheduleEntryCategory(entry);
   const badge = scheduleCategoryBadge(entry.material.title, entry.material.format, category, formats[entry.material.format]);
   const platformLabel = publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label);
+  const menu = actions && <ScheduleActionMenu label={`Действия выпуска «${entry.material.title}» · ${platformLabel}`} actions={actions} />;
 
   if (variant === "reserve") {
     return <li ref={dragRef} data-dragging={isDragging || undefined}
@@ -48,8 +49,8 @@ export function SchedulePublicationCard({
             <PlatformLabel label={platformLabel} platformKey={entry.platform_key} />
           </div>
         </div>
+        {menu}
       </div>
-      {actions && <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>}
     </li>;
   }
 
@@ -91,13 +92,8 @@ export function SchedulePublicationCard({
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <PlatformLabel label={platformLabel} platformKey={entry.platform_key} />
           </div>
-          {actions && <details className="mt-1">
-            <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-control px-1.5 text-xs text-muted-foreground hover:bg-muted md:min-h-8 [&::-webkit-details-marker]:hidden">
-              <MoreHorizontal size={14} aria-hidden="true" /> Действия
-            </summary>
-            <div className="mt-1 flex flex-wrap items-center gap-1">{actions}</div>
-          </details>}
         </div>
+        {menu}
       </div>
     </li>;
   }
@@ -129,8 +125,8 @@ export function SchedulePublicationCard({
             <span className="font-mono">{time}</span>
           </>}
         </div>
-        {actions && <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>}
       </div>
+      {menu}
     </div>
   </li>;
 }
