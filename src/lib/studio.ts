@@ -24,7 +24,7 @@ const createFields = createPackageSchema.extend({ packageId: id.nullable() });
 export const createItemSchema = z.discriminatedUnion("format", [
   createFields.extend({ format: z.enum(["article", "post"]) }),
   createFields.extend({ format: z.literal("carousel"), sourceUrl: httpsLinkSchema }),
-  createFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema.nullable().optional() }),
+  createFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema.nullable().optional(), status: status.optional() }),
 ]);
 
 export const articleDocumentSchema = z.object({

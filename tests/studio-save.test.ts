@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { saveItemSchema } from "../src/lib/studio.ts";
+import { createItemSchema, saveItemSchema } from "../src/lib/studio.ts";
 import {
   conflictMessage, materialUpdateFields, networkMessage, permissionMessage, saveFailureMessage,
   serverMessage, validationErrorMessage, validationMessageDefault,
@@ -11,6 +11,13 @@ const video = {
   id, title: "Interior Showcase 01", revision: 4, status: "ready" as const,
   format: "video" as const, sourceUrl: null,
 };
+
+test("a new video can be ready without an external link", () => {
+  const input = { id, title: "Ролик с другого устройства", format: "video", status: "ready", sourceUrl: null,
+    packageId: null, ideaId: null };
+  assert.deepEqual(createItemSchema.parse(input), input);
+  assert.equal(createItemSchema.safeParse({ ...input, status: "unknown" }).success, false);
+});
 
 test("a ready video with an empty external link passes the card schema", () => {
   const parsed = saveItemSchema.safeParse(video);

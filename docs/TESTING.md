@@ -244,12 +244,12 @@ SQL-проверки лежат в `supabase/tests/*.sql` и запускают�
 
 ### Video Content Card · Save
 
-- Готовое видео с пустой внешней ссылкой сохраняется, если в `content_items.video_montage` есть сохранённый монтаж. Внешняя ссылка не обязательна.
+- Карточку видео можно отметить готовой без вложений. Проверяются создание готовой карточки, смена статуса существующей, резерв и назначение выпуска.
 - Payload карточки содержит только `title`, `status`, `source_url`, `document`, `text_body`; `video_montage`, output, project и настройки шаблона не перезаписываются.
 - Обновление идёт с `.eq("revision", material.revision)`; при конфликте показывается сообщение, более свежий монтаж не перезаписывается.
 - Пустая ссылка нормализуется в `null`; некорректная ссылка даёт полевое сообщение; введённые значения сохраняются при ошибке.
 - Ошибки маппятся раздельно: поле, конфликт, сеть, права, сессия, check violation, сервер. Внутренние коды не выводятся.
-- Перед проверкой hosted-проекта применить миграцию `supabase/migrations/20261208153000_allow_local_ready_video.sql`. SQL-тест — `supabase/tests/video_montage_materials.sql`.
+- Для hosted-проверки применяется миграция `20261211190000_allow_ready_video_without_attachment.sql`. SQL-сценарии находятся в `supabase/tests/ready_video_without_attachment.sql` и `supabase/tests/video_montage_materials.sql`.
 - Описание — в [2B.02d-VIDEO-CARD-SAVE.md](2B.02d-VIDEO-CARD-SAVE.md).
 
 ### Interior Showcase · Cover & Hook

@@ -13,6 +13,7 @@ import { readSourceIdea } from "@/lib/supabase/studio";
 const sessionError = "Сеанс изменился. Войдите снова.";
 const saveError = "Не удалось сохранить изменения. Попробуйте ещё раз.";
 const badInput = "Проверьте длину и формат полей.";
+const readyVideoSchemaError = "Чтобы отметить ролик готовым без файла или ссылки, обновите базу приложения.";
 const variantConflict = "Площадка изменилась в другой вкладке. Обновите материал.";
 
 export async function removeStudioMaterial(userId: string, input: unknown) {
@@ -94,16 +95,21 @@ export async function createStudioMaterial(userId: string, input: unknown) {
   if (!supabase) return { error: sessionError };
   const { id, title, format, ideaId, packageId } = parsed.data;
   const sourceUrl = "sourceUrl" in parsed.data ? parsed.data.sourceUrl : null;
+  const readiness = parsed.data.format === "video" && parsed.data.status ? parsed.data.status : sourceUrl ? "ready" : "draft";
   try {
     const workspaceId = await ensureWorkspace(supabase, userId);
     const idea = ideaId ? await readSourceIdea(supabase, workspaceId, ideaId) : null;
     if (ideaId && !idea) return { error: "Исходная идея недоступна." };
     const { error } = await supabase.from("content_items").upsert({
       id, title, format, workspace_id: workspaceId, package_id: packageId, idea_id: ideaId,
-      status: sourceUrl ? "ready" : "draft", source_url: sourceUrl,
+      status: readiness, source_url: sourceUrl,
       document: format === "article" ? documentFromNote(idea?.note ?? "") : null,
       text_body: format === "post" ? (idea?.note ?? "") : "",
     }, { onConflict: "workspace_id,id", ignoreDuplicates: true });
+    if (format === "video" && readiness === "ready" && !sourceUrl &&
+      error?.code === "23514" && error.message.includes("content_items_montage_payload_check")) {
+      return { error: readyVideoSchemaError };
+    }
     return { error: error ? saveError : null };
   } catch {
     return { error: saveError };
@@ -198,6 +204,10 @@ export async function saveStudioMaterial(userId: string, input: unknown) {
       updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspaceId).eq("id", material.id)
       .eq("format", material.format).eq("revision", material.revision).select("revision").maybeSingle();
+    if (material.format === "video" && material.status === "ready" && !material.sourceUrl &&
+      error?.code === "23514" && error.message.includes("content_items_montage_payload_check")) {
+      return { error: readyVideoSchemaError };
+    }
     if (error) return { error: saveFailureMessage(error) };
     return data ? { error: null } : { error: conflictMessage };
   } catch {

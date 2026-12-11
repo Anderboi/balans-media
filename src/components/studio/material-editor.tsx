@@ -263,8 +263,10 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
               <option value="draft">Черновик</option>
               <option value="ready">Готов</option>
             </select>
+            {material.format === "video" && <p className="muted">Готовый ролик можно запланировать без вложений.</p>}
             {isLinkedFormat && <>
-              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : material.local_video_path ? "Дополнительная HTTPS-ссылка" : "Ссылка на готовый материал"}</label>
+              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : material.local_video_path ? "Дополнительная HTTPS-ссылка" : "Ссылка на готовый материал"}
+                {material.format === "video" && <span> · необязательно</span>}</label>
               <input id="edit-source" type="url" placeholder="https://" value={draft.sourceUrl} maxLength={2048}
                 onChange={(event) => {
                   const sourceUrl = event.target.value;

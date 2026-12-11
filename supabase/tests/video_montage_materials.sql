@@ -15,13 +15,13 @@ begin
   insert into public.content_items (workspace_id, id, title, format)
     values (workspace, video_id, 'Монтаж', 'video');
 
-  begin
-    update public.content_items set status = 'ready' where id = video_id;
-    raise exception 'Ready montage without a result was accepted';
-  exception when check_violation then null;
-  end;
-  -- A local MP4 without an external URL or working-folder path is valid once
-  -- the montage itself is saved.
+  update public.content_items set status = 'ready' where id = video_id;
+  if not exists (
+    select from public.content_items where id = video_id and status = 'ready'
+      and source_url is null and local_video_path is null and video_montage is null
+  ) then raise exception 'Could not mark an external video ready'; end if;
+
+  -- Saving a montage is still supported for the same material.
   update public.content_items set video_montage =
     '{"project":{"motionTemplateId":"clay-story"}}',
     revision = 1, status = 'ready'

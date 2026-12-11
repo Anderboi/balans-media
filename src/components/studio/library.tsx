@@ -28,6 +28,7 @@ export function StudioLibrary({
   const [title, setTitle] = useState(idea?.title ?? "");
   const [format, setFormat] = useState<Format>("article");
   const [sourceUrl, setSourceUrl] = useState("");
+  const [videoReady, setVideoReady] = useState(false);
   const [packageId, setPackageId] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -115,7 +116,8 @@ export function StudioLibrary({
     event.preventDefault();
     if (mode === "import" || !mode || pending) return;
     const ideaId = idea?.id ?? null;
-    const key = JSON.stringify([mode, title, format, packageId, ideaId, sourceUrl]);
+    const status = format === "video" && videoReady ? "ready" : undefined;
+    const key = JSON.stringify([mode, title, format, packageId, ideaId, sourceUrl, status]);
     const previous = attempt.current;
     const id = previous?.key === key ? previous.id : crypto.randomUUID();
     attempt.current = { key, id };
@@ -124,13 +126,16 @@ export function StudioLibrary({
     try {
       const result = mode === "package"
         ? await createStudioPackage(userId, { id, title, ideaId })
-        : await createStudioMaterial(userId, { id, title, format, ideaId, packageId: packageId || null, sourceUrl: sourceUrl.trim() || null });
+        : await createStudioMaterial(userId, {
+          id, title, format, ideaId, packageId: packageId || null, sourceUrl: sourceUrl.trim() || null, status,
+        });
       if (result.error) {
         setError(result.error);
         return;
       }
       attempt.current = null;
       if (mode === "material") {
+        setVideoReady(false);
         router.push(`/studio/${id}`);
       } else {
         setFolderError("");
@@ -180,10 +185,17 @@ export function StudioLibrary({
             </select>
             {(format === "carousel" || format === "video") && (
               <>
-                <label htmlFor="material-source">Ссылка на готовый материал</label>
+                <label htmlFor="material-source">Ссылка на готовый материал{format === "video" && <span> · необязательно</span>}</label>
                 <input id="material-source" type="url" placeholder="https://" required={format === "carousel"} maxLength={2048}
                   value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} />
-                {format === "video" && <p className="muted">Оставьте поле пустым, чтобы собрать ролик в режиме «Монтаж».</p>}
+                {format === "video" && !sourceUrl.trim() && <>
+                  <label className="import-markdown">
+                    <input type="checkbox" checked={videoReady} onChange={(event) => setVideoReady(event.target.checked)}
+                      aria-describedby="material-video-ready-hint" />
+                    Ролик готов к публикации
+                  </label>
+                  <p id="material-video-ready-hint" className="muted">Отметьте, если ролик готов и хранится на другом устройстве или вне Studio.</p>
+                </>}
               </>
             )}
             <label htmlFor="material-package">Контент-пакет</label>
