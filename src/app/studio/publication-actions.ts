@@ -102,13 +102,17 @@ export async function savePublication(userId: string, input: unknown): Promise<{
     }
     if (result.error && result.error.code !== "23505") return { error: unavailable };
     const saved = result.data ?? (await match()).data;
+    if (!saved && request.kind === "plan" && result.error?.code === "23505") {
+      return { error: "У материала уже есть активный выпуск с этим способом публикации. Обновите материал." };
+    }
     if (!saved || saved.status !== fields.status || (request.kind === "plan"
-      ? saved.scheduled_on !== request.date
+      ? saved.scheduled_on !== request.date || (method !== undefined && (saved.publication_method ?? null) !== method)
       : saved.published_on !== request.date || saved.published_url !== request.url)) return { error: conflict };
 
     revalidatePath("/");
     revalidatePath("/schedule");
     revalidatePath("/archive");
+    revalidatePath(`/studio/${request.itemId}`);
     return { data: saved };
   } catch {
     return { error: unavailable };

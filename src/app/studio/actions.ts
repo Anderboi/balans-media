@@ -13,6 +13,7 @@ import { readSourceIdea } from "@/lib/supabase/studio";
 const sessionError = "Сеанс изменился. Войдите снова.";
 const saveError = "Не удалось сохранить изменения. Попробуйте ещё раз.";
 const badInput = "Проверьте длину и формат полей.";
+const variantConflict = "Площадка изменилась в другой вкладке. Обновите материал.";
 
 export async function removeStudioMaterial(userId: string, input: unknown) {
   const request = removeMaterialSchema.safeParse(input);
@@ -242,15 +243,29 @@ export async function saveStudioVariant(userId: string, input: unknown) {
       const { data, error } = await supabase.from("content_variants").insert({
         workspace_id: workspaceId, item_id: variant.itemId, platform_key: variant.platform, ...fields,
       }).select("created_at").single<{ created_at: string }>();
-      return error ? { error: saveFailureMessage(error) } : { error: null, createdAt: data.created_at };
+      if (error?.code === "23505") {
+        const existing = await supabase.from("content_variants").select("created_at,revision,text_body,hashtags")
+          .eq("workspace_id", workspaceId).eq("item_id", variant.itemId).eq("platform_key", variant.platform)
+          .maybeSingle<{ created_at: string; revision: number; text_body: string; hashtags: string }>();
+        if (existing.error) return { error: saveFailureMessage(existing.error) };
+        const saved = existing.data;
+        if (saved?.revision !== 0 || saved.text_body !== variant.text || saved.hashtags !== variant.hashtags) {
+          return { error: variantConflict };
+        }
+        revalidatePath(`/studio/${variant.itemId}`);
+        return { error: null, createdAt: saved.created_at };
+      }
+      if (error) return { error: saveFailureMessage(error) };
+      revalidatePath(`/studio/${variant.itemId}`);
+      return { error: null, createdAt: data.created_at };
     }
-    if (!variant.createdAt) return { error: conflictMessage };
+    if (!variant.createdAt) return { error: variantConflict };
     const { data, error } = await supabase.from("content_variants").update({
       ...fields, revision: variant.revision + 1, updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspaceId).eq("item_id", variant.itemId).eq("platform_key", variant.platform)
       .eq("revision", variant.revision).eq("created_at", variant.createdAt).select("revision").maybeSingle();
     if (error) return { error: saveFailureMessage(error) };
-    return data ? { error: null } : { error: conflictMessage };
+    return data ? { error: null } : { error: variantConflict };
   } catch {
     return { error: saveError };
   }
