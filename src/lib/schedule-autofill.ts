@@ -3,7 +3,7 @@ import { shiftDate, type PublicationEntry } from "./publications.ts";
 import { slotCompletion } from "./schedule-completion.ts";
 import { fitsSlot, slotTargetFor, type ScheduleSlot } from "./schedule-template.ts";
 
-type AutofillRelease = {
+export type AutofillRelease = {
   id: string;
   revision: number;
   title: string;
@@ -126,6 +126,13 @@ export function assignedAutofillPositions(positions: AutofillPosition[], selecti
 /** A release already assigned elsewhere can move into an empty position or swap with a compatible release. */
 function canReplace(position: AutofillPosition, previous?: string, source?: AutofillPosition) {
   return !source || source.id === position.id || !previous || source.candidateIds.includes(previous);
+}
+
+export function canDropAutofillRelease(
+  target: AutofillPosition, selection: AutofillSelection, source: AutofillPosition, id: string,
+) {
+  return source.id !== target.id && selection[source.id] === id
+    && target.candidateIds.includes(id) && canReplace(target, selection[target.id], source);
 }
 
 export function autofillChoices(position: AutofillPosition, selection: AutofillSelection, assigned: ReturnType<typeof assignedAutofillPositions>) {

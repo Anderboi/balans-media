@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  assignedAutofillPositions, autofillAssignments, autofillChoices, editAutofillSelection, initialAutofillSelection, planScheduleAutofill,
+  assignedAutofillPositions, autofillAssignments, autofillChoices, canDropAutofillRelease, editAutofillSelection, initialAutofillSelection, planScheduleAutofill,
   type AutofillPreview,
 } from "../src/lib/schedule-autofill.ts";
 import type { PublicationEntry } from "../src/lib/publications.ts";
@@ -65,10 +65,13 @@ test("edited autofill swaps compatible positions, removes a single platform and 
   const slots = [slot("monday", 0, ["instagram", "vk"]), slot("tuesday", 1, ["instagram"]), slot("friday", 4, ["instagram"])];
   const entries = [release("a", "A", "instagram"), release("b", "A", "vk"), release("c", "B", "instagram")];
   const preview = { ...planScheduleAutofill(week, week, slots, entries), templateRevision: 1 };
-  const [monday, vk, , friday] = preview.positions;
+  const [monday, vk, tuesday, friday] = preview.positions;
   const initial = initialAutofillSelection(preview.positions);
   assert.equal(initial[friday.id], undefined);
 
+  assert.equal(canDropAutofillRelease(monday, initial, tuesday, "c"), true);
+  assert.equal(canDropAutofillRelease(vk, initial, monday, "a"), false);
+  assert.equal(canDropAutofillRelease(friday, initial, monday, "a"), true);
   const swapped = editAutofillSelection(preview.positions, initial, monday, "c");
   assert.deepEqual(autofillAssignments(preview, swapped).map(({ id, slot }) => [id, slot]),
     [["c", "monday"], ["b", "monday"], ["a", "tuesday"]]);
@@ -96,6 +99,7 @@ test("edited autofill offers unassigned alternatives and protects a more specifi
   assert.equal(initial[generic.id], "b");
   assert.equal(initial[reels.id], "a");
   assert.deepEqual(autofillChoices(generic, initial, assignedAutofillPositions(positions, initial)).map(({ id }) => id), ["b", "c"]);
+  assert.equal(canDropAutofillRelease(generic, initial, reels, "a"), false);
   assert.equal(editAutofillSelection(positions, initial, generic, "a"), initial);
   assert.equal(editAutofillSelection(positions, initial, reels, "c"), initial);
   assert.equal(editAutofillSelection(positions, initial, generic, "c")[generic.id], "c");
