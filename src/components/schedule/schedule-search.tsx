@@ -3,7 +3,8 @@ import { useRef } from "react";
 import { IconButton } from "@/components/ui/icon-button";
 
 export function matchesScheduleSearch(query: string, fields: string[]) {
-  const normalize = (value: string) => value.toLocaleLowerCase("ru").replaceAll("ё", "е");
+  const normalize = (value: string) => value.toLocaleLowerCase("ru").replaceAll("ё", "е")
+    .replace(/(?<![\p{L}\p{N}])вк(?![\p{L}\p{N}])/gu, "vk");
   const text = normalize(fields.join(" "));
   return normalize(query).trim().split(/\s+/).every((word) => text.includes(word));
 }

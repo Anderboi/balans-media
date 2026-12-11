@@ -15,7 +15,7 @@ export function ScheduleReadyVideoDialog({ userId, target, onClose, onSaved }: {
   userId: string;
   target: ReadyVideoSlot;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (platformKeys: string[]) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
@@ -52,7 +52,7 @@ export function ScheduleReadyVideoDialog({ userId, target, onClose, onSaved }: {
         return;
       }
       dialog.current?.close();
-      onSaved();
+      onSaved(input.platforms);
     } catch {
       setError("Не удалось подтвердить сохранение. Повторите отправку с теми же данными.");
     } finally {

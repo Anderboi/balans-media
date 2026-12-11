@@ -1,7 +1,7 @@
 "use client";
 
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { Archive, ArrowLeft, ArrowRight, Check, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Check, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -11,7 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
 import type { GroupMoveResult } from "@/lib/publication-group";
-import { canFillSlot, dayCompletion, filterCounts, filterTargets, slotCompletion, weekCompletion, type ScheduleFilter, type ScheduleTarget } from "@/lib/schedule-completion";
+import { canFillSlot, dayCompletion, filterCounts, filterTargets, matchesFilter, slotCompletion, weekCompletion, type ScheduleFilter, type ScheduleTarget } from "@/lib/schedule-completion";
 import {
   applyGroupMoveResult, defaultGroupSelection, groupByMaterial, groupDragId, groupMoveErrorMessage,
   groupPlanReasonLabel, groupReserveEntries, groupSelectionCanSubmit, groupTargetOptions,
@@ -33,7 +33,7 @@ import { ScheduleReadyVideoDialog, type ReadyVideoSlot } from "./schedule-ready-
 import { ScheduleReleaseRow } from "./schedule-release-row";
 import { ScheduleReserve } from "./schedule-reserve";
 import { ScheduleReservePicker, type ReserveMaterialOption } from "./schedule-reserve-picker";
-import { matchesScheduleSearch, ScheduleSearch } from "./schedule-search";
+import { matchesScheduleSearch } from "./schedule-search";
 import { ScheduleSlot as ScheduleSlotCard } from "./schedule-slot";
 import { ScheduleSlotDetails } from "./schedule-slot-details";
 import { ScheduleSlotPicker } from "./schedule-slot-picker";
@@ -48,6 +48,8 @@ const targetKey = (date: string, slotId: string) => `${date}:${slotId}`;
 const targetOptionKey = (option: GroupTargetOption) => targetKey(option.target.date, option.target.slot.id);
 
 type PickerState = { itemId: string; releaseIds: string[]; isMove: boolean };
+type SlotReference = { slotId: string; date: string };
+type ScheduleMessage = { text: string; error?: boolean; destination?: SlotReference };
 type MoveGroup = (userId: string, input: unknown) => Promise<GroupMoveResult>;
 
 function DraggableCard({ entry, disabled, actions }: {
@@ -99,7 +101,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
   const { editing, setEditing, busy, setBusy } = useScheduleEditing();
   const editingVersion = editFrom === start ? currentTemplate : editTemplate;
-  const [selectedSlot, setSelectedSlot] = useState<{ slotId: string; date: string }>();
+  const [selectedSlot, setSelectedSlot] = useState<SlotReference>();
   const detailsTrigger = useRef<HTMLButtonElement>(null);
   const shouldScrollDetails = useRef(false);
   const desktopDetailsRef = useRef<HTMLDivElement>(null);
@@ -113,7 +115,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [reserveOpen, setReserveOpen] = useState(false);
   const [reserveQuery, setReserveQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
-  const [assigning, setAssigning] = useState<{ slotId: string; date: string }>();
+  const [assigning, setAssigning] = useState<SlotReference>();
   const [assignmentChoice, setAssignmentChoice] = useState("");
   const [assignmentSelected, setAssignmentSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [confirming, setConfirming] = useState<{ itemId: string; target: ScheduleTarget }>();
@@ -125,7 +127,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
   const [autofill, setAutofill] = useState(false);
-  const [message, setMessage] = useState<{ text: string; error?: boolean }>();
+  const [message, setMessage] = useState<ScheduleMessage>();
+  const [jumpTarget, setJumpTarget] = useState<SlotReference>();
   const [removing, setRemoving] = useState<PublicationEntry>();
   const [removeError, setRemoveError] = useState("");
   const pending = useRef(false);
@@ -152,6 +155,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
   const platformName = (key: string) => platformLabels.get(key) ?? key;
   const releaseLabel = (entry: PublicationEntry) => publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label);
+  const matchingReserveGroups = reserveGroups.filter((group) =>
+    matchesScheduleSearch(reserveQuery, [group.title, ...group.releases.map(releaseLabel)]));
 
   const slotGroups = new Map<string, MaterialGroup[]>();
   const groupsByDragId = new Map<string, { group: MaterialGroup; target?: ScheduleTarget }>();
@@ -236,6 +241,17 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const confirmCanSubmit = confirmCompatibleSelected.length > 0 && groupSelectionCanSubmit(confirmCompatibleSelected);
 
   useEffect(() => {
+    if (!jumpTarget) return;
+    const frame = requestAnimationFrame(() => {
+      const slot = document.getElementById("schedule-slot-" + jumpTarget.slotId);
+      slot?.focus({ preventScroll: true });
+      slot?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      setJumpTarget(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [jumpTarget]);
+
+  useEffect(() => {
     if (!shouldScrollDetails.current) return;
     shouldScrollDetails.current = false;
     const wrapper = window.matchMedia("(min-width: 1280px)").matches
@@ -301,7 +317,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       setAssigning(undefined);
       setAssignmentChoice("");
       setAssignmentSelected(new Set());
-      setMessage({ text: target ? `Перенесено на ${displayDate(target.date, shortDate)} · ${target.slot.time} МСК.` : "Выпуск возвращён в резерв." });
+      if (target) reportPlacement("Перенесено на " + placementTime(target), [releaseLabel(entry)], target);
+      else setMessage({ text: "Выпуск возвращён в резерв." });
     });
   }
 
@@ -352,11 +369,12 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       setAssignmentChoice("");
       setAssignmentSelected(new Set());
       if (picker || assigning) focusPlanningTrigger();
-      setMessage({
-        text: target
-          ? `Назначено ${releaseCountLabel(publications.length)} на ${displayDate(target.date, shortDate)} · ${target.slot.time} МСК.`
-          : `Возвращено в резерв: ${releaseCountLabel(publications.length)}.${publishedCount ? " Опубликованные выпуски остались в графике." : ""}`,
-      });
+      if (target) {
+        reportPlacement("Назначено " + releaseCountLabel(publications.length) + " на " + placementTime(target),
+          publications.map(releaseLabel), target);
+      } else {
+        setMessage({ text: `Возвращено в резерв: ${releaseCountLabel(publications.length)}.${publishedCount ? " Опубликованные выпуски остались в графике." : ""}` });
+      }
     }, inDialog);
   }
 
@@ -554,6 +572,26 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     setMessage(undefined);
   }
 
+  function placementTime(target: ScheduleTarget) {
+    return displayDate(target.date, shortDate) + " · " + target.slot.time + " МСК";
+  }
+
+  function reportPlacement(text: string, labels: string[], target?: ScheduleTarget) {
+    setMessage({
+      text: labels.length ? text + " · " + [...new Set(labels)].join(", ") + "." : text + ".",
+      destination: target ? { slotId: target.slot.id, date: target.date } : undefined,
+    });
+  }
+
+  function showInSchedule(destination: SlotReference) {
+    const target = targets.find(({ slot, date }) => slot.id === destination.slotId && date === destination.date);
+    if (!target) return;
+    if (!matchesFilter(target, latest, filter, today)) applyFilter("all");
+    setReserveOpen(false);
+    setMessage(undefined);
+    setJumpTarget(destination);
+  }
+
   function clearDetails() {
     setSelectedSlot(undefined);
     shouldScrollDetails.current = false;
@@ -669,6 +707,19 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     />;
   }
 
+  const destination = message?.destination;
+  const assignmentFeedback = message && destination
+    && targets.some(({ slot, date }) => slot.id === destination.slotId && date === destination.date) ? (
+      <div className="flex w-full min-w-0 items-start gap-2">
+        <Check size={18} className="mt-0.5 text-success" aria-hidden="true" />
+        <div className="min-w-0 flex-1">
+          <p className="break-words text-sm" role="status">{message.text}</p>
+          <Button variant="outline" className="mt-2" onClick={() => showInSchedule(destination)}>Показать в графике</Button>
+        </div>
+        <IconButton label="Скрыть уведомление" icon={X} variant="ghost" onClick={() => setMessage(undefined)} />
+      </div>
+    ) : null;
+
   return <DragDropProvider sensors={(defaults) => defaults.map((sensor) => sensor === KeyboardSensor ? scheduleKeyboard : sensor)}
     onDragStart={({ operation }) => {
       if (typeof operation.source?.id !== "string") return;
@@ -736,7 +787,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
             {!failed && <>
               <Button ref={reserveTrigger} variant="outline" className="bg-card xl:hidden" aria-haspopup="dialog" disabled={Boolean(moving)}
-                onClick={() => { setReserveQuery(""); setReserveOpen(true); }}>
+                onClick={() => setReserveOpen(true)}>
                 <Archive size={17} aria-hidden="true" />Резерв
               </Button>
               <Button variant="outline" className="hidden bg-card xl:inline-flex" onClick={() => {
@@ -757,7 +808,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           </Button>
         </div>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
-          {message && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+          {message && !message.destination && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
           {editing ? <TemplateEditor initial={editingVersion.slots} startsOn={editFrom} platforms={platforms} busy={busy}
             error={message?.error ? message.text : undefined} cancel={() => {
             setEditing(false);
@@ -896,23 +947,26 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             detailsOpen={Boolean(details)}
             summary={!failed && reserveGroups.length ? reserveCount : undefined}
             failed={failed}
+            query={reserveQuery} total={reserveGroups.length} found={matchingReserveGroups.length} onQueryChange={setReserveQuery}
             headingRef={reserveHeading}>
-            {reserveGroups.map((group) => reserveGroupCard(group))}
+            {matchingReserveGroups.map((group) => reserveGroupCard(group))}
           </ScheduleReserve>}
         </DropZone>}
         {details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
       </div>}
     </div>
+    {!reserveOpen && !editing && assignmentFeedback &&
+      <div className="fixed inset-x-3 bottom-3 z-40 rounded-panel border border-border bg-card p-3 shadow-lg sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md">
+        {assignmentFeedback}
+      </div>}
     {reserveOpen && !editing && <SchedulePlanningDialog id="schedule-reserve-panel" title="Резерв"
-      description={reserveGroups.length ? reserveCount : undefined} drawer busy={busy} onClose={closeReserve}>
-      {reserveGroups.length > 0 && <ScheduleSearch label="Поиск в резерве" placeholder="Название или площадка"
-        value={reserveQuery} onChange={setReserveQuery} />}
-      {message && !picker && !confirming && <p className={message.error ? "form-error mt-2" : "muted mt-2"}
+      description={reserveGroups.length ? reserveCount : undefined} drawer busy={busy} onClose={closeReserve}
+      footer={!picker && !confirming ? assignmentFeedback : undefined}>
+      {message && !message.destination && !picker && !confirming && <p className={message.error ? "form-error mb-2" : "muted mb-2"}
         role={message.error ? "alert" : "status"}>{message.text}</p>}
-      <ScheduleReserve panel failed={failed} summary={reserveGroups.length ? reserveCount : undefined} headingRef={reserveHeading}>
-        {reserveGroups.filter((group) => matchesScheduleSearch(reserveQuery, [
-          group.title, ...group.releases.map(releaseLabel),
-        ])).map((group) => reserveGroupCard(group, true))}
+      <ScheduleReserve panel failed={failed} summary={reserveGroups.length ? reserveCount : undefined} headingRef={reserveHeading}
+        query={reserveQuery} total={reserveGroups.length} found={matchingReserveGroups.length} onQueryChange={setReserveQuery}>
+        {matchingReserveGroups.map((group) => reserveGroupCard(group, true))}
       </ScheduleReserve>
     </SchedulePlanningDialog>}
     {(picker || assigningTarget) && <SchedulePlanningDialog id="schedule-planning"
@@ -1048,14 +1102,19 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       setAutofill(false);
       setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
       applyFilter("all");
-      setMessage({ text: `Из резерва назначено: ${releaseCountLabel(saved.length)}.` });
+      const firstTarget = targets.find(({ date, slot }) =>
+        saved.some((release) => release.scheduled_on === date && release.schedule_slot === slot.id));
+      reportPlacement("Из резерва назначено " + releaseCountLabel(saved.length),
+        saved.map(({ platform_key, publication_method }) => publicationLabel(platform_key, publication_method, platformName(platform_key))),
+        firstTarget);
       router.refresh();
     }} />}
     {readyVideo && <ScheduleReadyVideoDialog userId={userId} target={readyVideo}
-      onClose={() => setReadyVideo(undefined)} onSaved={() => {
+      onClose={() => setReadyVideo(undefined)} onSaved={(platformKeys) => {
         setReadyVideo(undefined);
         applyFilter("all");
-        setMessage({ text: "Ролик назначен в график." });
+        reportPlacement("Ролик назначен на " + placementTime(readyVideo),
+          readyVideo.platforms.filter(({ key }) => platformKeys.includes(key)).map(({ label }) => label), readyVideo);
         router.refresh();
       }} />}
     {registration && <SchedulePublicationDialog userId={userId} today={today} platforms={platforms}

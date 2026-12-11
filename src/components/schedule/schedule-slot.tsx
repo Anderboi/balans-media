@@ -42,11 +42,11 @@ export function ScheduleSlot({
     { keys: completion.freePlatforms, label: past ? "Остались свободны" : "Свободно", icon: CircleDashed, tone: "text-muted-foreground" },
     { keys: completion.blockedPlatforms, label: "Занято несовместимым выпуском", icon: AlertTriangle, tone: "text-warning" },
   ];
-  return <section ref={dropRef} id={`schedule-slot-${slot.id}`} aria-labelledby={`schedule-slot-title-${slot.id}`}
+  return <section ref={dropRef} tabIndex={-1} id={`schedule-slot-${slot.id}`} aria-labelledby={`schedule-slot-title-${slot.id}`}
     data-format={slot.format} data-disabled={disabled || undefined} data-selected={selected || undefined}
     data-drop={dropState === "available" ? "yes" : dropState === "blocked" ? "no" : undefined}
     data-over={isDropTarget || undefined}
-    className={cn("border-b border-border/60 border-s-2 py-2.5 transition-colors last:border-b-0", stateClass)}>
+    className={cn("border-b border-border/60 border-s-2 py-2.5 transition-colors focus:outline-2 focus:-outline-offset-2 focus:outline-ring last:border-b-0", stateClass)}>
     <div className="grid grid-cols-[3rem_auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 @[34rem]:grid-cols-[3.5rem_auto_minmax(0,1fr)_minmax(12rem,1.15fr)]">
       <time className="pt-0.5 font-mono text-xs font-medium text-foreground">
         {slot.time}
