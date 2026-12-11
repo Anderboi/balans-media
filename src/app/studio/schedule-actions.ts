@@ -68,6 +68,7 @@ export async function saveScheduleTemplate(userId: string, input: unknown): Prom
       starts_on: startsOn, expected_revision: request.data.revision, template_slots: validated.data,
     });
     if (error?.code === "PT412") return { error: conflict };
+    if (error?.message === "invalid_template") return { error: "Проверьте поля и общий объём описаний в шаблоне." };
     if (error?.message === "future_week_required") return { error: "Выберите понедельник будущей недели." };
     if (error && ["PGRST202", "42883"].includes(error.code)) {
       return { error: "Сохранение версий станет доступно после обновления базы." };

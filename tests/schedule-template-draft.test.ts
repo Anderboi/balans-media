@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultSchedule, type ScheduleSlot } from "../src/lib/schedule-template.ts";
+import { defaultSchedule, maxScheduleBriefLength, parseScheduleTemplate, type ScheduleSlot } from "../src/lib/schedule-template.ts";
 import {
   newTemplateSlot, orderedSlots, removeSlotFromDraft, slotsForDay, templateCountLabel,
   templatesEqual, validateTemplateDraft,
@@ -9,6 +9,18 @@ import {
 function slot(id: string, day: number, changes: Partial<ScheduleSlot> = {}): ScheduleSlot {
   return { ...newTemplateSlot(day, id), title: `Слот ${id}`, platforms: ["telegram"], ...changes };
 }
+
+test("подробное описание сохраняется в версии и участвует в проверке изменений черновика", () => {
+  const original = defaultSchedule[0];
+  const brief = "Подготовить ролик о свете.\n\nПоказать общий план и детали.";
+  const slots = parseScheduleTemplate([{ ...original, brief }]);
+  assert.equal(slots[0].brief, brief);
+  assert.equal(templatesEqual([original], slots), false);
+  assert.equal(templatesEqual([original], [{ ...original, brief: "" }]), true);
+  assert.equal(validateTemplateDraft(slots).valid, true);
+  const tooLong = validateTemplateDraft([{ ...original, brief: "а".repeat(maxScheduleBriefLength + 1) }]);
+  assert.ok(tooLong.fieldErrors[original.id].brief);
+});
 
 test("типовой шаблон проходит клиентскую валидацию черновика", () => {
   const result = validateTemplateDraft(defaultSchedule);
@@ -30,7 +42,7 @@ test("пустое название и отсутствие площадок п�
 test("ограничения длины и формата времени проверяются по существующей Zod-схеме", () => {
   const draft = [slot("mon-video", 0, { description: "д".repeat(221) }), slot("tue-post", 1, { time: "24:00" })];
   const result = validateTemplateDraft(draft);
-  assert.equal(result.fieldErrors["mon-video"].description, "Описание — не более 220 символов.");
+  assert.equal(result.fieldErrors["mon-video"].description, "Краткое описание — не более 220 символов.");
   assert.equal(result.fieldErrors["tue-post"].time, "Укажите время в формате ЧЧ:ММ.");
 });
 

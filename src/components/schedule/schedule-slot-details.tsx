@@ -1,5 +1,7 @@
-import { X } from "lucide-react";
+import { Copy, X } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import type { ContentCategory } from "@/components/ui/content-type";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,6 +29,35 @@ type ScheduleSlotDetailsProps = {
   entries: PublicationEntry[];
   onClose: () => void;
 };
+
+function ScheduleBrief({ title, formatLabel, platforms, brief }: {
+  title: string;
+  formatLabel: string;
+  platforms: ScheduleSlotDetailsProps["platforms"];
+  brief: string;
+}) {
+  const [feedback, setFeedback] = useState<{ message: string; error?: boolean }>();
+
+  async function copyBrief() {
+    try {
+      const context = [formatLabel, platforms.map(({ label }) => label).join(", ")].filter(Boolean).join(" · ");
+      await navigator.clipboard.writeText([`Рубрика «${title}»`, context, brief].join("\n\n"));
+      setFeedback({ message: "Задание скопировано." });
+    } catch {
+      setFeedback({ message: "Не удалось скопировать. Выделите текст задания и скопируйте его вручную.", error: true });
+    }
+  }
+
+  return <div className="mt-5">
+    <h4 className="text-sm font-medium text-foreground">Подробное описание</h4>
+    <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">{brief}</p>
+    <Button variant="outline" className="mt-3 min-h-9" onClick={() => void copyBrief()}>
+      <Copy size={15} aria-hidden="true" />Копировать задание для ИИ
+    </Button>
+    {feedback && <p className={feedback.error ? "form-error" : "mt-1 text-xs text-muted-foreground"}
+      role={feedback.error ? "alert" : "status"}>{feedback.message}</p>}
+  </div>;
+}
 
 export function ScheduleSlotDetails({
   slot, date, weekday, category, formatLabel, platforms, entries, onClose,
@@ -76,12 +107,12 @@ export function ScheduleSlotDetails({
           </dd>
         </div>
       </dl>
-      <div className="mt-5">
-        <h4 className="text-sm font-medium text-foreground">Описание публикации</h4>
-        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">
-          {slot.description || "Описание не добавлено"}
-        </p>
-      </div>
+      {slot.description && <div className="mt-5">
+        <h4 className="text-sm font-medium text-foreground">Краткое описание</h4>
+        <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{slot.description}</p>
+      </div>}
+      {slot.brief && <ScheduleBrief key={`${date}/${slot.id}`} title={slot.title} formatLabel={formatLabel}
+        platforms={platforms} brief={slot.brief} />}
       <div className="mt-5">
         <h4 className="text-sm font-medium text-foreground">Связанные материалы</h4>
         {entries.length ? <ul className="mt-2 space-y-2">

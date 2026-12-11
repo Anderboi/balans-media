@@ -17,9 +17,13 @@ const slotTargetSchema = z.object({
   method: z.enum(publicationMethodKeys).nullable(),
 });
 
+export const maxScheduleBriefLength = 4_000;
+
 const slotFields = z.object({
   id: slotId, day: z.number().int().min(0).max(6), title: z.string().trim().min(1).max(100),
-  description: z.string().trim().max(220), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+  description: z.string().trim().max(220),
+  brief: z.string().trim().max(maxScheduleBriefLength).optional(),
+  time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
   format: z.enum(["article", "post", "carousel", "video"]),
   platforms: z.array(platformKey).min(1).max(20)
     .refine((keys) => new Set(keys).size === keys.length),

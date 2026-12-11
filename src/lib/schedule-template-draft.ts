@@ -1,4 +1,4 @@
-import { templateSchema, weekdays, type ScheduleSlot } from "./schedule-template.ts";
+import { maxScheduleBriefLength, templateSchema, weekdays, type ScheduleSlot } from "./schedule-template.ts";
 
 /**
  * Field-level helpers for the weekly template draft.
@@ -7,7 +7,7 @@ import { templateSchema, weekdays, type ScheduleSlot } from "./schedule-template
  * helpers are shared by the editor and the tests so validation messages and
  * neighbour selection do not depend on array indexes in the UI.
  */
-export type TemplateField = "id" | "day" | "title" | "description" | "time" | "format" | "platforms" | "targets";
+export type TemplateField = "id" | "day" | "title" | "description" | "brief" | "time" | "format" | "platforms" | "targets";
 
 export type TemplateFieldErrors = Partial<Record<TemplateField, string>>;
 
@@ -22,7 +22,8 @@ const templateFieldMessages: Record<TemplateField, string> = {
   id: "Идентификатор слота: строчные латинские буквы, цифры и дефис, до 64 символов.",
   day: "Выберите день недели.",
   title: "Укажите название рубрики — от 1 до 100 символов.",
-  description: "Описание — не более 220 символов.",
+  description: "Краткое описание — не более 220 символов.",
+  brief: `Подробное описание — не более ${maxScheduleBriefLength} символов.`,
   time: "Укажите время в формате ЧЧ:ММ.",
   format: "Выберите формат публикации.",
   platforms: "Выберите хотя бы одну площадку.",
@@ -110,7 +111,8 @@ export function templatesEqual(a: ScheduleSlot[], b: ScheduleSlot[]): boolean {
   return a.length === b.length && a.every((slot, index) => {
     const other = b[index];
     return slot.id === other.id && slot.day === other.day && slot.title === other.title
-      && slot.description === other.description && slot.time === other.time && slot.format === other.format
+      && slot.description === other.description && (slot.brief ?? "") === (other.brief ?? "")
+      && slot.time === other.time && slot.format === other.format
       && samePlatforms(slot.platforms, other.platforms) && sameTargets(slot.targets, other.targets);
   });
 }

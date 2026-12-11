@@ -11,7 +11,7 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { Surface } from "@/components/ui/surface";
 import { displayDate } from "@/lib/publications";
 import { isPublicationMethodCompatible, publicationLabel, publicationMethodsForPlatform, type PublicationMethod } from "@/lib/publication-methods";
-import { defaultSchedule, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
+import { defaultSchedule, maxScheduleBriefLength, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import {
   newTemplateSlot, orderedSlots, removeSlotFromDraft, slotsForDay, templateCountLabel,
   templatesEqual, validateTemplateDraft, type TemplateField, type TemplateFieldErrors,
@@ -175,14 +175,14 @@ function SlotSettings({ slot, platforms, instance, errors, onUpdate, onRemove, o
         {errors.targets && <p id={errorId("targets")} className={fieldErrorClass}>{errors.targets}</p>}
       </fieldset>
       <div>
-        <label htmlFor={dataFieldId(prefix, "description")} className="text-sm font-medium text-foreground">Описание</label>
+        <label htmlFor={dataFieldId(prefix, "description")} className="text-sm font-medium text-foreground">Краткое описание</label>
         <p id={`${prefix}-description-hint`} className="mt-0.5 text-xs text-muted-foreground">
-          Опишите, какой контент необходимо подготовить: структуру, объём, исходники и особенности публикации.
+          Короткая подпись для карточки в графике.
         </p>
-        <textarea id={dataFieldId(prefix, "description")} value={slot.description} maxLength={220} rows={9}
+        <textarea id={dataFieldId(prefix, "description")} value={slot.description} maxLength={220} rows={2}
           aria-invalid={Boolean(errors.description)} aria-describedby={describedBy("description", `${prefix}-description-hint`)}
           onChange={(event) => onUpdate({ description: event.target.value })}
-          className={cn(controlClass, "min-h-44 resize-y leading-relaxed")} />
+          className={cn(controlClass, "resize-y leading-relaxed")} />
         <div className="mt-1 flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           {errors.description
             ? <p id={errorId("description")} className={cn(fieldErrorClass, "mt-0")}>{errors.description}</p>
@@ -191,6 +191,20 @@ function SlotSettings({ slot, platforms, instance, errors, onUpdate, onRemove, o
             {slot.description.length} / 220
           </span>
         </div>
+      </div>
+      <div>
+        <label htmlFor={dataFieldId(prefix, "brief")} className="text-sm font-medium text-foreground">Подробное описание</label>
+        <p id={`${prefix}-brief-hint`} className="mt-0.5 text-xs text-muted-foreground">
+          Опишите задачу для автора. Можно добавить структуру, объём, исходники и требования к публикации.
+        </p>
+        <textarea id={dataFieldId(prefix, "brief")} value={slot.brief ?? ""} maxLength={maxScheduleBriefLength} rows={7}
+          aria-invalid={Boolean(errors.brief)} aria-describedby={describedBy("brief", `${prefix}-brief-hint`)}
+          onChange={(event) => onUpdate({ brief: event.target.value })}
+          className={cn(controlClass, "min-h-36 resize-y leading-relaxed")} />
+        {errors.brief && <p id={errorId("brief")} className={fieldErrorClass}>{errors.brief}</p>}
+        <p className="text-end font-mono text-xs tabular-nums text-muted-foreground">
+          {slot.brief?.length ?? 0} / {maxScheduleBriefLength}
+        </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
         <Button variant="ghost" className="min-h-9 px-2 text-xs text-destructive hover:bg-destructive/10" onClick={onRemove}>
@@ -275,7 +289,9 @@ export function TemplateEditor({ initial, startsOn, platforms, busy, error, save
   }
 
   function submit() {
-    const cleaned = draft.map((slot) => ({ ...slot, title: slot.title.trim(), description: slot.description.trim() }));
+    const cleaned = draft.map((slot) => ({
+      ...slot, title: slot.title.trim(), description: slot.description.trim(), brief: slot.brief?.trim() || undefined,
+    }));
     const validation = validateTemplateDraft(cleaned);
     if (!validation.valid) {
       setDraft(cleaned);
