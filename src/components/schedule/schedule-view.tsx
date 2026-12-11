@@ -21,6 +21,7 @@ import {
 import { fitsSlot, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
+import { ScheduleAutofillDialog } from "./schedule-autofill-dialog";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
@@ -121,6 +122,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [dragFilterNote, setDragFilterNote] = useState(false);
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
+  const [autofill, setAutofill] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [removing, setRemoving] = useState<PublicationEntry>();
   const [removeError, setRemoveError] = useState("");
@@ -734,10 +736,14 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
           </nav>}
         </div>
-        {!failed && !editing && <Button variant="outline" className="mt-3" disabled={busy}
-          onClick={() => setRegistration({})}>
-          <Check size={16} aria-hidden="true" /> Отметить внеплановую публикацию
-        </Button>}
+        {!failed && !editing && <div className="mt-3 flex flex-wrap gap-2">
+          {shiftDate(start, 6) >= today && <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill(true)}>
+            Заполнить из резерва
+          </Button>}
+          <Button variant="outline" disabled={busy} onClick={() => setRegistration({})}>
+            <Check size={16} aria-hidden="true" /> Отметить внеплановую публикацию
+          </Button>
+        </div>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
           {message && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
           {editing ? <TemplateEditor initial={editingVersion.slots} startsOn={editFrom} platforms={platforms} busy={busy}
@@ -1000,6 +1006,13 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </Button>
       </div>
     </dialog>
+    {autofill && <ScheduleAutofillDialog userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved) => {
+      setAutofill(false);
+      setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
+      applyFilter("all");
+      setMessage({ text: `Из резерва назначено: ${releaseCountLabel(saved.length)}.` });
+      router.refresh();
+    }} />}
     {readyVideo && <ScheduleReadyVideoDialog userId={userId} target={readyVideo}
       onClose={() => setReadyVideo(undefined)} onSaved={() => {
         setReadyVideo(undefined);

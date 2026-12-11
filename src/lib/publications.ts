@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { publicationMethodKeys, type PublicationMethod } from "./publication-methods.ts";
-import type { Format } from "./studio.ts";
+import type { Format, Readiness } from "./studio.ts";
 
 export const httpsLinkSchema = z.string().trim().max(2048).refine((value) => {
   if (!/^https:\/\//i.test(value) || /[\u0000-\u0020]/.test(value)) return false;
@@ -43,7 +43,11 @@ export type Publication = {
   schedule_slot?: string | null; scheduled_time?: string | null;
   publication_method?: PublicationMethod | null;
 };
-export type PublicationEntry = Publication & { material: { title: string; format: Format }; platform: { label: string } };
+export type PublicationEntry = Publication & {
+  created_at?: string;
+  material: { title: string; format: Format; status?: Readiness };
+  platform: { label: string };
+};
 
 export function dateInZone(timeZone: string, now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-CA", {

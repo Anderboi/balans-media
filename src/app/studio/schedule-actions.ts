@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { calendarDate, weekStart, type Publication } from "@/lib/publications";
+import { calendarDate, shiftDate, weekStart, type Publication } from "@/lib/publications";
 import { groupMoveError, groupMoveRequestSchema, type GroupMoveResult } from "@/lib/publication-group";
 import { preserveSlotTargets, slotId, templateSchema, type ScheduleSlot } from "@/lib/schedule-template";
-import { publicationWorkspace, readScheduleTemplate } from "@/lib/supabase/publications";
+import { planScheduleAutofill, type AutofillPreview } from "@/lib/schedule-autofill";
+import { publicationWorkspace, readPublicationEntries, readScheduleTemplate } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
 import { readPlatforms } from "@/lib/supabase/studio";
 
@@ -26,6 +27,63 @@ const readyVideoSchema = z.strictObject({
   platforms: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,47}$/)).min(1).max(20)
     .refine((platforms) => new Set(platforms).size === platforms.length),
 });
+
+const autofillWeek = calendarDate.refine((day) => weekStart(day) === day);
+const autofillRequest = z.strictObject({
+  week: autofillWeek,
+  templateRevision: revision,
+  assignments: z.array(z.strictObject({ id: z.uuid(), revision, date: calendarDate, slot: slotId })).min(1).max(800)
+    .refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
+});
+
+export async function previewScheduleAutofill(userId: string, input: unknown): Promise<{ data: AutofillPreview } | { error: string }> {
+  const week = autofillWeek.safeParse(input);
+  if (!week.success) return { error: "Откройте неделю, для которой нужен пересчёт." };
+  const client = await clientFor(userId);
+  if (!client) return { error: "Войдите снова." };
+  try {
+    const { id, today } = await publicationWorkspace(client, userId);
+    if (!id) return { error: "Рабочая область недоступна." };
+    const [template, entries] = await Promise.all([
+      readScheduleTemplate(client, id, week.data),
+      readPublicationEntries(client, id, { kind: "schedule", from: week.data, to: shiftDate(week.data, 6) }),
+    ]);
+    return { data: { ...planScheduleAutofill(week.data, today, template.slots, entries), templateRevision: template.revision } };
+  } catch {
+    return { error: "Не удалось подготовить предложения. Повторите попытку." };
+  }
+}
+
+export async function applyScheduleAutofill(userId: string, input: unknown): Promise<GroupMoveResult> {
+  const request = autofillRequest.safeParse(input);
+  if (!request.success) return { error: { code: "invalid", message: "Обновите предпросмотр пересчёта." } };
+  const client = await clientFor(userId);
+  if (!client) return { error: { code: "access", message: "Войдите снова." } };
+  const { week, templateRevision, assignments } = request.data;
+  const unavailable = "Не удалось подтвердить применение пересчёта. Проверьте график или повторите попытку.";
+  try {
+    const { data, error } = await client.rpc("apply_schedule_autofill", {
+      week_start: week, template_revision: templateRevision, assignments,
+    });
+    if (error) {
+      const issue = groupMoveError(error);
+      if (issue.code === "rpc_unavailable") {
+        return { error: { code: issue.code, message: "Применение пересчёта станет доступно после обновления базы." } };
+      }
+      return { error: issue.code === "conflict" ? { code: "conflict", message: unavailable } : issue };
+    }
+    if (!Array.isArray(data) || data.length !== assignments.length) {
+      return { error: { code: "conflict", message: unavailable } };
+    }
+    const saved = data as Publication[];
+    revalidatePath("/");
+    revalidatePath("/schedule");
+    for (const itemId of new Set(saved.map(({ item_id }) => item_id))) revalidatePath(`/studio/${itemId}`);
+    return { data: saved };
+  } catch {
+    return { error: { code: "conflict", message: unavailable } };
+  }
+}
 
 export async function scheduleReadyVideo(userId: string, input: unknown): Promise<{ itemId: string } | { error: string }> {
   const request = readyVideoSchema.safeParse(input);
