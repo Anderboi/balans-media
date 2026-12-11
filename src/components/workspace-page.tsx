@@ -54,26 +54,32 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
     let today = dateInZone("Europe/Moscow");
     let start = weekStart(calendarDate.safeParse(week).data ?? today);
     let loadFailed = false;
-    let template = { slots: defaultSchedule, revision: 0 };
+    let template: Awaited<ReturnType<typeof readScheduleTemplate>> = { slots: defaultSchedule, revision: 0, effectiveFrom: null };
+    let editTemplate = template;
+    let editFrom = shiftDate(weekStart(today), 7);
     let platforms: Platform[] = [];
     try {
       const context = await publicationWorkspace(supabase, identity.id);
       today = context.today;
       start = weekStart(calendarDate.safeParse(week).data ?? today);
-      if (context.id && section === "schedule") [entries, template, platforms] = await Promise.all([
-        readPublicationEntries(supabase, context.id, { kind: "schedule", from: start, to: shiftDate(start, 6) }),
-        readScheduleTemplate(supabase, context.id), readPlatforms(supabase),
-      ]);
-      else if (context.id) entries = await readPublicationEntries(supabase, context.id, { kind: "archive" });
+      if (context.id && section === "schedule") {
+        editFrom = start > today ? start : shiftDate(weekStart(today), 7);
+        const viewedTemplate = readScheduleTemplate(supabase, context.id, start);
+        [entries, template, platforms, editTemplate] = await Promise.all([
+          readPublicationEntries(supabase, context.id, { kind: "schedule", from: start, to: shiftDate(start, 6) }),
+          viewedTemplate, readPlatforms(supabase),
+          editFrom === start ? viewedTemplate : readScheduleTemplate(supabase, context.id, editFrom),
+        ]);
+      } else if (context.id) entries = await readPublicationEntries(supabase, context.id, { kind: "archive" });
     } catch {
       loadFailed = true;
     }
     if (section === "schedule") {
       return <ScheduleEditingProvider>
         <Workspace key={identity.id} section={section} cloud={cloud} wide pageSubtitle="Еженедельный ритм публикаций"
-          pageAction={<ScheduleTemplateAction disabled={loadFailed || !platforms.length} />}>
+          pageAction={<ScheduleTemplateAction startsOn={editFrom} disabled={loadFailed || !platforms.length} />}>
           <ScheduleView key={start} userId={identity.id} entries={entries} start={start} today={today}
-            template={template} platforms={platforms} failed={loadFailed} />
+            template={template} editFrom={editFrom} editTemplate={editTemplate} platforms={platforms} failed={loadFailed} />
         </Workspace>
       </ScheduleEditingProvider>;
     }

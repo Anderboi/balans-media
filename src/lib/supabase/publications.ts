@@ -48,11 +48,18 @@ export async function publicationWorkspace(supabase: Client, userId: string) {
   return { id: data?.id, today: dateInZone(data?.time_zone ?? "Europe/Moscow") };
 }
 
-export async function readScheduleTemplate(supabase: Client, workspaceId: string) {
+export async function readScheduleTemplate(supabase: Client, workspaceId: string, day: string) {
+  const result = await supabase.rpc("read_schedule_template_version", { target_workspace: workspaceId, target_day: day })
+    .single<{ slots: unknown; revision: number; effective_from: string | null }>();
+  if (!result.error) return {
+    slots: parseScheduleTemplate(result.data.slots), revision: result.data.revision, effectiveFrom: result.data.effective_from,
+  };
+  // The graph remains readable while the version migration awaits manual application.
+  if (!["PGRST202", "42883"].includes(result.error.code)) throw result.error;
   const { data, error } = await supabase.from("workspaces").select("schedule_template,schedule_revision")
     .eq("id", workspaceId).single<{ schedule_template: unknown; schedule_revision: number }>();
   if (error) throw error;
-  return { slots: parseScheduleTemplate(data.schedule_template), revision: data.schedule_revision };
+  return { slots: parseScheduleTemplate(data.schedule_template), revision: data.schedule_revision, effectiveFrom: null };
 }
 
 export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string) {

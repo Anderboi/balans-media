@@ -28,6 +28,7 @@ export type GroupMoveErrorCode =
   | "not_found"
   | "mixed_materials"
   | "published"
+  | "past_date"
   | "slot_incompatible"
   | "position_occupied"
   | "active_method_conflict"
@@ -53,6 +54,7 @@ const groupMoveMessages: Record<GroupMoveErrorCode, string> = {
   not_found: "Некоторые выпуски не найдены. Обновите график.",
   mixed_materials: "Выберите выпуски одного материала.",
   published: "Опубликованный выпуск нельзя перенести или вернуть в резерв.",
+  past_date: "Прошедшие дни закрыты для планирования.",
   slot_incompatible: "Слот не подходит по формату, площадке, способу публикации или дню недели.",
   position_occupied: "На эту площадку в выбранном слоте уже назначен или опубликован выпуск.",
   active_method_conflict: "У этого материала уже есть активный выпуск на эту площадку с таким способом.",
@@ -70,7 +72,7 @@ const databaseMessages: Record<string, GroupMoveErrorCode> = {
   not_found: "not_found",
   mixed_materials: "mixed_materials",
   published: "published",
-  past_date: "slot_incompatible",
+  past_date: "past_date",
   slot_incompatible: "slot_incompatible",
   position_occupied: "position_occupied",
   active_method_conflict: "active_method_conflict",

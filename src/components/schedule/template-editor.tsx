@@ -9,6 +9,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { PlatformLabel } from "@/components/ui/platform-label";
 import { SectionHeader } from "@/components/ui/section-header";
 import { Surface } from "@/components/ui/surface";
+import { displayDate } from "@/lib/publications";
 import { isPublicationMethodCompatible, publicationLabel, publicationMethodsForPlatform, type PublicationMethod } from "@/lib/publication-methods";
 import { defaultSchedule, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import {
@@ -22,6 +23,7 @@ import { scheduleCategoryBadge, scheduleSlotCategory } from "./schedule-content-
 
 type TemplateEditorProps = {
   initial: ScheduleSlot[];
+  startsOn: string;
   platforms: Platform[];
   busy: boolean;
   error?: string;
@@ -200,7 +202,7 @@ function SlotSettings({ slot, platforms, instance, errors, onUpdate, onRemove, o
   </Surface>;
 }
 
-export function TemplateEditor({ initial, platforms, busy, error, save, cancel }: TemplateEditorProps) {
+export function TemplateEditor({ initial, startsOn, platforms, busy, error, save, cancel }: TemplateEditorProps) {
   const [baseline] = useState<ScheduleSlot[]>(() => cloneSlots(initial));
   const [draft, setDraft] = useState<ScheduleSlot[]>(() => cloneSlots(initial));
   const [selectedId, setSelectedId] = useState<string | undefined>(() => orderedSlots(initial)[0]?.id);
@@ -315,7 +317,7 @@ export function TemplateEditor({ initial, platforms, busy, error, save, cancel }
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="break-words font-serif text-xl font-normal leading-tight text-foreground">Шаблон недели</h2>
-            <p className="mt-0.5 text-sm text-muted-foreground">Настройте постоянный ритм публикаций</p>
+            <p className="mt-0.5 text-sm text-muted-foreground">Действует с {displayDate(startsOn, { day: "numeric", month: "long", year: "numeric" })} до следующей версии.</p>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className="font-mono text-foreground">{templateCountLabel(draft.length)}</span>
               {dirty && <span className="inline-flex items-center gap-1 text-warning">

@@ -36,7 +36,7 @@ import { ScheduleSlotPicker, type ScheduleSlotPickerTarget } from "./schedule-sl
 import { TemplateEditor } from "./template-editor";
 
 const shortDate = { day: "numeric", month: "short" } as const;
-type Template = { slots: ScheduleSlot[]; revision: number };
+type Template = { slots: ScheduleSlot[]; revision: number; effectiveFrom: string | null };
 const reserveTarget = "schedule:reserve";
 const filterLabels: Record<ScheduleFilter, string> = { all: "Все", need: "Нужно назначить", assigned: "Назначено" };
 const scheduleKeyboard = KeyboardSensor.configure({ offset: 36 });
@@ -86,8 +86,9 @@ function DropZone({ dropId, disabled, accepts, children }: {
   return <>{children({ ref, isDropTarget })}</>;
 }
 
-export function ScheduleView({ userId, entries, start, today, failed, template, platforms, moveGroup = movePublicationGroup }: {
-  userId: string; entries: PublicationEntry[]; start: string; today: string; failed: boolean; template: Template; platforms: Platform[];
+export function ScheduleView({ userId, entries, start, today, failed, template, editFrom, editTemplate, platforms, moveGroup = movePublicationGroup }: {
+  userId: string; entries: PublicationEntry[]; start: string; today: string; failed: boolean;
+  template: Template; editTemplate: Template; editFrom: string; platforms: Platform[];
   /** Test seam for controlled previews; production uses the atomic server action. */
   moveGroup?: MoveGroup;
 }) {
@@ -95,6 +96,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [savedTemplate, setSavedTemplate] = useState<Template>();
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
   const { editing, setEditing, busy, setBusy } = useScheduleEditing();
+  const editingVersion = editFrom === start ? currentTemplate : editTemplate;
   const [selectedSlot, setSelectedSlot] = useState<{ slotId: string; date: string }>();
   const detailsTrigger = useRef<HTMLButtonElement>(null);
   const shouldScrollDetails = useRef(false);
@@ -715,15 +717,20 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="schedule-week" className="break-words font-serif text-2xl font-normal leading-tight text-foreground">
-              {displayDate(start, shortDate)} — {displayDate(days.at(-1) ?? start, { ...shortDate, year: "numeric" })}
+              {displayDate(editing ? editFrom : start, shortDate)} — {displayDate(shiftDate(editing ? editFrom : start, 6), { ...shortDate, year: "numeric" })}
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">Часовой пояс · Москва (МСК)</p>
+            {!editing && !failed && <p className="mt-0.5 text-xs text-muted-foreground">
+              {currentTemplate.effectiveFrom
+                ? `Версия шаблона с ${displayDate(currentTemplate.effectiveFrom, { day: "numeric", month: "long", year: "numeric" })}`
+                : "Исходная версия шаблона"}
+            </p>}
           </div>
-          <nav className="flex flex-wrap items-center gap-2" aria-label="Недели графика">
+          {!editing && <nav className="flex flex-wrap items-center gap-2" aria-label="Недели графика">
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, -7))}`} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(today)}`}>Эта неделя</Link>
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
-          </nav>
+          </nav>}
         </div>
         {!failed && !editing && <Button variant="outline" className="mt-3" disabled={busy}
           onClick={() => setRegistration({})}>
@@ -731,7 +738,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </Button>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
           {message && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
-          {editing ? <TemplateEditor initial={currentTemplate.slots} platforms={platforms} busy={busy}
+          {editing ? <TemplateEditor initial={editingVersion.slots} startsOn={editFrom} platforms={platforms} busy={busy}
             error={message?.error ? message.text : undefined} cancel={() => {
             setEditing(false);
             setPicker(undefined);
@@ -744,9 +751,13 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             clearDetails();
           }}
             save={(slots) => void perform(async () => {
-              const result = await saveScheduleTemplate(userId, { slots, revision: currentTemplate.revision });
+              const result = await saveScheduleTemplate(userId, { slots, startsOn: editFrom, revision: editingVersion.revision });
               if ("error" in result) { setMessage({ text: result.error, error: true }); return; }
-              setSavedTemplate({ slots, revision: result.revision });
+              if (editFrom === start) {
+                setSavedTemplate({ slots: result.slots, revision: result.revision, effectiveFrom: editFrom });
+              } else {
+                router.push(`/schedule?week=${editFrom}`);
+              }
               setEditing(false);
               setPicker(undefined);
               setPickerTarget("");

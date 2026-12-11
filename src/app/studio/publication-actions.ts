@@ -46,7 +46,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
         if (alreadySaved) return { data: entry };
         if (entry.revision !== request.revision) return { error: conflict };
         if (entry.schedule_slot && entry.scheduled_on) {
-          const { slots } = await readScheduleTemplate(supabase, workspace);
+          const { slots } = await readScheduleTemplate(supabase, workspace, entry.scheduled_on);
           const slot = slots.find(({ id }) => id === entry.schedule_slot);
           const expected = slot && slotTargets(slot).find(({ platformKey }) => platformKey === request.platformKey)?.method;
           if (slot && expected && expected !== method &&
