@@ -11,6 +11,8 @@ import { SectionHeader } from "@/components/ui/section-header";
 import { Surface } from "@/components/ui/surface";
 import { displayDate } from "@/lib/publications";
 import { isPublicationMethodCompatible, publicationLabel, publicationMethodsForPlatform, type PublicationMethod } from "@/lib/publication-methods";
+import { releaseCountLabel } from "@/lib/schedule-grouping";
+import { editorialSchedule } from "@/lib/schedule-editorial-template";
 import { defaultSchedule, maxScheduleBriefLength, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import {
   newTemplateSlot, orderedSlots, removeSlotFromDraft, slotsForDay, templateCountLabel,
@@ -31,7 +33,25 @@ type TemplateEditorProps = {
   cancel: () => void;
 };
 
-type DraftDialog = "cancel" | "restore";
+const draftDialogs = {
+  editorial: {
+    title: "Загрузить сетку на 14 слотов?",
+    description: "Черновик заполнится 14 рубриками на 21 выпуск с расписанием и заданиями. Проверьте сетку и сохраните шаблон, чтобы применить его с указанной недели.",
+    confirm: "Загрузить в черновик",
+  },
+  restore: {
+    title: "Восстановить типовой шаблон?",
+    description: "Черновик заменится типовой сеткой. Чтобы применить её с указанной недели, сохраните шаблон.",
+    confirm: "Восстановить",
+  },
+  cancel: {
+    title: "Отменить изменения?",
+    description: "Несохранённые изменения шаблона будут потеряны.",
+    confirm: "Отменить изменения",
+  },
+};
+
+type DraftDialog = keyof typeof draftDialogs;
 
 const controlClass = "mt-1.5 min-h-11 w-full rounded-control border border-input bg-card px-3 py-2 text-sm text-foreground outline-none transition-colors aria-[invalid=true]:border-destructive";
 const fieldErrorClass = "mt-1 text-xs font-medium text-destructive";
@@ -224,6 +244,7 @@ export function TemplateEditor({ initial, startsOn, platforms, busy, error, save
   const [errorSlotIds, setErrorSlotIds] = useState<string[]>([]);
   const [formError, setFormError] = useState<string>();
   const [dialog, setDialog] = useState<DraftDialog>();
+  const dialogCopy = dialog ? draftDialogs[dialog] : undefined;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const errorSummary = useRef<HTMLDivElement>(null);
   const dirty = useMemo(() => !templatesEqual(draft, baseline), [draft, baseline]);
@@ -312,8 +333,8 @@ export function TemplateEditor({ initial, startsOn, platforms, busy, error, save
     save(cleaned);
   }
 
-  function restoreDefault() {
-    const next = cloneSlots(defaultSchedule);
+  function loadPreset(preset: ScheduleSlot[]) {
+    const next = cloneSlots(preset);
     setDraft(next);
     setSelectedId(orderedSlots(next)[0]?.id);
     setErrors({});
@@ -335,13 +356,16 @@ export function TemplateEditor({ initial, startsOn, platforms, busy, error, save
             <h2 className="break-words font-serif text-xl font-normal leading-tight text-foreground">Шаблон недели</h2>
             <p className="mt-0.5 text-sm text-muted-foreground">Действует с {displayDate(startsOn, { day: "numeric", month: "long", year: "numeric" })} до следующей версии.</p>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span className="font-mono text-foreground">{templateCountLabel(draft.length)}</span>
+              <span className="font-mono text-foreground">{templateCountLabel(draft.length)} · {releaseCountLabel(draft.reduce((total, slot) => total + slot.platforms.length, 0))}</span>
               {dirty && <span className="inline-flex items-center gap-1 text-warning">
                 <span aria-hidden="true">•</span>Изменения не сохранены
               </span>}
             </p>
           </div>
           <div className="ms-auto flex flex-wrap items-center gap-2">
+            <Button variant="outline" disabled={busy} onClick={() => setDialog("editorial")}>
+              Загрузить сетку 14 / 21
+            </Button>
             <IconButton label="Восстановить типовой шаблон" icon={RotateCcw} variant="ghost"
               className="md:hidden" disabled={busy} onClick={() => setDialog("restore")} />
             <Button variant="ghost" className="hidden md:inline-flex" disabled={busy}
@@ -462,21 +486,18 @@ export function TemplateEditor({ initial, startsOn, platforms, busy, error, save
     <dialog ref={dialogRef} className="idea-dialog" aria-labelledby="template-dialog-title"
       aria-describedby="template-dialog-description" onClose={() => setDialog(undefined)}>
       <div className="dialog-heading">
-        <h2 id="template-dialog-title">{dialog === "restore" ? "Восстановить типовой шаблон?" : "Отменить изменения?"}</h2>
+        <h2 id="template-dialog-title">{dialogCopy?.title}</h2>
       </div>
-      <p id="template-dialog-description">
-        {dialog === "restore"
-          ? "Черновик заменится стандартным набором слотов. Сохранённый шаблон изменится только после нажатия «Сохранить шаблон»."
-          : "Несохранённые изменения шаблона будут потеряны."}
-      </p>
+      <p id="template-dialog-description">{dialogCopy?.description}</p>
       <div className="form-actions">
         <Button variant="ghost" onClick={() => setDialog(undefined)}>Продолжить редактирование</Button>
         <Button variant="outline" className={dialog === "cancel" ? "border-destructive text-destructive" : undefined}
           onClick={() => {
-            if (dialog === "restore") restoreDefault();
-            else { setDialog(undefined); cancel(); }
+            if (dialog === "editorial") loadPreset(editorialSchedule);
+            if (dialog === "restore") loadPreset(defaultSchedule);
+            if (dialog === "cancel") { setDialog(undefined); cancel(); }
           }}>
-          {dialog === "restore" ? "Восстановить" : "Отменить изменения"}
+          {dialogCopy?.confirm}
         </Button>
       </div>
     </dialog>
