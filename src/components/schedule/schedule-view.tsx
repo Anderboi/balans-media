@@ -36,7 +36,7 @@ import { ScheduleReservePicker, type ReserveMaterialOption } from "./schedule-re
 import { matchesScheduleSearch, ScheduleSearch } from "./schedule-search";
 import { ScheduleSlot as ScheduleSlotCard } from "./schedule-slot";
 import { ScheduleSlotDetails } from "./schedule-slot-details";
-import { ScheduleSlotPicker, type ScheduleSlotPickerTarget } from "./schedule-slot-picker";
+import { ScheduleSlotPicker } from "./schedule-slot-picker";
 import { TemplateEditor } from "./template-editor";
 
 const shortDate = { day: "numeric", month: "short" } as const;
@@ -196,35 +196,28 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     entries: latest,
   }) : [];
   const pickerOption = pickerOptions.find((option) => targetOptionKey(option) === pickerTarget);
-  const pickerTargets: ScheduleSlotPickerTarget[] = pickerOptions.map((option) => ({
-    date: option.target.date,
-    slot: option.target.slot,
-    compatible: option.assignment.assignable,
-    coveredTargets: option.coveredTargets,
-    totalTargets: option.totalTargets,
-    incompatibleCount: option.assignment.plan.incompatible.length,
-  }));
   const assignmentOptions: ReserveMaterialOption[] = assigningTarget ? reserveGroups.flatMap((group) => {
     const releases = latest.filter((entry) => entry.item_id === group.itemId);
     const assignment = planGroupAssignment({
       group, releases, slot: assigningTarget.slot, date: assigningTarget.date, today, entries: latest,
     });
     if (!assignment.assignable.length) return [];
-    const existing = latest.filter((entry) => entry.item_id === group.itemId
-      && entry.scheduled_on === assigningTarget.date && entry.schedule_slot === assigningTarget.slot.id
-      && entry.status !== "reserve");
     return [{
       group,
       assignment,
       freeLabels: [...new Set(assignment.assignable.map((release) => releaseLabel(release)))],
-      existingLabels: [...new Set(existing.map((release) => releaseLabel(release)))],
     }];
   }) : [];
   const assignmentOption = assignmentOptions.find((option) => option.group.itemId === assignmentChoice);
   const pickerTitle = pickerReleases[0]?.material.title;
-  const canPlan = picker
-    ? pickerOption?.assignment.assignable.some(({ id }) => pickerSelected.has(id))
-    : assignmentOption?.assignment.assignable.some(({ id }) => assignmentSelected.has(id));
+  const planningTarget = picker ? pickerOption?.target : assigningTarget;
+  const planningItemId = picker?.itemId ?? assignmentOption?.group.itemId;
+  const planningChoice = picker ? pickerOption?.assignment : assignmentOption?.assignment;
+  const planningSelected = picker ? pickerSelected : assignmentSelected;
+  const plannedReleases = planningChoice?.assignable.filter(({ id }) => planningSelected.has(id)) ?? [];
+  const planningCount = plannedReleases.length;
+  const canPlan = groupSelectionCanSubmit(plannedReleases);
+  const planningAction = picker?.isMove ? "Перенести" : "Назначить";
 
   const confirmGroup = confirming ? materialGroup(latest, confirming.itemId) : undefined;
   const confirmPlan = confirming && confirmGroup ? planGroupAssignment({
@@ -338,7 +331,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       if (outcome.error) {
         const text = groupMoveErrorMessage(outcome.error, platformName);
         failGroup(text, inDialog);
-        if (outcome.error.code === "template_changed" || outcome.error.code === "release_changed") {
+        if (outcome.error.code === "template_changed" || outcome.error.code === "release_changed"
+          || ((picker || assigning) && outcome.error.code === "position_occupied")) {
           router.refresh();
           failGroup(`${text} Данные обновляются — повторите действие.`, inDialog);
         }
@@ -434,6 +428,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   }
 
   function choosePickerTarget(value: string) {
+    setMessage(undefined);
     setPickerTarget(value);
     const option = pickerOptions.find((candidate) => targetOptionKey(candidate) === value);
     setPickerSelected(new Set(option ? defaultGroupSelection(option.assignment) : []));
@@ -448,15 +443,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     });
   }
 
-  function confirmPicker() {
-    if (!picker || !pickerOption) return;
-    const selected = pickerOption.assignment.assignable
-      .filter((release) => pickerSelected.has(release.id))
-      .map((release) => release.id);
-    if (selected.length) requestGroupMove(picker.itemId, pickerOption.target, selected);
-  }
-
   function pickAssignmentMaterial(itemId: string) {
+    setMessage(undefined);
     setAssignmentChoice(itemId);
     const option = assignmentOptions.find((candidate) => candidate.group.itemId === itemId);
     setAssignmentSelected(new Set(option ? defaultGroupSelection(option.assignment) : []));
@@ -471,12 +459,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     });
   }
 
-  function confirmAssignmentMove() {
-    if (!assigningTarget || !assignmentOption) return;
-    const selected = assignmentOption.assignment.assignable
-      .filter((release) => assignmentSelected.has(release.id))
-      .map((release) => release.id);
-    if (selected.length) requestGroupMove(assignmentOption.group.itemId, assigningTarget, selected);
+  function confirmPlanning() {
+    if (!planningItemId || !planningTarget || !canPlan) return;
+    submitGroup(planningItemId, planningTarget, plannedReleases.map(({ id }) => id));
   }
 
   function toggleExpanded(id: string) {
@@ -936,14 +921,15 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       footer={<>
         <Button variant="ghost" disabled={busy} onClick={dismissPlanning}>Отмена</Button>
         <Button disabled={busy || !canPlan}
-          onClick={picker ? confirmPicker : confirmAssignmentMove}>
-          {busy ? "Сохраняем…" : picker?.isMove ? "Перенести" : "Назначить"}
+          onClick={confirmPlanning}>
+          {busy ? "Сохраняем…" : planningCount ? planningAction + " " + releaseCountLabel(planningCount) : planningAction}
         </Button>
       </>}>
-      {picker ? <ScheduleSlotPicker targets={pickerTargets} value={pickerTarget} onChange={choosePickerTarget}
-        selected={pickerSelected} onToggle={togglePickerRelease} busy={busy} />
+      {picker ? <ScheduleSlotPicker targets={pickerOptions} value={pickerTarget} onChange={choosePickerTarget}
+        selected={pickerSelected} onToggle={togglePickerRelease} busy={busy} platformName={platformName} />
         : assigningTarget && <ScheduleReservePicker options={assignmentOptions} value={assignmentChoice}
-          onChange={pickAssignmentMaterial} selected={assignmentSelected} onToggle={toggleAssignmentRelease} busy={busy}
+          onChange={pickAssignmentMaterial} selected={assignmentSelected} onToggle={toggleAssignmentRelease}
+          busy={busy} platformName={platformName}
           onAddReadyVideo={assigningTarget.slot.format === "video" ? () => {
             const { slot, date } = assigningTarget;
             const free = slotCompletion(slot, date, latest).freePlatforms;

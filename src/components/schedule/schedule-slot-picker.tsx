@@ -1,33 +1,26 @@
 import { CalendarDays } from "lucide-react";
-import { displayDate, type PublicationEntry } from "@/lib/publications";
+import { displayDate } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
-import type { ScheduleSlot } from "@/lib/schedule-template";
+import type { GroupTargetOption } from "@/lib/schedule-grouping";
 import { SchedulePickerReleases } from "./schedule-picker-releases";
 
-export type ScheduleSlotPickerTarget = {
-  date: string;
-  slot: Pick<ScheduleSlot, "id" | "day" | "time" | "title">;
-  compatible: PublicationEntry[];
-  coveredTargets: number;
-  totalTargets: number;
-  incompatibleCount: number;
-};
-
-export function ScheduleSlotPicker({ targets, value, onChange, selected, onToggle, busy }: {
-  targets: ScheduleSlotPickerTarget[];
+export function ScheduleSlotPicker({ targets, value, onChange, selected, onToggle, busy, platformName }: {
+  targets: GroupTargetOption[];
   value: string;
   onChange: (value: string) => void;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   busy: boolean;
+  platformName: (key: string) => string;
 }) {
-  const keyFor = (target: ScheduleSlotPickerTarget) => target.date + ":" + target.slot.id;
+  const keyFor = ({ target }: GroupTargetOption) => target.date + ":" + target.slot.id;
   const active = targets.find((target) => keyFor(target) === value);
-  const days = new Map<string, ScheduleSlotPickerTarget[]>();
-  for (const target of targets) {
-    const day = days.get(target.date) ?? [];
-    day.push(target);
-    days.set(target.date, day);
+  const days = new Map<string, GroupTargetOption[]>();
+  for (const option of targets) {
+    const { date } = option.target;
+    const day = days.get(date) ?? [];
+    day.push(option);
+    days.set(date, day);
   }
 
   if (!targets.length) return <div className="schedule-picker-empty">
@@ -40,15 +33,16 @@ export function ScheduleSlotPicker({ targets, value, onChange, selected, onToggl
     <div role="radiogroup" aria-label="Подходящие слоты" className="schedule-picker-options">
       {[...days].map(([date, day]) => <div className="schedule-picker-day" key={date}>
         <h3>{displayDate(date, { weekday: "long", day: "numeric", month: "long" })}</h3>
-        {day.map((target) => {
-          const key = keyFor(target);
-          const places = [...new Set(target.compatible.map((release) =>
+        {day.map((option) => {
+          const key = keyFor(option);
+          const { slot } = option.target;
+          const places = [...new Set(option.assignment.assignable.map((release) =>
             publicationLabel(release.platform_key, release.publication_method, release.platform.label)))];
           return <label key={key} className="schedule-picker-option">
             <input type="radio" name="schedule-slot-target" value={key} checked={key === value} disabled={busy} onChange={() => onChange(key)} />
-            <time>{target.slot.time}</time>
+            <time>{slot.time}</time>
             <span className="min-w-0">
-              <span className="block font-medium">{target.slot.title}</span>
+              <span className="block font-medium">{slot.title}</span>
               <span className="schedule-picker-detail">{places.join(" · ")}</span>
             </span>
           </label>;
@@ -56,13 +50,9 @@ export function ScheduleSlotPicker({ targets, value, onChange, selected, onToggl
       </div>)}
     </div>
     <div className="schedule-picker-summary">
-      {active ? <>
-        <SchedulePickerReleases releases={active.compatible} selected={selected} onToggle={onToggle} busy={busy} />
-        {active.coveredTargets < active.totalTargets && <p className="schedule-picker-detail mt-2">
-          Подходит для {active.coveredTargets} из {active.totalTargets} площадок слота.
-        </p>}
-        {active.incompatibleCount > 0 && <p className="schedule-picker-detail mt-1">Несовместимые выпуски · {active.incompatibleCount}</p>}
-      </> : <p className="text-sm text-muted-foreground">Выберите слот, чтобы уточнить площадки.</p>}
+      {active ? <SchedulePickerReleases assignment={active.assignment} selected={selected}
+        onToggle={onToggle} busy={busy} platformName={platformName} />
+        : <p className="text-sm text-muted-foreground">Выберите слот, чтобы уточнить площадки.</p>}
     </div>
   </div>;
 }

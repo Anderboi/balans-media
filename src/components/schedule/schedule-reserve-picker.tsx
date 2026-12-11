@@ -9,10 +9,9 @@ export type ReserveMaterialOption = {
   group: MaterialGroup;
   assignment: GroupAssignment;
   freeLabels: string[];
-  existingLabels: string[];
 };
 
-export function ScheduleReservePicker({ options, value, onChange, selected, onToggle, onAddReadyVideo, busy }: {
+export function ScheduleReservePicker({ options, value, onChange, selected, onToggle, onAddReadyVideo, busy, platformName }: {
   options: ReserveMaterialOption[];
   value: string;
   onChange: (value: string) => void;
@@ -20,6 +19,7 @@ export function ScheduleReservePicker({ options, value, onChange, selected, onTo
   onToggle: (id: string) => void;
   onAddReadyVideo?: () => void;
   busy: boolean;
+  platformName: (key: string) => string;
 }) {
   const [query, setQuery] = useState("");
   const active = options.find((option) => option.group.itemId === value);
@@ -43,13 +43,8 @@ export function ScheduleReservePicker({ options, value, onChange, selected, onTo
       <div className="schedule-picker-summary">
         {active ? <>
           <p className="mb-2 break-words text-sm font-medium">{active.group.title}</p>
-          <SchedulePickerReleases releases={active.assignment.assignable} selected={selected} onToggle={onToggle} busy={busy} />
-          {active.existingLabels.length > 0 && <p className="schedule-picker-detail mt-2">
-            Уже в слоте · {active.existingLabels.join(" · ")}
-          </p>}
-          {active.assignment.plan.incompatible.length > 0 && <p className="schedule-picker-detail mt-1">
-            Несовместимые выпуски · {active.assignment.plan.incompatible.length}
-          </p>}
+          <SchedulePickerReleases assignment={active.assignment} selected={selected}
+            onToggle={onToggle} busy={busy} platformName={platformName} />
         </> : <p className="text-sm text-muted-foreground">Выберите материал, чтобы уточнить площадки.</p>}
       </div>
     </div> : <p className="schedule-picker-empty">В резерве нет подходящих выпусков.</p>}
