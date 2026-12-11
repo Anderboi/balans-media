@@ -42,7 +42,7 @@ import { TemplateEditor } from "./template-editor";
 const shortDate = { day: "numeric", month: "short" } as const;
 type Template = { slots: ScheduleSlot[]; revision: number; effectiveFrom: string | null };
 const reserveTarget = "schedule:reserve";
-const filterLabels: Record<ScheduleFilter, string> = { all: "Все", need: "Нужно назначить", assigned: "Назначено" };
+const filterLabels: Record<ScheduleFilter, string> = { all: "Все", need: "Нужно назначить", assigned: "Заполненные" };
 const scheduleKeyboard = KeyboardSensor.configure({ offset: 36 });
 const targetKey = (date: string, slotId: string) => `${date}:${slotId}`;
 const targetOptionKey = (option: GroupTargetOption) => targetKey(option.target.date, option.target.slot.id);
@@ -145,6 +145,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const targets: ScheduleTarget[] = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
   const week = weekCompletion(targets, latest);
+  const weekEnd = shiftDate(start, 6);
+  const scheduledReleaseCount = latest.filter(({ status, scheduled_on }) =>
+    status === "scheduled" && scheduled_on && scheduled_on >= start && scheduled_on <= weekEnd).length;
   const counts = filterCounts(targets, latest, today);
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
   const platformName = (key: string) => platformLabels.get(key) ?? key;
@@ -746,7 +749,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           </nav>}
         </div>
         {!failed && !editing && <div className="mt-3 flex flex-wrap gap-2">
-          {shiftDate(start, 6) >= today && <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill(true)}>
+          {weekEnd >= today && <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill(true)}>
             Заполнить из резерва
           </Button>}
           <Button variant="outline" disabled={busy} onClick={() => setRegistration({})}>
@@ -785,17 +788,17 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
               clearDetails();
               setMessage({ text: "Шаблон недели сохранён." });
             })} /> : <>
-              <section aria-label="Заполненность недели" className="mt-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-sm font-medium text-foreground">
-                    {week.assignedSlots} из {week.totalSlots} слотов заполнено · {week.percent}%
-                  </p>
-                  {week.partialSlots > 0 && <p className="text-xs text-muted-foreground">{week.partialSlots} частично</p>}
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Заполненность недели"
-                  aria-valuemin={0} aria-valuemax={100} aria-valuenow={week.percent}>
-                  <div className="h-full rounded-full bg-success" style={{ width: `${week.percent}%` }} />
-                </div>
+              <section aria-label="Итоги недели" className="mt-4 rounded-card border border-border bg-card">
+                <dl className="grid grid-cols-2 divide-x divide-border">
+                  <div className="px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">Назначено выпусков</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{scheduledReleaseCount}</dd>
+                  </div>
+                  <div className="px-3 py-2">
+                    <dt className="text-xs text-muted-foreground">Полностью заполнено слотов</dt>
+                    <dd className="text-lg font-semibold tabular-nums">{week.assignedSlots} из {week.totalSlots}</dd>
+                  </div>
+                </dl>
               </section>
               <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Фильтр слотов">
                 {(Object.keys(filterLabels) as ScheduleFilter[]).map((value) => {

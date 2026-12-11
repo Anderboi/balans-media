@@ -1,8 +1,7 @@
-import { AlertTriangle, ChevronRight, Plus } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, CircleDashed } from "lucide-react";
 import type { ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import type { ContentCategory } from "@/components/ui/content-type";
-import { PlatformLabel } from "@/components/ui/platform-label";
 import type { SlotCompletion } from "@/lib/schedule-completion";
 import type { ScheduleSlot as ScheduleSlotData } from "@/lib/schedule-template";
 import { cn } from "@/lib/utils";
@@ -38,8 +37,11 @@ export function ScheduleSlot({
       : dropState === "blocked" ? "border-dashed border-s-border bg-muted/15"
         : selected ? "border-s-accent-foreground bg-accent/5"
           : "border-s-transparent";
-  const missing = completion.freePlatforms.map((key) => platforms.find((platform) => platform.key === key)?.label ?? key);
-  const blocked = completion.blockedPlatforms.map((key) => platforms.find((platform) => platform.key === key)?.label ?? key);
+  const platformStates = [
+    { keys: completion.assignedPlatforms, label: "Занято", icon: Check, tone: "text-success" },
+    { keys: completion.freePlatforms, label: past ? "Остались свободны" : "Свободно", icon: CircleDashed, tone: "text-muted-foreground" },
+    { keys: completion.blockedPlatforms, label: "Занято несовместимым выпуском", icon: AlertTriangle, tone: "text-warning" },
+  ];
   return <section ref={dropRef} id={`schedule-slot-${slot.id}`} aria-labelledby={`schedule-slot-title-${slot.id}`}
     data-format={slot.format} data-disabled={disabled || undefined} data-selected={selected || undefined}
     data-drop={dropState === "available" ? "yes" : dropState === "blocked" ? "no" : undefined}
@@ -63,28 +65,25 @@ export function ScheduleSlot({
                 selected ? "text-accent-foreground" : "text-muted-foreground")} />
           </button>
         </h4>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          {badge.show && <ContentTypeBadge category={category ?? "unknown"} label={badge.label} showIcon={false} />}
-          {platforms.map(({ key, label }) => <PlatformLabel key={key} label={label} platformKey={key} />)}
-        </div>
+        {badge.show && <ContentTypeBadge category={category ?? "unknown"} label={badge.label} showIcon={false} />}
+        <dl aria-label="Площадки слота" className="mt-1 space-y-1 text-xs">
+          {platformStates.filter(({ keys }) => keys.length > 0).map(({ keys, label, icon: Icon, tone }) =>
+            <div key={label} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <dt className={cn("inline-flex items-center gap-1 font-medium", tone)}>
+                <Icon size={13} aria-hidden="true" />{label}
+              </dt>
+              <dd className="min-w-0 break-words text-foreground">
+                {keys.map((key) => platforms.find((platform) => platform.key === key)?.label ?? key).join(" · ")}
+              </dd>
+            </div>)}
+        </dl>
         {slot.description && <p className="mt-1 line-clamp-1 break-words text-xs text-muted-foreground">{slot.description}</p>}
       </div>
-      <div className="col-span-3 min-w-0 space-y-1.5 @[34rem]:col-span-1">
-        {completion.partial && <p className="text-xs font-medium text-warning">
-          {completion.assignedPlatforms.length} из {completion.totalPlatforms} назначено
-        </p>}
-        {blocked.length > 0 && <p className="flex items-start gap-1.5 text-xs font-medium text-warning">
-          <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 break-words">Позиция занята несовместимым выпуском: {blocked.join(", ")}</span>
-        </p>}
-        {publications}
-        {completion.freePlatforms.length > 0 && <div className="rounded-control border border-dashed border-border bg-muted/10 p-2">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-              <Plus size={13} aria-hidden="true" />
-              {completion.freePlatforms.length === completion.totalPlatforms ? "Свободный слот" : `Свободно: ${missing.join(", ")}`}
-            </span>
-            <div className="flex flex-wrap items-center gap-1">
+      {(publications || (completion.freePlatforms.length > 0 && (onRegister || !past))) &&
+        <div className="col-span-3 min-w-0 space-y-1.5 @[34rem]:col-span-1">
+          {publications}
+          {completion.freePlatforms.length > 0 && (onRegister || !past) &&
+            <div className="flex flex-wrap items-center justify-end gap-1">
               {onRegister && <button type="button" aria-label={`Записать публикацию · ${slot.title}`}
                 onClick={onRegister}
                 className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/20 md:min-h-8">
@@ -92,13 +91,11 @@ export function ScheduleSlot({
               </button>}
               {!past && <button type="button" disabled={disabled} aria-haspopup="dialog"
                 onClick={(event) => onAssign(event.currentTarget)}
-                className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 md:min-h-8">
+                className="inline-flex min-h-10 items-center rounded-control border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 md:min-h-8">
                 Назначить
               </button>}
-            </div>
-          </div>
+            </div>}
         </div>}
-      </div>
     </div>
   </section>;
 }
