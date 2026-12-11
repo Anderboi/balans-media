@@ -1,10 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planScheduleAutofill } from "../src/lib/schedule-autofill.ts";
+import {
+  assignedAutofillPositions, autofillAssignments, autofillChoices, editAutofillSelection, initialAutofillSelection, planScheduleAutofill,
+  type AutofillPreview,
+} from "../src/lib/schedule-autofill.ts";
 import type { PublicationEntry } from "../src/lib/publications.ts";
 import type { ScheduleSlot } from "../src/lib/schedule-template.ts";
 
 const week = "2026-12-14";
+function plannedAssignments(proposal: Omit<AutofillPreview, "templateRevision">) {
+  return autofillAssignments({ ...proposal, templateRevision: 1 }, initialAutofillSelection(proposal.positions));
+}
+
 function slot(id: string, day: number, platforms: string[], method?: "reels" | "stories"): ScheduleSlot {
   return { id, day, title: id, description: "", time: "19:00", format: "video", platforms,
     targets: method ? platforms.map((platformKey) => ({ platformKey, method })) : undefined };
@@ -29,9 +36,11 @@ test("autofill uses the same material on free platforms of a partial slot and sk
     release("d", "not-used", "instagram"),
   ];
   const proposal = planScheduleAutofill(week, "2026-12-15", slots, entries);
-  assert.deepEqual(proposal.assignments.map(({ id, date, slot, revision }) => [id, date, slot, revision]),
+  assert.deepEqual(plannedAssignments(proposal).map(({ id, date, slot, revision }) => [id, date, slot, revision]),
     [["b", "2026-12-15", "tuesday", 2]]);
-  assert.equal(proposal.remainingReady, 2);
+  assert.equal(proposal.readyCount - plannedAssignments(proposal).length, 2);
+  assert.deepEqual(proposal.positions.map(({ id, candidateIds }) => [id, candidateIds]),
+    [["tuesday:vk", ["b", "a"]]]);
   assert.equal(proposal.drafts, 1);
   assert.deepEqual(planScheduleAutofill(week, "2026-12-15", [...slots].reverse(), [...entries].reverse()), proposal);
 });
@@ -42,12 +51,57 @@ test("autofill finds a swap when an earlier generic slot can use a different rel
     release("a", "A", "instagram", { publication_method: "reels" }),
     release("b", "B", "instagram", { publication_method: "stories" }),
   ];
-  assert.deepEqual(planScheduleAutofill(week, week, slots, entries).assignments.map(({ id, slot }) => [id, slot]),
+  assert.deepEqual(plannedAssignments(planScheduleAutofill(week, week, slots, entries)).map(({ id, slot }) => [id, slot]),
     [["b", "any"], ["a", "only-reels"]]);
 });
 
 test("autofill prefers one material on two platforms over two unrelated releases", () => {
   const entries = [release("a", "first", "instagram"), release("b", "multi", "instagram"), release("c", "multi", "vk")];
   const proposal = planScheduleAutofill(week, week, [slot("video", 0, ["instagram", "vk"])], entries);
-  assert.deepEqual(proposal.assignments.map(({ id }) => id), ["b", "c"]);
+  assert.deepEqual(plannedAssignments(proposal).map(({ id }) => id), ["b", "c"]);
+});
+
+test("edited autofill swaps compatible positions, removes a single platform and applies only the final selections", () => {
+  const slots = [slot("monday", 0, ["instagram", "vk"]), slot("tuesday", 1, ["instagram"]), slot("friday", 4, ["instagram"])];
+  const entries = [release("a", "A", "instagram"), release("b", "A", "vk"), release("c", "B", "instagram")];
+  const preview = { ...planScheduleAutofill(week, week, slots, entries), templateRevision: 1 };
+  const [monday, vk, , friday] = preview.positions;
+  const initial = initialAutofillSelection(preview.positions);
+  assert.equal(initial[friday.id], undefined);
+
+  const swapped = editAutofillSelection(preview.positions, initial, monday, "c");
+  assert.deepEqual(autofillAssignments(preview, swapped).map(({ id, slot }) => [id, slot]),
+    [["c", "monday"], ["b", "monday"], ["a", "tuesday"]]);
+
+  const removed = editAutofillSelection(preview.positions, swapped, vk, "");
+  const moved = editAutofillSelection(preview.positions, removed, friday, "c");
+  assert.deepEqual(autofillAssignments(preview, moved), [
+    { id: "a", revision: 2, date: "2026-12-15", slot: "tuesday" },
+    { id: "c", revision: 2, date: "2026-12-18", slot: "friday" },
+  ]);
+  assert.equal(initial[vk.id], "b");
+  assert.equal(initial[monday.id], "a");
+});
+
+test("edited autofill offers unassigned alternatives and protects a more specific slot during a swap", () => {
+  const slots = [slot("any", 0, ["instagram"]), slot("only-reels", 1, ["instagram"], "reels")];
+  const entries = [
+    release("a", "A", "instagram", { publication_method: "reels" }),
+    release("b", "B", "instagram", { publication_method: "stories" }),
+    release("c", "C", "instagram", { publication_method: "stories" }),
+  ];
+  const { positions } = planScheduleAutofill(week, week, slots, entries);
+  const [generic, reels] = positions;
+  const initial = initialAutofillSelection(positions);
+  assert.equal(initial[generic.id], "b");
+  assert.equal(initial[reels.id], "a");
+  assert.deepEqual(autofillChoices(generic, initial, assignedAutofillPositions(positions, initial)).map(({ id }) => id), ["b", "c"]);
+  assert.equal(editAutofillSelection(positions, initial, generic, "a"), initial);
+  assert.equal(editAutofillSelection(positions, initial, reels, "c"), initial);
+  assert.equal(editAutofillSelection(positions, initial, generic, "c")[generic.id], "c");
+
+  const cleared = editAutofillSelection(positions, initial, generic, "");
+  const moved = editAutofillSelection(positions, cleared, generic, "a");
+  assert.equal(moved[generic.id], "a");
+  assert.equal(moved[reels.id], undefined);
 });

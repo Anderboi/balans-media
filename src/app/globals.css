@@ -162,6 +162,7 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 .idea-list details p { margin: 0 12px 16px 36px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .local-notice, .future-section > p { padding-block: 12px; color: var(--muted-foreground); font-size: 0.875rem; }
 .idea-dialog { width: min(500px, calc(100% - 32px)); max-height: calc(100% - 32px); margin: auto; padding: 24px; overflow: auto; border: 1px solid var(--border); border-radius: 12px; background: var(--card); color: var(--foreground); box-shadow: 0 20px 65px rgb(32 31 27 / 20%); }
+.schedule-autofill-dialog { width: min(640px, calc(100% - 32px)); }
 .idea-dialog::backdrop { background: rgb(32 31 27 / 43%); }
 .dialog-heading, .form-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .dialog-heading h2 { font: 400 1.75rem/1.2 var(--balans-serif); }
