@@ -17,19 +17,23 @@ type ScheduleReservePickerProps = {
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
   onConfirm: () => void;
+  onAddReadyVideo?: () => void;
   busy: boolean;
   error?: string;
 };
 
 export function ScheduleReservePicker({
-  options, value, onChange, selected, onToggle, onConfirm, busy, error,
+  options, value, onChange, selected, onToggle, onConfirm, onAddReadyVideo, busy, error,
 }: ScheduleReservePickerProps) {
   const active = options.find((option) => option.group.itemId === value);
   const selectedPlatforms = new Set(active?.assignment.assignable
     .filter((release) => selected.has(release.id))
     .map((release) => release.platform_key) ?? []);
   return <div className="rounded-control border border-border bg-card p-2">
-    <p className="text-xs font-medium text-muted-foreground">Кого назначить</p>
+    {onAddReadyVideo && <Button variant="outline" className="mb-2" disabled={busy} onClick={onAddReadyVideo}>
+      Добавить готовый ролик
+    </Button>}
+    <p className="text-xs font-medium text-muted-foreground">Из резерва</p>
     {options.length ? <>
       <select aria-label="Подходящие материалы" value={value} disabled={busy}
         onChange={(event) => onChange(event.target.value)}

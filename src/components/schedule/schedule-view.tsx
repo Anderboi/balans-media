@@ -27,6 +27,7 @@ import { useScheduleEditing } from "./schedule-editing";
 import { ScheduleGroupCard } from "./schedule-group-card";
 import { SchedulePublicationCard } from "./schedule-publication-card";
 import { SchedulePublicationDialog, type RegistrationSlot } from "./schedule-publication-dialog";
+import { ScheduleReadyVideoDialog, type ReadyVideoSlot } from "./schedule-ready-video-dialog";
 import { ScheduleReleaseRow } from "./schedule-release-row";
 import { ScheduleReserve } from "./schedule-reserve";
 import { ScheduleReservePicker, type ReserveMaterialOption } from "./schedule-reserve-picker";
@@ -119,6 +120,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const filterBeforeDrag = useRef<ScheduleFilter | undefined>(undefined);
   const [dragFilterNote, setDragFilterNote] = useState(false);
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
+  const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [removing, setRemoving] = useState<PublicationEntry>();
   const [removeError, setRemoveError] = useState("");
@@ -819,6 +821,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                       const slotState = slotCompletion(slot, day, latest);
                       const compatible = Boolean(moving && groupsByDragId.get(String(moving))?.group.movable.some((release) => canFill(target, release)))
                         || Boolean(moving && latest.some((entry) => entry.id === moving && canFill(target, entry)));
+                      const slotPlatforms = slotTargets(slot).map(({ platformKey, method }) => ({
+                        key: platformKey, label: publicationLabel(platformKey, method, platformName(platformKey)),
+                      }));
                       const isSelected = selectedSlot?.slotId === slot.id && selectedSlot.date === day;
                       const isAssigning = assigning?.slotId === slot.id && assigning.date === day;
                       const groups = slotGroups.get(targetKey(day, slot.id)) ?? [];
@@ -835,10 +840,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                             slot={slot}
                             category={scheduleSlotCategory(slot)}
                             formatLabel={formats[slot.format]}
-                            platforms={slotTargets(slot).map(({ platformKey, method }) => ({
-                              key: platformKey,
-                              label: publicationLabel(platformKey, method, platformName(platformKey)),
-                            }))}
+                            platforms={slotPlatforms}
                             completion={slotState}
                             publications={groups.length ? <ul className="space-y-1.5">{groups.map((group) => slotGroupCard(group, target))}</ul> : undefined}
                             dropState={moving ? (compatible ? "available" : "blocked") : undefined}
@@ -860,6 +862,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                               selected={assignmentSelected}
                               onToggle={toggleAssignmentRelease}
                               onConfirm={confirmAssignmentMove}
+                              onAddReadyVideo={!past && slot.format === "video" ? () => setReadyVideo({
+                                ...target, revision: currentTemplate.revision,
+                                platforms: slotPlatforms.filter(({ key }) => slotState.freePlatforms.includes(key)),
+                              }) : undefined}
                               busy={busy}
                               error={message?.error ? message.text : undefined}
                             /> : undefined}
@@ -994,6 +1000,13 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </Button>
       </div>
     </dialog>
+    {readyVideo && <ScheduleReadyVideoDialog userId={userId} target={readyVideo}
+      onClose={() => setReadyVideo(undefined)} onSaved={() => {
+        setReadyVideo(undefined);
+        applyFilter("all");
+        setMessage({ text: "Ролик назначен в график." });
+        router.refresh();
+      }} />}
     {registration && <SchedulePublicationDialog userId={userId} today={today} platforms={platforms}
       target={registration.target} onClose={() => setRegistration(undefined)} onSaved={(calendarDay) => {
         setRegistration(undefined);

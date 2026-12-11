@@ -17,6 +17,38 @@ const moveSchema = z.object({
 const saveTemplateSchema = z.object({ revision, startsOn: calendarDate, slots: templateSchema });
 const conflict = "Данные изменились в другой вкладке. Обновите график.";
 const removeReserveSchema = z.object({ id: z.uuid(), revision, itemId: z.uuid() });
+const readyVideoSchema = z.strictObject({
+  id: z.uuid(),
+  title: z.string().trim().min(1).max(160),
+  date: calendarDate,
+  slot: slotId,
+  templateRevision: revision,
+  platforms: z.array(z.string().regex(/^[a-z][a-z0-9_]{0,47}$/)).min(1).max(20)
+    .refine((platforms) => new Set(platforms).size === platforms.length),
+});
+
+export async function scheduleReadyVideo(userId: string, input: unknown): Promise<{ itemId: string } | { error: string }> {
+  const request = readyVideoSchema.safeParse(input);
+  if (!request.success) return { error: "Проверьте название ролика и выбранные площадки." };
+  const client = await clientFor(userId);
+  if (!client) return { error: "Войдите снова." };
+  const { id, title, date, slot, templateRevision, platforms } = request.data;
+  const { data, error } = await client.rpc("schedule_ready_video", {
+    request_id: id, video_title: title, slot_date: date, slot_id: slot,
+    template_revision: templateRevision, platform_keys: platforms,
+  });
+  if (error?.message === "request_conflict") return { error: conflict };
+  if (error) {
+    const result = groupMoveError(error);
+    if (result.code === "rpc_unavailable") {
+      return { error: "Добавление готового ролика из слота станет доступно после обновления базы." };
+    }
+    return { error: result.code === "conflict" ? "Не удалось назначить ролик. Попробуйте ещё раз." : result.message };
+  }
+  if (data !== id) return { error: "Не удалось подтвердить назначение ролика." };
+  for (const path of ["/", "/schedule", "/studio"]) revalidatePath(path);
+  return { itemId: id };
+}
 
 export async function removeReserveEntry(userId: string, input: unknown): Promise<{ removed: true } | { error: string }> {
   const request = removeReserveSchema.safeParse(input);
