@@ -10,14 +10,13 @@ import { ScheduleReleaseStatus } from "./schedule-release-status";
 type ScheduleReleaseRowProps = {
   entry: PublicationEntry;
   actions?: ReactNode;
-  picker?: ReactNode;
 };
 
 /**
  * Individual release management inside an expanded material group. It keeps
  * the old per-release actions available without becoming a second group.
  */
-export function ScheduleReleaseRow({ entry, actions, picker }: ScheduleReleaseRowProps) {
+export function ScheduleReleaseRow({ entry, actions }: ScheduleReleaseRowProps) {
   const label = publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label);
   return <div className="rounded-control border border-border/70 bg-card/70 p-2">
     <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
@@ -32,6 +31,5 @@ export function ScheduleReleaseRow({ entry, actions, picker }: ScheduleReleaseRo
     </div>
     {entry.status === "published" && <PublishedReleaseDetails entry={entry} platformLabel={label} />}
     {actions && <div className="mt-1 flex flex-wrap items-center gap-1">{actions}</div>}
-    {picker && <div className="mt-1">{picker}</div>}
   </div>;
 }

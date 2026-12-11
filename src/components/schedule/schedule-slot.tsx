@@ -23,16 +23,14 @@ type ScheduleSlotProps = {
   selected?: boolean;
   onSelect: (trigger: HTMLButtonElement) => void;
   dropRef?: (element: Element | null) => void;
-  assigning?: boolean;
   onAssign: (trigger: HTMLButtonElement) => void;
-  assignmentPicker?: ReactNode;
   onRegister?: () => void;
 };
 
 export function ScheduleSlot({
   slot, category, formatLabel, platforms, completion, publications,
   dropState, isDropTarget, disabled, past, selected = false, onSelect, dropRef,
-  assigning = false, onAssign, assignmentPicker, onRegister,
+  onAssign, onRegister,
 }: ScheduleSlotProps) {
   const badge = scheduleCategoryBadge(slot.title, slot.format, category, formatLabel);
   const stateClass = isDropTarget ? "border-s-foreground bg-foreground/5 ring-1 ring-inset ring-foreground/25"
@@ -92,14 +90,13 @@ export function ScheduleSlot({
                 className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent/20 md:min-h-8">
                 Записать публикацию
               </button>}
-              {!past && <button type="button" disabled={disabled} aria-expanded={assigning}
+              {!past && <button type="button" disabled={disabled} aria-haspopup="dialog"
                 onClick={(event) => onAssign(event.currentTarget)}
                 className="inline-flex min-h-10 items-center rounded-control px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 md:min-h-8">
-                {assigning ? "Отмена" : "Назначить"}
+                Назначить
               </button>}
             </div>
           </div>
-          {assigning && assignmentPicker}
         </div>}
       </div>
     </div>

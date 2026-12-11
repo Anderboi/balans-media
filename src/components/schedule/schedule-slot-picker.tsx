@@ -1,9 +1,8 @@
-import { Button } from "@/components/ui/button";
+import { CalendarDays } from "lucide-react";
 import { displayDate, type PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
-import { releaseCountLabel } from "@/lib/schedule-grouping";
-import { weekdays, type ScheduleSlot } from "@/lib/schedule-template";
-import { cn } from "@/lib/utils";
+import type { ScheduleSlot } from "@/lib/schedule-template";
+import { SchedulePickerReleases } from "./schedule-picker-releases";
 
 export type ScheduleSlotPickerTarget = {
   date: string;
@@ -14,93 +13,56 @@ export type ScheduleSlotPickerTarget = {
   incompatibleCount: number;
 };
 
-type ScheduleSlotPickerProps = {
+export function ScheduleSlotPicker({ targets, value, onChange, selected, onToggle, busy }: {
   targets: ScheduleSlotPickerTarget[];
   value: string;
   onChange: (value: string) => void;
   selected: ReadonlySet<string>;
   onToggle: (id: string) => void;
-  onConfirm: () => void;
   busy: boolean;
-  error?: string;
-  actionLabel?: string;
-  emptyText?: string;
-};
+}) {
+  const keyFor = (target: ScheduleSlotPickerTarget) => target.date + ":" + target.slot.id;
+  const active = targets.find((target) => keyFor(target) === value);
+  const days = new Map<string, ScheduleSlotPickerTarget[]>();
+  for (const target of targets) {
+    const day = days.get(target.date) ?? [];
+    day.push(target);
+    days.set(target.date, day);
+  }
 
-function targetTitle(target: ScheduleSlotPickerTarget) {
-  return `${weekdays[target.slot.day]} · ${displayDate(target.date, { day: "numeric", month: "long" })} · ${target.slot.time}`;
-}
+  if (!targets.length) return <div className="schedule-picker-empty">
+    <CalendarDays size={22} aria-hidden="true" />
+    <p>На этой неделе нет подходящих свободных слотов.</p>
+    <p className="text-xs text-muted-foreground">На другой неделе могут быть свободные места.</p>
+  </div>;
 
-function availableLabel(covered: number, total: number) {
-  if (total === 1) return `${covered} из 1 площадки доступна`;
-  if (covered === 1) return `1 из ${total} площадок доступна`;
-  return `${covered} из ${total} площадок доступны`;
-}
-
-export function targetOptionKey(target: ScheduleSlotPickerTarget) {
-  return `${target.date}:${target.slot.id}`;
-}
-
-export function ScheduleSlotPicker({
-  targets, value, onChange, selected, onToggle, onConfirm, busy, error,
-  actionLabel = "Перенести", emptyText = "На этой неделе нет подходящих свободных слотов",
-}: ScheduleSlotPickerProps) {
-  const active = targets.find((target) => targetOptionKey(target) === value);
-  const selectedPlatforms = new Set(active?.compatible
-    .filter((release) => selected.has(release.id))
-    .map((release) => release.platform_key) ?? []);
-  return <div className="rounded-card border border-border bg-muted/30 p-3">
-    <p className="text-xs font-medium text-muted-foreground">Куда перенести</p>
-    {targets.length ? <>
-      <ul role="radiogroup" aria-label="Подходящие слоты" className="mt-1 space-y-1.5">
-        {targets.map((target) => {
-          const key = targetOptionKey(target);
-          const checked = key === value;
-          return <li key={key}>
-            <label className={cn("flex cursor-pointer items-start gap-2 rounded-control border p-2 transition-colors",
-              checked ? "border-foreground bg-card ring-1 ring-inset ring-foreground/20" : "border-border bg-card/60 hover:bg-card")}>
-              <input type="radio" name="schedule-slot-target" value={key} checked={checked} disabled={busy}
-                onChange={() => onChange(key)} className="mt-1 size-4 shrink-0 accent-[var(--terra)]" />
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-foreground">{targetTitle(target)}</span>
-                <span className="block text-xs text-foreground">{target.slot.title}</span>
-                <span className="mt-0.5 block text-xs text-muted-foreground">
-                  {availableLabel(target.coveredTargets, target.totalTargets)} · {releaseCountLabel(target.compatible.length)}
-                </span>
-              </span>
-            </label>
-          </li>;
+  return <div className="schedule-picker-layout">
+    <div role="radiogroup" aria-label="Подходящие слоты" className="schedule-picker-options">
+      {[...days].map(([date, day]) => <div className="schedule-picker-day" key={date}>
+        <h3>{displayDate(date, { weekday: "long", day: "numeric", month: "long" })}</h3>
+        {day.map((target) => {
+          const key = keyFor(target);
+          const places = [...new Set(target.compatible.map((release) =>
+            publicationLabel(release.platform_key, release.publication_method, release.platform.label)))];
+          return <label key={key} className="schedule-picker-option">
+            <input type="radio" name="schedule-slot-target" value={key} checked={key === value} disabled={busy} onChange={() => onChange(key)} />
+            <time>{target.slot.time}</time>
+            <span className="min-w-0">
+              <span className="block font-medium">{target.slot.title}</span>
+              <span className="schedule-picker-detail">{places.join(" · ")}</span>
+            </span>
+          </label>;
         })}
-      </ul>
-      {active && <div className="mt-2 rounded-control border border-border bg-card p-2">
-        <p className="text-xs font-medium text-foreground">Выпуски для переноса</p>
-        <ul className="mt-1 space-y-1">
-          {active.compatible.map((release) => {
-            const checked = selected.has(release.id);
-            const duplicate = !checked && selectedPlatforms.has(release.platform_key);
-            return <li key={release.id}>
-              <label className={cn("flex items-start gap-2 text-xs", duplicate ? "text-muted-foreground" : "text-foreground")}>
-                <input type="checkbox" checked={checked} disabled={busy || duplicate}
-                  onChange={() => onToggle(release.id)} className="mt-0.5 size-4 shrink-0 accent-[var(--terra)]" />
-                <span className="min-w-0 break-words">
-                  {publicationLabel(release.platform_key, release.publication_method, release.platform.label)}
-                  {duplicate && <span className="block text-[11px] text-muted-foreground">Площадка уже выбрана другим выпуском</span>}
-                </span>
-              </label>
-            </li>;
-          })}
-        </ul>
-        <p className="mt-1 text-[11px] text-muted-foreground">
-          Выбрано: {releaseCountLabel(selected.size)}
-          {active.incompatibleCount > 0 && ` · ещё ${releaseCountLabel(active.incompatibleCount)} не подходят`}
-        </p>
-      </div>}
-      <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button variant="default" disabled={!active || !selected.size || busy} onClick={onConfirm}>
-          {busy ? "Переносим…" : `${actionLabel}${selected.size ? ` · ${releaseCountLabel(selected.size)}` : ""}`}
-        </Button>
-      </div>
-    </> : <p className="mt-1 text-sm text-muted-foreground">{emptyText}</p>}
-    {error && <p className="form-error mt-2" role="alert">{error}</p>}
+      </div>)}
+    </div>
+    <div className="schedule-picker-summary">
+      {active ? <>
+        <SchedulePickerReleases releases={active.compatible} selected={selected} onToggle={onToggle} busy={busy} />
+        {active.coveredTargets < active.totalTargets && <p className="schedule-picker-detail mt-2">
+          Подходит для {active.coveredTargets} из {active.totalTargets} площадок слота.
+        </p>}
+        {active.incompatibleCount > 0 && <p className="schedule-picker-detail mt-1">Несовместимые выпуски · {active.incompatibleCount}</p>}
+      </> : <p className="text-sm text-muted-foreground">Выберите слот, чтобы уточнить площадки.</p>}
+    </div>
   </div>;
 }

@@ -24,7 +24,6 @@ type ScheduleGroupCardProps = {
   disabled?: boolean;
   primaryAction?: ReactNode;
   menu?: ReactNode;
-  picker?: ReactNode;
   individuals?: ReactNode;
 };
 
@@ -68,7 +67,7 @@ function GroupMenu({ children }: { children: ReactNode }) {
 
 export function ScheduleGroupCard({
   group, variant, dragRef, handleRef, isDragging, disabled = false,
-  primaryAction, menu, picker, individuals,
+  primaryAction, menu, individuals,
 }: ScheduleGroupCardProps) {
   const category = scheduleGroupCategory(group);
   const count = group.releases.length;
@@ -99,7 +98,7 @@ export function ScheduleGroupCard({
     return <li ref={dragRef} data-dragging={isDragging || undefined}
       className={cn("rounded-card border border-border bg-card p-3", isDragging && "opacity-0")}>
       <div className="flex items-start gap-2">
-        <DragHandle handleRef={handleRef} group={group} disabled={disabled} describedBy="schedule-drag-instructions" />
+        {handleRef && <DragHandle handleRef={handleRef} group={group} disabled={disabled} describedBy="schedule-drag-instructions" />}
         <ScheduleCategoryIcon category={category} />
         <div className="min-w-0 flex-1">
           <Link className="publication-title" href={`/studio/${group.itemId}`}>{group.title}</Link>
@@ -118,7 +117,6 @@ export function ScheduleGroupCard({
         {menu && <GroupMenu>{menu}</GroupMenu>}
       </div>}
       {individuals && <div className="mt-2 space-y-1.5">{individuals}</div>}
-      {picker && <div className="mt-2">{picker}</div>}
     </li>;
   }
 
@@ -147,10 +145,9 @@ export function ScheduleGroupCard({
             </li>;
           })}
         </ul>
-        {(menu || individuals || picker) && <div className="mt-1">
+        {(menu || individuals) && <div className="mt-1">
           {menu && <GroupMenu>{menu}</GroupMenu>}
           {individuals && <div className="mt-1 space-y-1.5">{individuals}</div>}
-          {picker && <div className="mt-1">{picker}</div>}
         </div>}
       </div>
     </div>

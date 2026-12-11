@@ -1,7 +1,7 @@
 "use client";
 
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { ArrowLeft, ArrowRight, Check, Trash2 } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, Check, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -26,12 +26,14 @@ import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
 import { ScheduleGroupCard } from "./schedule-group-card";
+import { SchedulePlanningDialog } from "./schedule-planning-dialog";
 import { SchedulePublicationCard } from "./schedule-publication-card";
 import { SchedulePublicationDialog, type RegistrationSlot } from "./schedule-publication-dialog";
 import { ScheduleReadyVideoDialog, type ReadyVideoSlot } from "./schedule-ready-video-dialog";
 import { ScheduleReleaseRow } from "./schedule-release-row";
 import { ScheduleReserve } from "./schedule-reserve";
 import { ScheduleReservePicker, type ReserveMaterialOption } from "./schedule-reserve-picker";
+import { matchesScheduleSearch, ScheduleSearch } from "./schedule-search";
 import { ScheduleSlot as ScheduleSlotCard } from "./schedule-slot";
 import { ScheduleSlotDetails } from "./schedule-slot-details";
 import { ScheduleSlotPicker, type ScheduleSlotPickerTarget } from "./schedule-slot-picker";
@@ -45,28 +47,26 @@ const scheduleKeyboard = KeyboardSensor.configure({ offset: 36 });
 const targetKey = (date: string, slotId: string) => `${date}:${slotId}`;
 const targetOptionKey = (option: GroupTargetOption) => targetKey(option.target.date, option.target.slot.id);
 
-type PickerState = { sourceId: string; itemId: string; releaseIds: string[] };
+type PickerState = { itemId: string; releaseIds: string[]; isMove: boolean };
 type MoveGroup = (userId: string, input: unknown) => Promise<GroupMoveResult>;
 
-function DraggableCard({ entry, disabled, actions, picker }: {
+function DraggableCard({ entry, disabled, actions }: {
   entry: PublicationEntry;
   disabled: boolean;
   actions?: ReactNode;
-  picker?: ReactNode;
 }) {
   const { ref, handleRef, isDragging } = useDraggable({ id: entry.id, disabled });
   return <SchedulePublicationCard entry={entry} variant="outside" dragRef={ref} handleRef={handleRef}
-    isDragging={isDragging} disabled={disabled} actions={actions} picker={picker} showCategory />;
+    isDragging={isDragging} disabled={disabled} actions={actions} showCategory />;
 }
 
-function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, menu, picker, individuals }: {
+function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, menu, individuals }: {
   group: MaterialGroup;
   dragId: string;
   variant: "reserve" | "nested";
   disabled: boolean;
   primaryAction?: ReactNode;
   menu?: ReactNode;
-  picker?: ReactNode;
   individuals?: ReactNode;
 }) {
   const { ref, handleRef, isDragging } = useDraggable({
@@ -75,7 +75,7 @@ function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, m
   });
   return <ScheduleGroupCard group={group} variant={variant} dragRef={ref} handleRef={handleRef}
     isDragging={isDragging} disabled={disabled} primaryAction={primaryAction} menu={menu}
-    picker={picker} individuals={individuals} />;
+    individuals={individuals} />;
 }
 
 function DropZone({ dropId, disabled, accepts, children }: {
@@ -110,6 +110,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [picker, setPicker] = useState<PickerState>();
   const [pickerTarget, setPickerTarget] = useState("");
   const [pickerSelected, setPickerSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [reserveOpen, setReserveOpen] = useState(false);
+  const [reserveQuery, setReserveQuery] = useState("");
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [assigning, setAssigning] = useState<{ slotId: string; date: string }>();
   const [assignmentChoice, setAssignmentChoice] = useState("");
@@ -128,6 +130,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [removeError, setRemoveError] = useState("");
   const pending = useRef(false);
   const groupTrigger = useRef<HTMLButtonElement>(null);
+  const reserveTrigger = useRef<HTMLButtonElement>(null);
   const removeDialog = useRef<HTMLDialogElement>(null);
   const confirmDialog = useRef<HTMLDialogElement>(null);
   const removeHeading = useRef<HTMLHeadingElement>(null);
@@ -137,6 +140,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     .map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
   const reserve = latest.filter((entry) => entry.status === "reserve");
   const reserveGroups = groupReserveEntries(reserve);
+  const reserveCount = reserveSummary(reserveGroups.length, reserve.length);
   const days = [...new Set(Array.from({ length: 7 }, (_, index) => shiftDate(start, index)))];
   const targets: ScheduleTarget[] = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
@@ -217,6 +221,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     }];
   }) : [];
   const assignmentOption = assignmentOptions.find((option) => option.group.itemId === assignmentChoice);
+  const pickerTitle = pickerReleases[0]?.material.title;
+  const canPlan = picker
+    ? pickerOption?.assignment.assignable.some(({ id }) => pickerSelected.has(id))
+    : assignmentOption?.assignment.assignable.some(({ id }) => assignmentSelected.has(id));
 
   const confirmGroup = confirming ? materialGroup(latest, confirming.itemId) : undefined;
   const confirmPlan = confirming && confirmGroup ? planGroupAssignment({
@@ -346,6 +354,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       setAssigning(undefined);
       setAssignmentChoice("");
       setAssignmentSelected(new Set());
+      if (picker || assigning) focusPlanningTrigger();
       setMessage({
         text: target
           ? `Назначено ${releaseCountLabel(publications.length)} на ${displayDate(target.date, shortDate)} · ${target.slot.time} МСК.`
@@ -411,10 +420,11 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     void submitGroup(confirming.itemId, confirming.target, selected.map((release) => release.id));
   }
 
-  function openPicker(sourceId: string, itemId: string, releaseIds: string[], trigger?: HTMLButtonElement) {
+  function openPicker(itemId: string, releaseIds: string[], trigger: HTMLButtonElement) {
     if (!releaseIds.length) return;
     groupTrigger.current = trigger ?? null;
-    setPicker({ sourceId, itemId, releaseIds });
+    const isMove = latest.some((entry) => entry.status === "scheduled" && releaseIds.includes(entry.id));
+    setPicker({ itemId, releaseIds, isMove });
     setPickerTarget("");
     setPickerSelected(new Set());
     setAssigning(undefined);
@@ -522,19 +532,38 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     setAssignmentSelected(new Set());
   }
 
-  function toggleAssignment(slotId: string, date: string) {
-    if (assigning?.slotId === slotId && assigning.date === date) {
-      setAssigning(undefined);
-      setAssignmentChoice("");
-      setAssignmentSelected(new Set());
-      return;
-    }
+  function closePlanning() {
     setPicker(undefined);
     setPickerTarget("");
     setPickerSelected(new Set());
-    setAssigning({ slotId, date });
+    setAssigning(undefined);
     setAssignmentChoice("");
     setAssignmentSelected(new Set());
+  }
+
+  function focusPlanningTrigger() {
+    const trigger = groupTrigger.current;
+    requestAnimationFrame(() => {
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+      else if (reserveOpen) reserveHeading.current?.focus({ preventScroll: true });
+    });
+  }
+
+  function dismissPlanning() {
+    closePlanning();
+    focusPlanningTrigger();
+  }
+
+  function closeReserve() {
+    setReserveOpen(false);
+    requestAnimationFrame(() => reserveTrigger.current?.focus({ preventScroll: true }));
+  }
+
+  function openAssignment(slotId: string, date: string, trigger: HTMLButtonElement) {
+    closePlanning();
+    groupTrigger.current = trigger;
+    setAssigning({ slotId, date });
+    setMessage(undefined);
   }
 
   function clearDetails() {
@@ -559,26 +588,11 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     setSelectedSlot({ slotId, date });
   }
 
-  function pickerElement() {
-    return <ScheduleSlotPicker
-      targets={pickerTargets}
-      value={pickerTarget}
-      onChange={choosePickerTarget}
-      selected={pickerSelected}
-      onToggle={togglePickerRelease}
-      onConfirm={confirmPicker}
-      busy={busy}
-      error={message?.error ? message.text : undefined}
-      actionLabel="Перенести"
-      emptyText="На этой неделе нет подходящих свободных слотов"
-    />;
-  }
-
   function releaseActions(release: PublicationEntry) {
     if (release.status === "published") return undefined;
     return <>
-      <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={busy || editing}
-        onClick={(event) => openPicker(release.id, release.item_id, [release.id], event.currentTarget)}>
+      <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={busy || editing} aria-haspopup="dialog"
+        onClick={(event) => openPicker(release.item_id, [release.id], event.currentTarget)}>
         Выбрать слот
       </Button>
       {release.status === "scheduled" && <Button variant="ghost" className="min-h-9 px-2 text-xs"
@@ -597,30 +611,30 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   }
 
   function releaseRow(release: PublicationEntry) {
-    return <ScheduleReleaseRow key={release.id} entry={release} actions={releaseActions(release)}
-      picker={picker?.sourceId === release.id ? pickerElement() : undefined} />;
+    return <ScheduleReleaseRow key={release.id} entry={release} actions={releaseActions(release)} />;
   }
 
-  function reserveGroupCard(group: MaterialGroup) {
+  function reserveGroupCard(group: MaterialGroup, inDrawer = false) {
     const dragId = groupDragId("reserve", group.itemId);
     const disabled = busy || editing;
     const isExpanded = expanded.has(dragId);
-    return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="reserve" disabled={disabled}
-      primaryAction={<Button variant="outline" disabled={disabled || !group.movable.length}
-        onClick={(event) => openPicker(dragId, group.itemId, group.movable.map((release) => release.id), event.currentTarget)}>
-        Выбрать слот
-      </Button>}
-      menu={<>
+    const content = {
+      group, disabled, variant: "reserve" as const,
+      primaryAction: <Button variant="outline" disabled={disabled || !group.movable.length} aria-haspopup="dialog"
+        onClick={(event) => openPicker(group.itemId, group.movable.map((release) => release.id), event.currentTarget)}>
+        Назначить
+      </Button>,
+      menu: <>
         <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
           href={`/studio/${group.itemId}`}>Открыть материал</Link>
         <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled}
           onClick={() => toggleExpanded(dragId)}>
           {isExpanded ? "Скрыть выпуски" : "Отдельные выпуски"}
         </Button>
-      </>}
-      individuals={isExpanded ? group.releases.map((release) => releaseRow(release)) : undefined}
-      picker={picker?.sourceId === dragId ? pickerElement() : undefined}
-    />;
+      </>,
+      individuals: isExpanded ? group.releases.map((release) => releaseRow(release)) : undefined,
+    };
+    return inDrawer ? <ScheduleGroupCard key={dragId} {...content} /> : <DraggableGroupCard key={dragId} dragId={dragId} {...content} />;
   }
 
   function slotGroupCard(group: MaterialGroup, target: ScheduleTarget) {
@@ -632,8 +646,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       menu={!group.allPublished ? <>
         <Link className={cn(buttonVariants({ variant: "ghost" }), "min-h-9 px-2 text-xs")}
           href={`/studio/${group.itemId}`}>Открыть материал</Link>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled || !group.movable.length}
-          onClick={(event) => openPicker(dragId, group.itemId, group.movable.map((release) => release.id), event.currentTarget)}>
+        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled || !group.movable.length} aria-haspopup="dialog"
+          onClick={(event) => openPicker(group.itemId, group.movable.map((release) => release.id), event.currentTarget)}>
           Выбрать другой слот
         </Button>
         <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled || !scheduledIds.length}
@@ -646,7 +660,6 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </Button>
       </> : undefined}
       individuals={isExpanded && !group.allPublished ? group.releases.map((release) => releaseRow(release)) : undefined}
-      picker={picker?.sourceId === dragId ? pickerElement() : undefined}
     />;
   }
 
@@ -658,14 +671,13 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           href={`/studio/${entry.item_id}?platform=${encodeURIComponent(entry.platform_key)}#publication-${encodeURIComponent(entry.platform_key)}`}>
           Уточнить способ
         </Link>
-        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled}
-          onClick={(event) => openPicker(entry.id, entry.item_id, [entry.id], event.currentTarget)}>
+        <Button variant="ghost" className="min-h-9 px-2 text-xs" disabled={disabled} aria-haspopup="dialog"
+          onClick={(event) => openPicker(entry.item_id, [entry.id], event.currentTarget)}>
           Выбрать слот
         </Button>
         {entry.status === "scheduled" && <Button variant="ghost" className="min-h-9 px-2 text-xs"
           disabled={disabled} onClick={() => move(entry, null)}>В резерв</Button>}
       </>}
-      picker={picker?.sourceId === entry.id ? pickerElement() : undefined}
     />;
   }
 
@@ -734,6 +746,18 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, -7))}`} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(today)}`}>Эта неделя</Link>
             <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
+            {!failed && <>
+              <Button ref={reserveTrigger} variant="outline" className="bg-card xl:hidden" aria-haspopup="dialog" disabled={Boolean(moving)}
+                onClick={() => { setReserveQuery(""); setReserveOpen(true); }}>
+                <Archive size={17} aria-hidden="true" />Резерв
+              </Button>
+              <Button variant="outline" className="hidden bg-card xl:inline-flex" onClick={() => {
+                reserveHeading.current?.focus({ preventScroll: true });
+                reserveHeading.current?.scrollIntoView({ block: "nearest" });
+              }}>
+                <Archive size={17} aria-hidden="true" />Резерв
+              </Button>
+            </>}
           </nav>}
         </div>
         {!failed && !editing && <div className="mt-3 flex flex-wrap gap-2">
@@ -831,7 +855,6 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                         key: platformKey, label: publicationLabel(platformKey, method, platformName(platformKey)),
                       }));
                       const isSelected = selectedSlot?.slotId === slot.id && selectedSlot.date === day;
-                      const isAssigning = assigning?.slotId === slot.id && assigning.date === day;
                       const groups = slotGroups.get(targetKey(day, slot.id)) ?? [];
                       return <Fragment key={slot.id}>
                         <DropZone dropId={slot.id} disabled={past || busy}
@@ -856,25 +879,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                             selected={isSelected}
                             onSelect={(trigger) => selectSlot(slot.id, day, trigger)}
                             dropRef={ref}
-                            assigning={isAssigning}
-                            onAssign={() => toggleAssignment(slot.id, day)}
+                            onAssign={(trigger) => openAssignment(slot.id, day, trigger)}
                             onRegister={busy || moving || !slotState.freePlatforms.length ? undefined : () => setRegistration({
                               target: { ...target, revision: currentTemplate.revision, freePlatforms: slotState.freePlatforms },
                             })}
-                            assignmentPicker={isAssigning ? <ScheduleReservePicker
-                              options={assignmentOptions}
-                              value={assignmentChoice}
-                              onChange={pickAssignmentMaterial}
-                              selected={assignmentSelected}
-                              onToggle={toggleAssignmentRelease}
-                              onConfirm={confirmAssignmentMove}
-                              onAddReadyVideo={!past && slot.format === "video" ? () => setReadyVideo({
-                                ...target, revision: currentTemplate.revision,
-                                platforms: slotPlatforms.filter(({ key }) => slotState.freePlatforms.includes(key)),
-                              }) : undefined}
-                              busy={busy}
-                              error={message?.error ? message.text : undefined}
-                            /> : undefined}
                           />}
                         </DropZone>
                         {isSelected && details && <div ref={mobileDetailsRef} className="xl:hidden">{details}</div>}
@@ -887,7 +895,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </>}
       </section>
       {!editing && <div className="min-w-0 self-stretch space-y-5">
-        <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
+        {!reserveOpen && <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
           accepts={(id) => {
             const key = String(id);
             const group = groupsByDragId.get(key)?.group;
@@ -898,15 +906,56 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             dropRef={ref}
             isDropTarget={isDropTarget}
             detailsOpen={Boolean(details)}
-            summary={failed || !reserveGroups.length ? undefined : reserveSummary(reserveGroups.length, reserve.length)}
+            summary={!failed && reserveGroups.length ? reserveCount : undefined}
             failed={failed}
             headingRef={reserveHeading}>
             {reserveGroups.map((group) => reserveGroupCard(group))}
           </ScheduleReserve>}
-        </DropZone>
+        </DropZone>}
         {details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
       </div>}
     </div>
+    {reserveOpen && !editing && <SchedulePlanningDialog id="schedule-reserve-panel" title="Резерв"
+      description={reserveGroups.length ? reserveCount : undefined} drawer busy={busy} onClose={closeReserve}>
+      {reserveGroups.length > 0 && <ScheduleSearch label="Поиск в резерве" placeholder="Название или площадка"
+        value={reserveQuery} onChange={setReserveQuery} />}
+      {message && !picker && !confirming && <p className={message.error ? "form-error mt-2" : "muted mt-2"}
+        role={message.error ? "alert" : "status"}>{message.text}</p>}
+      <ScheduleReserve panel failed={failed} summary={reserveGroups.length ? reserveCount : undefined} headingRef={reserveHeading}>
+        {reserveGroups.filter((group) => matchesScheduleSearch(reserveQuery, [
+          group.title, ...group.releases.map(releaseLabel),
+        ])).map((group) => reserveGroupCard(group, true))}
+      </ScheduleReserve>
+    </SchedulePlanningDialog>}
+    {(picker || assigningTarget) && <SchedulePlanningDialog id="schedule-planning"
+      title={picker ? (picker.isMove ? "Перенести в другой слот" : "Выбрать слот") : "Назначить из резерва"}
+      description={picker ? pickerTitle : assigningTarget
+        ? `${assigningTarget.slot.title} · ${displayDate(assigningTarget.date, shortDate)} · ${assigningTarget.slot.time} МСК`
+        : undefined}
+      busy={busy} onClose={dismissPlanning}
+      footer={<>
+        <Button variant="ghost" disabled={busy} onClick={dismissPlanning}>Отмена</Button>
+        <Button disabled={busy || !canPlan}
+          onClick={picker ? confirmPicker : confirmAssignmentMove}>
+          {busy ? "Сохраняем…" : picker?.isMove ? "Перенести" : "Назначить"}
+        </Button>
+      </>}>
+      {picker ? <ScheduleSlotPicker targets={pickerTargets} value={pickerTarget} onChange={choosePickerTarget}
+        selected={pickerSelected} onToggle={togglePickerRelease} busy={busy} />
+        : assigningTarget && <ScheduleReservePicker options={assignmentOptions} value={assignmentChoice}
+          onChange={pickAssignmentMaterial} selected={assignmentSelected} onToggle={toggleAssignmentRelease} busy={busy}
+          onAddReadyVideo={assigningTarget.slot.format === "video" ? () => {
+            const { slot, date } = assigningTarget;
+            const free = slotCompletion(slot, date, latest).freePlatforms;
+            const targets = slotTargets(slot).filter(({ platformKey }) => free.includes(platformKey));
+            setReadyVideo({ ...assigningTarget, revision: currentTemplate.revision,
+              platforms: targets.map(({ platformKey, method }) => ({
+                key: platformKey, label: publicationLabel(platformKey, method, platformName(platformKey)),
+              })),
+            });
+          } : undefined} />}
+      {message?.error && <p className="form-error mt-3" role="alert">{message.text}</p>}
+    </SchedulePlanningDialog>}
     <dialog ref={removeDialog} className="idea-dialog removal-dialog"
       aria-labelledby="reserve-remove-title" aria-describedby="reserve-remove-description"
       onCancel={(event) => { if (pending.current) event.preventDefault(); }}

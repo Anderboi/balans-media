@@ -22,12 +22,11 @@ type SchedulePublicationCardProps = {
   isDragging?: boolean;
   disabled?: boolean;
   actions?: ReactNode;
-  picker?: ReactNode;
   showCategory?: boolean;
 };
 
 export function SchedulePublicationCard({
-  entry, variant, dragRef, handleRef, isDragging, disabled, actions, picker, showCategory,
+  entry, variant, dragRef, handleRef, isDragging, disabled, actions, showCategory,
 }: SchedulePublicationCardProps) {
   const category = scheduleEntryCategory(entry);
   const badge = scheduleCategoryBadge(entry.material.title, entry.material.format, category, formats[entry.material.format]);
@@ -51,7 +50,6 @@ export function SchedulePublicationCard({
         </div>
       </div>
       {actions && <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>}
-      {picker && <div className="mt-2">{picker}</div>}
     </li>;
   }
 
@@ -93,14 +91,11 @@ export function SchedulePublicationCard({
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <PlatformLabel label={platformLabel} platformKey={entry.platform_key} />
           </div>
-          {(actions || picker) && <details className="mt-1">
+          {actions && <details className="mt-1">
             <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1 rounded-control px-1.5 text-xs text-muted-foreground hover:bg-muted md:min-h-8 [&::-webkit-details-marker]:hidden">
               <MoreHorizontal size={14} aria-hidden="true" /> Действия
             </summary>
-            <div className="mt-1 space-y-1.5">
-              {actions && <div className="flex flex-wrap items-center gap-1">{actions}</div>}
-              {picker}
-            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-1">{actions}</div>
           </details>}
         </div>
       </div>
@@ -135,7 +130,6 @@ export function SchedulePublicationCard({
           </>}
         </div>
         {actions && <div className="mt-2 flex flex-wrap items-center gap-1">{actions}</div>}
-        {picker && <div className="mt-2">{picker}</div>}
       </div>
     </div>
   </li>;
