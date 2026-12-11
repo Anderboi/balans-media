@@ -1,5 +1,6 @@
 import { Film } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { readSlideFile, removeSlideSource, storeSlideSources } from "@/lib/carousel-files";
@@ -9,8 +10,8 @@ import type { VideoAsset } from "@/lib/video/model";
 
 const coverKey = "video-cover";
 
-export function MaterialVideoPreview({ userId, itemId, output, asset }: {
-  userId: string; itemId: string; output?: string; asset?: VideoAsset;
+export function MaterialVideoPreview({ userId, itemId, output, localPath, asset }: {
+  userId: string; itemId: string; output?: string; localPath?: string; asset?: VideoAsset;
 }) {
   const [automatic, setAutomatic] = useState<File>();
   const [cover, setCover] = useState<File>();
@@ -26,10 +27,15 @@ export function MaterialVideoPreview({ userId, itemId, output, asset }: {
     void Promise.allSettled([
       readSlideFile(userId, itemId, coverKey),
       (async () => {
-        if (output) {
+        if (output || localPath) {
           const root = await resolveMediaRoot(userId, "read").catch(() => null);
-          const file = root && await openRootFile(root, output).catch(() => undefined);
-          if (file) return file;
+          if (root) {
+            for (const path of [output, localPath]) {
+              if (!path) continue;
+              const file = await openRootFile(root, path).catch(() => undefined);
+              if (file) return file;
+            }
+          }
         }
         return asset ? (await restoreVideoAssets(userId, itemId, [asset]))[asset.id] : undefined;
       })(),
@@ -40,7 +46,7 @@ export function MaterialVideoPreview({ userId, itemId, output, asset }: {
       setPending(false);
     });
     return () => { live = false; };
-  }, [userId, itemId, output, asset]);
+  }, [userId, itemId, output, localPath, asset]);
 
   useEffect(() => {
     const next = shown ? URL.createObjectURL(shown) : undefined;
@@ -75,8 +81,12 @@ export function MaterialVideoPreview({ userId, itemId, output, asset }: {
     </div>
     <div>
       <h3>Превью видео</h3>
-      <p className="muted">{cover ? "Картинка хранится в этом браузере." : !url || badUrl === url
-        ? "Добавьте картинку или подключите папку с видео." : "Кадр из локального материала."}</p>
+      {localPath && <p className="muted break-all">Файл в рабочей папке · {localPath}</p>}
+      <p className="muted">{cover ? "Картинка хранится в этом браузере." : pending ? "Читаем видео…"
+        : url && badUrl !== url ? "Кадр из локального материала."
+          : localPath && !url ? <>Проверьте, что файл на месте и доступ к папке открыт.{" "}
+            <Link className="folder-inline-link" href="/settings">Настройки папки</Link></>
+            : localPath ? "Браузер не смог воспроизвести видео." : "Добавьте картинку или подключите папку с видео."}</p>
       <input ref={input} type="file" hidden accept="image/jpeg,image/png,image/webp" onChange={(event) => {
         const file = event.currentTarget.files?.[0];
         event.currentTarget.value = "";

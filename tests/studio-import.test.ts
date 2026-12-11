@@ -72,3 +72,22 @@ test("ссылка создаёт материал только для стат�
     ...base, format: "article", revision: 1, document: { type: "doc" },
   }).success, true);
 });
+
+
+test("video import requires exactly one usable source and preserves the chosen reserve methods", () => {
+  const input = {
+    id: "9adb8cb0-245d-49cc-96ac-ab37c97aba05", ideaId: null, packageId: null, title: "Готовое видео",
+    format: "video", status: "ready", platforms: ["instagram", "vk"],
+    publicationMethods: { instagram: "reels", vk: "clips" },
+  };
+  const localVideoPath = "materialy/videos/Готовый ролик.MP4";
+  assert.deepEqual(importMaterialSchema.parse({ ...input, localVideoPath }), { ...input, localVideoPath });
+  const sourceUrl = "https://example.org/video.mp4";
+  assert.ok(importMaterialSchema.safeParse({ ...input, sourceUrl }).success);
+  assert.equal(importMaterialSchema.safeParse(input).success, false);
+  assert.equal(importMaterialSchema.safeParse({ ...input, sourceUrl, localVideoPath }).success, false);
+  for (const value of ["../video.mp4", "C:/video.mp4", "file:///video.mp4", "/video.mp4", "folder\\video.mp4", "folder/video.pdf"]) {
+    assert.equal(importMaterialSchema.safeParse({ ...input, localVideoPath: value }).success, false, value);
+  }
+  assert.equal(importMaterialSchema.safeParse({ ...input, sourceUrl: "file:///video.mp4" }).success, false);
+});

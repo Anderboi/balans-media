@@ -236,7 +236,8 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
       <div className="studio-grid material-grid">
         <section className="work-section" aria-labelledby="edit-material">
           <div className="section-heading"><h2 id="edit-material">Редактор</h2></div>
-          {material.format === "video" && <MaterialVideoPreview userId={userId} itemId={material.id} output={videoOutput} asset={videoPreviewAsset} />}
+          {material.format === "video" && <MaterialVideoPreview userId={userId} itemId={material.id} output={videoOutput}
+            localPath={material.local_video_path ?? undefined} asset={videoPreviewAsset} />}
           <div className="idea-form material-fields">
             <label htmlFor="edit-title">Название</label>
             <input id="edit-title" value={draft.title} maxLength={160}
@@ -254,7 +255,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
               <option value="ready">Готов</option>
             </select>
             {isLinkedFormat && <>
-              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : "Ссылка на готовый материал"}</label>
+              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : material.local_video_path ? "Дополнительная HTTPS-ссылка" : "Ссылка на готовый материал"}</label>
               <input id="edit-source" type="url" placeholder="https://" value={draft.sourceUrl} maxLength={2048}
                 onChange={(event) => {
                   const sourceUrl = event.target.value;

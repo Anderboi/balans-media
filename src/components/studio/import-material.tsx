@@ -14,6 +14,10 @@ import { changeSlideOrder, isSlideFile, readImportText } from "@/lib/studio-impo
 import { publicationMethodsForFormat, type PublicationMethod } from "@/lib/publication-methods";
 import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type ImportFormat, type Platform, type Readiness, type StudioPackage } from "@/lib/studio";
 import { DrivePicker } from "@/components/studio/drive-picker";
+import { ImportVideoFile, type SelectedVideo } from "./import-video-file";
+import { useWorkspaceFolder } from "./workspace-folder";
+import { isLocalVideoPath, localVideoExtension } from "@/lib/local-video-source";
+import { httpsLinkSchema } from "@/lib/publications";
 
 type PreparedSlide = CarouselSlide & { source: SlideSource };
 type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
@@ -25,6 +29,10 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
   const [format, setFormat] = useState<ImportFormat>("article");
   const [source, setSource] = useState<"local" | "drive">("local");
   const [driveUrl, setDriveUrl] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const [video, setVideo] = useState<SelectedVideo>();
+  const videoFolder = useWorkspaceFolder(userId);
+  const copiedVideo = useRef<{ selectionId: string; packageFolder: string | null; root: MediaDirectory; path: string }>(null);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [methods, setMethods] = useState<Record<string, PublicationMethod | undefined>>({});
   const [title, setTitle] = useState(idea?.title ?? "");
@@ -41,11 +49,13 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
   const active = useRef(false);
   const attempted = useRef<ImportAttempt | null>(null);
   const byId = new Map(slides.map((slide) => [slide.id, slide.source.file]));
-  const fromDrive = format !== "post" && source === "drive";
-  const canSubmit = Boolean(title.trim()) && (fromDrive
-    ? Boolean(driveUrl.trim() && selectedPlatforms.length)
-    : format === "carousel" ? slides.length > 0 : Boolean(text.trim()))
-    && selectedPlatforms.every((key) => Boolean(methods[key]));
+  const fromDrive = (format === "article" || format === "carousel") && source === "drive";
+  const fromVideoLink = format === "video" && source === "drive";
+  const hasSource = format === "video"
+    ? (fromVideoLink ? Boolean(videoUrl.trim()) : Boolean(video && videoFolder.status === "connected"))
+    : fromDrive ? Boolean(driveUrl.trim() && selectedPlatforms.length)
+      : format === "carousel" ? slides.length > 0 : Boolean(text.trim());
+  const canSubmit = Boolean(title.trim()) && hasSource && selectedPlatforms.every((key) => Boolean(methods[key]));
 
   useEffect(() => {
     let active = true;
@@ -104,14 +114,20 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
       setError("Вставьте ссылку Google Диска на файл или папку.");
       return;
     }
+    if (fromVideoLink && !httpsLinkSchema.safeParse(videoUrl).success) {
+      setError("Вставьте HTTPS-ссылку на готовое видео.");
+      return;
+    }
     const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null, platforms: selectedPlatforms,
       publicationMethods: selectedPlatforms.length
         ? Object.fromEntries(selectedPlatforms.flatMap((key) => methods[key] ? [[key, methods[key]] as const] : []))
         : undefined };
-    const input = fromDrive ? { ...meta, sourceUrl: driveUrl.trim() }
-      : format === "carousel" ? { ...meta, slides: slides.map(({ id, fileName }) => ({ id, fileName })) }
-        : { ...meta, text, markdown };
-    const key = JSON.stringify([input, format === "carousel" && copyToRoot]);
+    const input = format === "video" ? (fromVideoLink
+      ? { ...meta, sourceUrl: videoUrl.trim() } : { ...meta, localVideoPath: "" })
+      : fromDrive ? { ...meta, sourceUrl: driveUrl.trim() }
+        : format === "carousel" ? { ...meta, slides: slides.map(({ id, fileName }) => ({ id, fileName })) }
+          : { ...meta, text, markdown };
+    const key = JSON.stringify([input, format === "carousel" && copyToRoot, "localVideoPath" in input ? video?.id : null]);
     const previous = attempted.current;
     const attempt: ImportAttempt = previous?.key === key
       ? previous : { key, id: crypto.randomUUID(), copies: new Map<string, string>() };
@@ -121,6 +137,35 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
     setError("");
     try {
       const payload = { ...input, id: attempt.id };
+      if ("localVideoPath" in payload && video) {
+        try {
+          const root = await resolveMediaRoot(userId);
+          if (!root) {
+            setError("Подключите рабочую папку или восстановите доступ к ней.");
+            return;
+          }
+          const path = video.handle ? await relativeFilePath(root, video.handle) : undefined;
+          if (path && isLocalVideoPath(path)) {
+            payload.localVideoPath = path;
+          } else {
+            const pack = packages.find((entry) => entry.id === packageId);
+            const packageFolder = pack ? studioPackageFolder(pack) : null;
+            const stored = copiedVideo.current;
+            if (stored?.selectionId === video.id && stored.packageFolder === packageFolder && await stored.root.isSameEntry(root)) {
+              payload.localVideoPath = stored.path;
+            } else {
+              if (packageFolder) await ensurePackageFolders(root, packageFolder);
+              const name = folderName(title, attempt.id, "video") + localVideoExtension(video.file.name);
+              const savedPath = await saveRootFile(root, contentPath(packageFolder, "videos"), name, video.file);
+              copiedVideo.current = { selectionId: video.id, packageFolder, root, path: savedPath };
+              payload.localVideoPath = savedPath;
+            }
+          }
+        } catch {
+          setError("Не удалось сохранить видео. Проверьте доступ к файлу и рабочей папке.");
+          return;
+        }
+      }
       if ("slides" in payload) {
         try {
           const root = await resolveMediaRoot(userId, copyToRoot ? "readwrite" : "read")
@@ -179,7 +224,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
           setMethods({});
           setError("");
         }}>
-          {(["article", "post", "carousel"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
+          {(["article", "post", "carousel", "video"] as const).map((key) => <option key={key} value={key}>{formats[key]}</option>)}
         </select>
         {format !== "post" && <>
           <label htmlFor="import-source">Источник</label>
@@ -188,7 +233,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
             setError("");
           }}>
             <option value="local">С устройства</option>
-            <option value="drive">Google Диск</option>
+            <option value="drive">{format === "video" ? "По HTTPS-ссылке" : "Google Диск"}</option>
           </select>
         </>}
         <label htmlFor="import-title">Название</label>
@@ -203,7 +248,15 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
           <option value="ready">Готов</option>
           <option value="draft">Черновик</option>
         </select>
-        {fromDrive ? (
+        {format === "video" ? (fromVideoLink ? <>
+          <label htmlFor="import-video-url">HTTPS-ссылка на видео</label>
+          <input id="import-video-url" type="url" placeholder="https://…" required maxLength={2048}
+            value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} />
+        </> : <ImportVideoFile folder={videoFolder} video={video} onError={setError} onSelect={(selection) => {
+          setVideo(selection);
+          setTitle((current) => current.trim() ? current : selection.file.name.replace(/\.[^.]+$/, "").slice(0, 160));
+          setError("");
+        }} />) : fromDrive ? (
           <>
             <label htmlFor="import-drive-url">Ссылка на файл или папку</label>
             <input id="import-drive-url" type="url" placeholder="https://drive.google.com/…" required
@@ -251,7 +304,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
         )}
         <fieldset className="import-platforms">
           <legend>Площадки для резерва</legend>
-          <p className="muted">{fromDrive ? "Выберите хотя бы одну площадку." : "Выберите площадки, если хотите сразу добавить материал в график."} Для каждой появится отдельная карточка в резерве.</p>
+          <p className="muted">{fromDrive ? "Выберите хотя бы одну площадку." : "Выберите площадки, если хотите сразу добавить выпуски в резерв."} Выпуски можно назначить на совместимые слоты графика.</p>
           {platforms.map(({ key, label }) => {
             const checked = selectedPlatforms.includes(key);
             const available = publicationMethodsForFormat(key, format);

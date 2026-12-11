@@ -41,9 +41,11 @@ export async function listRecentDrafts(supabase: Client, workspaceId: string) {
 }
 
 export async function readMaterial(supabase: Client, workspaceId: string, id: string) {
-  const { data, error } = await supabase.from("content_items")
-    .select(`${fields},idea_id,document,text_body,source_url,video_montage`).eq("workspace_id", workspaceId).eq("id", id)
-    .maybeSingle<StudioItem & { video_montage: unknown }>();
+  const columns = `${fields},idea_id,document,text_body,source_url,video_montage`;
+  const read = (select: string) => supabase.from("content_items").select(select)
+    .eq("workspace_id", workspaceId).eq("id", id).maybeSingle<StudioItem & { video_montage: unknown }>();
+  const current = await read(`${columns},local_video_path`);
+  const { data, error } = current.error && ["42703", "PGRST204"].includes(current.error.code) ? await read(columns) : current;
   if (error) throw error;
   if (data?.format === "carousel" && data.document) return { ...data, document: carouselDocumentSchema.parse(data.document) };
   return data;

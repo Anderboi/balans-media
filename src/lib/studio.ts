@@ -4,6 +4,7 @@ import { folderName, relativeSegments } from "./file-layout.ts";
 import { publicationMethodKeys } from "./publication-methods.ts";
 import { httpsLinkSchema } from "./publications.ts";
 import { driveLinkSchema } from "./drive-link.ts";
+import { isLocalVideoPath } from "./local-video-source.ts";
 
 export const formats = { article: "Статья", post: "Пост", carousel: "Карусель", video: "Видео" } as const;
 export const readiness = { draft: "Черновик", ready: "Готов" } as const;
@@ -55,7 +56,11 @@ const fileImportSchema = z.discriminatedUnion("format", [
 const driveImportSchema = importFields.extend({
   format: z.enum(["article", "carousel"]), sourceUrl: driveLinkSchema,
 }).refine(({ platforms }) => platforms.length > 0);
-export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema]).refine((value) => {
+const videoImportSchema = z.union([
+  importFields.extend({ format: z.literal("video"), localVideoPath: z.string().refine(isLocalVideoPath) }).strict(),
+  importFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema }).strict(),
+]);
+export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema, videoImportSchema]).refine((value) => {
   const methods = value.publicationMethods ?? {};
   return Object.keys(methods).every((key) => value.platforms.includes(key));
 }, { message: "Способ публикации указан для невыбранной площадки." });
@@ -112,7 +117,7 @@ export type StudioItemSummary = {
   id: string; title: string; format: Format; status: Readiness; package_id: string | null; revision: number;
 };
 export type StudioItem = StudioItemSummary & {
-  idea_id: string | null; text_body: string; source_url: string | null;
+  idea_id: string | null; text_body: string; source_url: string | null; local_video_path?: string | null;
 } & (
   | { format: "article"; document: JSONContent }
   | { format: "post" | "video"; document: null }

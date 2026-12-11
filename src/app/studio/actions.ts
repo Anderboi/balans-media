@@ -144,18 +144,30 @@ export async function importStudioMaterial(userId: string, input: unknown) {
       document, text_body: material.format === "post" ? material.text : "",
     };
     const methodValues = material.platforms.map((key) => methods[key] ?? null);
+    const localVideoPath = "localVideoPath" in material ? material.localVideoPath : undefined;
+    const reserveArgs = { item, platform_keys: material.platforms };
     const { error } = material.platforms.length
-      ? methodValues.some((method) => method !== null)
-        ? await supabase.rpc("import_material_into_reserve", {
-          item, platform_keys: material.platforms, publication_methods: methodValues,
-        })
-        : await supabase.rpc("import_material_into_reserve", { item, platform_keys: material.platforms })
-      : await supabase.from("content_items").upsert(item, { onConflict: "workspace_id,id", ignoreDuplicates: true });
-    if (!error && material.platforms.length) {
+      ? await supabase.rpc("import_material_into_reserve", {
+        ...reserveArgs,
+        ...(localVideoPath || methodValues.some((method) => method !== null) ? { publication_methods: methodValues } : {}),
+        ...(localVideoPath ? { video_path: localVideoPath } : {}),
+      })
+      : await supabase.from("content_items").upsert(
+        { ...item, ...(localVideoPath ? { local_video_path: localVideoPath } : {}) },
+        { onConflict: "workspace_id,id", ignoreDuplicates: true },
+      );
+    if (error) {
+      if (localVideoPath && ["PGRST202", "PGRST204", "42703"].includes(error.code)) {
+        return { error: "Импорт файлов с компьютера станет доступен после обновления базы." };
+      }
+      return { error: saveError };
+    }
+    revalidatePath("/studio");
+    if (material.platforms.length) {
       revalidatePath("/");
       revalidatePath("/schedule");
     }
-    return { error: error ? saveError : null };
+    return { error: null };
   } catch {
     return { error: saveError };
   }
