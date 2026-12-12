@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  assignedAutofillPositions, autofillAssignments, autofillChoices, canDropAutofillRelease, editAutofillSelection, initialAutofillSelection, planScheduleAutofill,
+  assignedAutofillPositions, autofillAssignments, exceedsDailyLimit, autofillChoices, canDropAutofillRelease, editAutofillSelection, initialAutofillSelection, planScheduleAutofill,
   type AutofillPreview,
 } from "../src/lib/schedule-autofill.ts";
 import type { PublicationEntry } from "../src/lib/publications.ts";
@@ -150,6 +150,20 @@ test("redistribution closes early gaps, preserves past days and omits unchanged 
   assert.deepEqual(plannedAssignments(planScheduleAutofill(week, "2026-12-15", slots, [fri], true)), []);
   const filled = planScheduleAutofill(week, week, slots, [fri, release("b", "B", "vk")], true);
   assert.deepEqual(plannedAssignments(filled).map(({ id }) => id), ["b"]);
+});
+
+test("daily limit is per platform, includes existing bookings and checks preview edits", () => {
+  const slots = [slot("am", 0, ["vk", "instagram"]), slot("pm", 0, ["vk"]), slot("next", 1, ["vk"])];
+  const entries = [release("a", "A", "vk"), release("b", "B", "vk"), release("c", "C", "instagram")];
+  const plan = planScheduleAutofill(week, week, slots, entries, false, [], false, 1);
+  const selected = initialAutofillSelection(plan.positions);
+  assert.equal(exceedsDailyLimit(plan.positions, selected), false);
+  assert.equal(plannedAssignments(plan).length, 3);
+  assert.equal(exceedsDailyLimit(plan.positions, { ...selected, "pm:vk": selected["next:vk"], "next:vk": undefined }), true);
+  const full = planScheduleAutofill(week, week, slots, [...entries, release("d", "D", "vk", {
+    status: "published", published_on: week,
+  })], true, [], false, 1);
+  assert.deepEqual(plannedAssignments(full).map(({ id, slot }) => [id, slot]), [["c", "am"], ["a", "next"]]);
 });
 
 test("range uses each week's slot version and distinct keys even with repeated IDs", () => {

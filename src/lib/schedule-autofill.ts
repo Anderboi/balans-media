@@ -14,6 +14,7 @@ export type AutofillRelease = {
 export type AutofillPosition = {
   redistribute?: boolean;
   missed?: boolean;
+  quota?: { key: string; capacity: number };
   id: string;
   date: string;
   slot: string;
@@ -47,7 +48,7 @@ type Position = {
 
 export function planScheduleAutofill(
   week: string, today: string, slots: ScheduleSlot[], entries: PublicationEntry[], redistribute = false,
-  following: ScheduleSlot[][] = [], missed = false,
+  following: ScheduleSlot[][] = [], missed = false, dailyLimit = 0,
 ): Omit<AutofillPreview, "templateRevision"> {
   const end = shiftDate(week, 6 + following.length * 7);
   const targets = [slots, ...following].flatMap((template, index) => template.map((slot) =>
@@ -124,16 +125,40 @@ export function planScheduleAutofill(
     used.set(entry.id, position);
     return true;
   }
-  for (const position of positions) if (!selected.has(position)) match(position);
+  // Each successful augment adds exactly one occupied position. Existing
+  // appointments above the chosen cap are protected, but cannot grow.
+  const keyFor = ({ date, platform }: Position) => date + ":" + platform;
+  const occupancy = new Map<string, number>();
+  if (dailyLimit) for (const entry of entries) {
+    if (entry.status === "reserve") continue;
+    const key = (entry.scheduled_on ?? entry.published_on) + ":" + entry.platform_key;
+    occupancy.set(key, (occupancy.get(key) ?? 0) + 1);
+  }
+  const capacity = new Map<string, number>();
+  if (dailyLimit) for (const position of positions) {
+    const key = keyFor(position);
+    capacity.set(key, (capacity.get(key) ?? Math.max(0, dailyLimit - (occupancy.get(key) ?? 0)))
+      + Number(selected.has(position)));
+  }
+  const full = (position: Position) => dailyLimit > 0 && (occupancy.get(keyFor(position)) ?? 0) >= dailyLimit;
+  function adjust(position: Position, amount: number) {
+    const key = keyFor(position);
+    occupancy.set(key, (occupancy.get(key) ?? 0) + amount);
+  }
+  for (const position of positions) {
+    if (!selected.has(position) && !full(position) && match(position)) adjust(position, 1);
+  }
 
   // Close earlier gaps without reducing coverage or disturbing simultaneous slots.
   if (redistribute) for (const position of positions) {
-    if (selected.has(position)) continue;
+    if (selected.has(position) || full(position)) continue;
     const candidate = position.candidates.find(({ id }) => {
       const source = used.get(id);
       return source && source.date + source.slot.time > position.date + position.slot.time;
     });
     if (candidate) {
+      adjust(used.get(candidate.id)!, -1);
+      adjust(position, 1);
       selected.delete(used.get(candidate.id)!);
       selected.set(position, candidate);
       used.set(candidate.id, position);
@@ -156,6 +181,7 @@ export function planScheduleAutofill(
       });
     }
     return {
+      ...(dailyLimit > 0 && { quota: { key: keyFor(position), capacity: capacity.get(keyFor(position))! } }),
       ...(redistribute && { redistribute }), ...(missed && { missed }),
       id: (following.length ? date + ":" : "") + `${slot.id}:${platform}`, date, slot: slot.id, slotTitle: slot.title, time: slot.time,
       label: publicationLabel(platform, slotTargetFor(slot, platform)?.method, candidates[0].platform.label),
@@ -209,6 +235,17 @@ export function editAutofillSelection(
   const source = assignedAutofillPositions(positions, selection).get(id);
   if (!canReplace(position, previous, source)) return selection;
   return { ...selection, ...(source && { [source.id]: previous }), [position.id]: id };
+}
+
+export function exceedsDailyLimit(positions: AutofillPosition[], selection: AutofillSelection) {
+  const assigned = new Map<string, number>();
+  for (const { id, quota } of positions) {
+    if (!quota || !selection[id]) continue;
+    const count = (assigned.get(quota.key) ?? 0) + 1;
+    if (count > quota.capacity) return true;
+    assigned.set(quota.key, count);
+  }
+  return false;
 }
 
 export function autofillAssignments(preview: AutofillPreview, selection: AutofillSelection) {

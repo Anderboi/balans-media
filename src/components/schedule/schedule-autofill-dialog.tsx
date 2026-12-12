@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, shiftDate, type Publication } from "@/lib/publications";
 import {
-  autofillAssignments, editAutofillSelection, initialAutofillSelection,
+  autofillAssignments, exceedsDailyLimit, editAutofillSelection, initialAutofillSelection,
   type AutofillPosition, type AutofillPreview, type AutofillSelection,
 } from "@/lib/schedule-autofill";
 import { releaseCountLabel } from "@/lib/schedule-grouping";
@@ -25,6 +25,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
   const dragActive = useRef(false);
   const [preview, setPreview] = useState<AutofillPreview>();
   const [selection, setSelection] = useState<AutofillSelection>({});
+  const [dailyLimit, setDailyLimit] = useState(0);
   const [weeks, setWeeks] = useState(1);
   const [redistribute, setRedistribute] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -35,6 +36,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
   const positions = preview?.positions ?? [];
   const assignments = preview ? autofillAssignments(preview, selection) : [];
   const count = assignments.length;
+  const overLimit = exceedsDailyLimit(positions, selection);
   const moved = assignments.filter(({ from_date }) => from_date).length;
   const remainingReady = (preview?.readyCount ?? 0) - (count - moved);
   const locked = applying || stale;
@@ -48,7 +50,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
 
   useEffect(() => {
     let active = true;
-    void previewScheduleAutofill(userId, week, redistribute, weeks, missed).then((result) => {
+    void previewScheduleAutofill(userId, week, redistribute, weeks, missed, dailyLimit).then((result) => {
       if (!active) return;
       if ("error" in result) setError(result.error);
       else {
@@ -59,7 +61,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
       if (active) setError("Не удалось подготовить предложения. Повторите попытку.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId, week, refresh, redistribute, weeks, missed]);
+  }, [userId, week, refresh, redistribute, weeks, missed, dailyLimit]);
 
   function refreshPreview() {
     setPreview(undefined);
@@ -71,14 +73,14 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
   }
 
   async function apply() {
-    if (pending.current || stale || !preview || !count || count > 800) return;
+    if (pending.current || stale || !preview || !count || count > 800 || overLimit) return;
     pending.current = true;
     setApplying(true);
     setError("");
     try {
       const result = await applyScheduleAutofill(userId, {
         week: preview.week, templateRevision: preview.templateRevision,
-        assignments, revisions: preview.revisions, missed,
+        assignments, revisions: preview.revisions, missed, dailyLimit,
       });
       if ("error" in result) {
         setError(result.error.message);
@@ -122,6 +124,14 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
           refreshPreview();
         }}>{label}</button>)}
     </div>}
+    <label className="mx-3 mb-2 flex items-center justify-between gap-2 text-sm sm:mx-6">
+      Выпусков в день на площадку
+      <select className="min-h-9 rounded-lg border bg-card px-2" value={dailyLimit} disabled={applying}
+        onChange={(event) => { setDailyLimit(Number(event.target.value)); refreshPreview(); }}>
+        <option value={0}>Без лимита</option>
+        {Array.from({ length: 10 }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}
+      </select>
+    </label>
     {loading && <p className="autofill-empty" role="status">Ищем свободные места для готовых выпусков…</p>}
     {preview && positions.length > 0 && <>
       <p className="autofill-hint"><GripVertical size={17} aria-hidden="true" />
@@ -132,6 +142,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
         locked={locked} onDragStateChange={(active) => { dragActive.current = active; }} onEdit={edit} />
     </>}
     {preview && !positions.length && <p className="autofill-empty">В выбранном периоде нет подходящих назначений.</p>}
+    {overLimit && <p className="form-error autofill-error" role="alert">Превышен дневной лимит. Перенесите выпуск на другой день или уберите его из предложений.</p>}
     {count > 800 && <p className="form-error autofill-error" role="alert">За раз можно изменить до 800 выпусков. Сократите период.</p>}
     {error && <p className="form-error autofill-error" role="alert">{error}</p>}
     <footer className="autofill-footer">
@@ -148,7 +159,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
       <div className="autofill-footer-actions">
         <Button variant="ghost" disabled={applying} onClick={() => dialog.current?.close()}>Отмена</Button>
         {stale || (error && !preview) ? <Button onClick={refreshPreview}>Пересчитать заново</Button>
-          : positions.length > 0 && <Button disabled={applying || !count || count > 800} onClick={() => void apply()}>
+          : positions.length > 0 && <Button disabled={applying || !count || count > 800 || overLimit} onClick={() => void apply()}>
             {applying ? "Назначаем…" : "Применить предложения"}
           </Button>}
       </div>

@@ -1,4 +1,4 @@
-create or replace function public.apply_schedule_range(week_start date, template_revisions integer[], assignments jsonb, missed boolean)
+create or replace function public.apply_schedule_range(week_start date, template_revisions integer[], assignments jsonb, missed boolean, daily_limit integer default 0)
 returns jsonb
 language plpgsql
 security definer
@@ -20,7 +20,7 @@ declare
   applied jsonb := '[]'::jsonb;
 begin
   if week_start is null or week_start not between date '0001-01-01' and date '9999-12-25'
-    or extract(isodow from week_start) <> 1 or missed is null
+    or extract(isodow from week_start) <> 1 or missed is null or daily_limit is null or daily_limit not between 0 and 10
     or template_revisions is null or array_ndims(template_revisions) is distinct from 1
     or array_lower(template_revisions,1) <> 1 or cardinality(template_revisions) not in (1,2,4)
     or jsonb_typeof(assignments) is distinct from 'array' then
@@ -86,6 +86,30 @@ begin
     raise exception using errcode = 'PT422', message = 'past_date';
   end if;
 
+  -- Check positive net changes only. A swap can preserve an existing
+  -- over-limit day. Include scheduled, published and off-template entries.
+  if daily_limit > 0 and exists (
+    with changes as (
+      select a.date as day, p.platform_key, 1 as delta
+      from jsonb_to_recordset(assignments) a(id uuid, date date)
+      join public.publications p on p.id = a.id and p.workspace_id = workspace
+      union all
+      select p.scheduled_on, p.platform_key, -1
+      from jsonb_to_recordset(assignments) a(id uuid)
+      join public.publications p on p.id = a.id and p.workspace_id = workspace and p.status = 'scheduled'
+    ), increases as (
+      select day, platform_key, sum(delta) as extra from changes
+      group by day, platform_key having sum(delta) > 0
+    )
+    select from increases i where i.extra + (
+      select count(*) from public.publications p where p.workspace_id = workspace
+        and p.platform_key = i.platform_key and p.status in ('scheduled','published')
+        and coalesce(p.scheduled_on,p.published_on) = i.day
+    ) > daily_limit
+  ) then
+    raise exception using errcode = 'PT412', message = 'daily_limit';
+  end if;
+
   -- Vacate all moving sources together so cycles can pass the unique position
   -- constraint. Only the final group writes increment revisions. All rows are locked.
   select jsonb_object_agg(p.id, jsonb_build_object('date', p.scheduled_on, 'slot', p.schedule_slot,
@@ -123,8 +147,8 @@ begin
 end;
 $$;
 
-revoke all on function public.apply_schedule_range(date, integer[], jsonb, boolean) from public, anon, authenticated;
-grant execute on function public.apply_schedule_range(date, integer[], jsonb, boolean) to authenticated;
+revoke all on function public.apply_schedule_range(date, integer[], jsonb, boolean, integer) from public, anon, authenticated;
+grant execute on function public.apply_schedule_range(date, integer[], jsonb, boolean, integer) to authenticated;
 
 create or replace function public.undo_schedule_autofill(target_week date, batch_id uuid)
 returns jsonb language plpgsql security definer set search_path = ''

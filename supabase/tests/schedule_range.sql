@@ -5,6 +5,8 @@ declare
   owner_id uuid := gen_random_uuid();
 
   ws uuid;
+  blocker uuid := gen_random_uuid();
+  blocker_item uuid := gen_random_uuid();
   first_item uuid := gen_random_uuid();
   second_item uuid := gen_random_uuid();
   first_release uuid := gen_random_uuid();
@@ -26,12 +28,12 @@ begin
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   insert into public.workspaces(owner_id) values(owner_id) returning id into ws;
   insert into public.content_items(workspace_id,id,title,format,status) values
-    (ws,first_item,'Первый','video','ready'), (ws,second_item,'Второй','video','ready');
+    (ws,first_item,'Первый','video','ready'), (ws,second_item,'Второй','video','ready'),(ws,blocker_item,'Занято','video','ready');
   insert into public.content_variants(workspace_id,item_id,platform_key) values
-    (ws,first_item,'instagram'),(ws,second_item,'vk');
+    (ws,first_item,'instagram'),(ws,second_item,'vk'),(ws,blocker_item,'vk');
   insert into public.publications(workspace_id,id,item_id,platform_key,publication_method,status) values
     (ws,first_release,first_item,'instagram','reels','reserve'),(ws,second_release,second_item,'vk','clips','reserve');
-  if has_function_privilege('anon','public.apply_schedule_range(date,integer[],jsonb,boolean)','execute')
+  if has_function_privilege('anon','public.apply_schedule_range(date,integer[],jsonb,boolean,integer)','execute')
     then raise exception 'Anonymous access'; end if;
   rev := public.save_schedule_template_version(monday+7,0,
     jsonb_build_array(jsonb_set(public.default_schedule_template()->0,'{time}','"17:30"')));
@@ -64,7 +66,13 @@ begin
   batch := jsonb_build_array(
     jsonb_build_object('id',first_release,'revision',2,'from_date',monday+7,'from_slot','mon-video','date',monday,'slot','mon-video'),
     jsonb_build_object('id',second_release,'revision',0,'date',monday+7,'slot','mon-video'));
-  result := public.apply_schedule_range(monday,array[0,rev],batch,false);
+  begin
+    insert into public.publications(workspace_id,id,item_id,platform_key,status,scheduled_on)
+      values(ws,blocker,blocker_item,'vk','scheduled',monday+7);
+    perform public.apply_schedule_range(monday,array[0,rev],batch,false,1);
+    raise exception 'Daily limit bypassed';
+  exception when sqlstate 'PT412' then if sqlerrm <> 'daily_limit' then raise; end if; end;
+  result := public.apply_schedule_range(monday,array[0,rev],batch,false,1);
   if jsonb_array_length(result) <> 2 then raise exception 'Incomplete range'; end if;
   select id into last_batch from public.schedule_autofill_history where workspace_id=ws order by seq desc limit 1;
   perform public.undo_schedule_autofill(monday,last_batch);
