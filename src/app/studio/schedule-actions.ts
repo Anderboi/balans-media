@@ -33,24 +33,27 @@ const autofillWeek = calendarDate.refine((day) => weekStart(day) === day);
 const autofillRequest = z.strictObject({
   week: autofillWeek,
   templateRevision: revision,
+  revisions: z.array(revision).min(1).max(4).optional(), missed: z.boolean().optional(),
   assignments: z.array(z.strictObject({ id: z.uuid(), revision, date: calendarDate, slot: slotId,
     from_date: calendarDate.optional(), from_slot: slotId.optional() })).min(1).max(800)
     .refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
 });
 
-export async function previewScheduleAutofill(userId: string, input: unknown, redistribute = false): Promise<{ data: AutofillPreview } | { error: string }> {
+export async function previewScheduleAutofill(userId: string, input: unknown, redistribute = false, weeks = 1, missed = false): Promise<{ data: AutofillPreview } | { error: string }> {
   const week = autofillWeek.safeParse(input);
-  if (!week.success) return { error: "Откройте неделю, для которой нужен пересчёт." };
+  if (!week.success || ![1, 2, 4].includes(weeks) || typeof missed !== "boolean") return { error: "Откройте неделю, для которой нужен пересчёт." };
   const client = await clientFor(userId);
   if (!client) return { error: "Войдите снова." };
   try {
     const { id, today } = await publicationWorkspace(client, userId);
     if (!id) return { error: "Рабочая область недоступна." };
-    const [template, entries] = await Promise.all([
-      readScheduleTemplate(client, id, week.data),
-      readPublicationEntries(client, id, { kind: "schedule", from: week.data, to: shiftDate(week.data, 6) }),
+    const [templates, entries] = await Promise.all([
+      Promise.all(Array.from({ length: weeks }, (_, index) => readScheduleTemplate(client, id, shiftDate(week.data, index * 7)))),
+      readPublicationEntries(client, id, { kind: "schedule", from: week.data, to: shiftDate(week.data, weeks * 7 - 1), includeEarlier: missed }),
     ]);
-    return { data: { ...planScheduleAutofill(week.data, today, template.slots, entries, redistribute === true), templateRevision: template.revision } };
+    const plan = planScheduleAutofill(week.data, today, templates[0].slots, entries, redistribute === true && !missed,
+      templates.slice(1).map((template) => template.slots), missed);
+    return { data: { ...plan, templateRevision: templates[0].revision, revisions: templates.map(({ revision }) => revision) } };
   } catch {
     return { error: "Не удалось подготовить предложения. Повторите попытку." };
   }
@@ -61,10 +64,13 @@ export async function applyScheduleAutofill(userId: string, input: unknown): Pro
   if (!request.success) return { error: { code: "invalid", message: "Обновите предпросмотр пересчёта." } };
   const client = await clientFor(userId);
   if (!client) return { error: { code: "access", message: "Войдите снова." } };
-  const { week, templateRevision, assignments } = request.data;
+  const { week, templateRevision, assignments, revisions, missed } = request.data;
   const unavailable = "Не удалось подтвердить применение пересчёта. Проверьте график или повторите попытку.";
   try {
-    const { data, error } = await client.rpc("apply_schedule_autofill", {
+    const { data, error } = missed || (revisions && revisions.length > 1)
+      ? await client.rpc("apply_schedule_range", {
+        week_start: week, template_revisions: revisions ?? [templateRevision], assignments, missed: Boolean(missed),
+      }) : await client.rpc("apply_schedule_autofill", {
       week_start: week, template_revision: templateRevision, assignments,
     });
     if (error) {

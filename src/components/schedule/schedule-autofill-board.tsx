@@ -59,9 +59,9 @@ function ReleaseRow({ position, release, choices, expanded, locked, eligible, ac
         <span className="min-w-0">
           <span className="autofill-release-title">{release?.title ?? "Свободно"}</span>
           <span className="autofill-platform">{release?.label ?? position.label}</span>
-          {release && position.redistribute && <span className="autofill-platform">
-            {!release.origin ? "Из резерва" : release.origin.slot === position.slot ? "Без изменений"
-              : `Перенос с ${dateLabel(release.origin.date)}, ${release.origin.time} · ${release.origin.title}`}
+          {release && (position.redistribute || position.missed) && <span className="autofill-platform">
+            {!release.origin ? "Из резерва" : release.origin.slot === position.slot && release.origin.date === position.date ? "Без изменений"
+              : `Перенос с ${dateLabel(release.origin.date)}, ${release.origin.time}${release.origin.title ? " · " + release.origin.title : ""}`}
           </span>}
         </span>
         {eligible && isDropTarget ? <span className="autofill-drop-action">{release ? "Обмен" : "Сюда"}</span>
@@ -73,13 +73,13 @@ function ReleaseRow({ position, release, choices, expanded, locked, eligible, ac
       <label className="sr-only" htmlFor={"autofill-select-" + position.id}>Выпуск · {place}</label>
       <select id={"autofill-select-" + position.id} disabled={locked} value={release?.id ?? ""}
         onChange={(event) => choose(event.target.value)}>
-        <option value="" disabled={Boolean(release?.origin)}>{release ? "Оставить место свободным" : "Выберите выпуск"}</option>
+        <option value="" disabled={!position.missed && Boolean(release?.origin)}>{release ? "Оставить место свободным" : "Выберите выпуск"}</option>
         {choices.map(({ release: option, source }) => <option key={option.id} value={option.id}>
           {option.title}{option.label !== position.label && " · " + option.label}
           {source && " — " + (release ? "обмен" : "перенос") + " с " + dateLabel(source.date) + ", " + source.time + " · " + source.slotTitle}
         </option>)}
       </select>
-      {release && !release.origin && <Button variant="ghost" disabled={locked} className="autofill-remove" onClick={() => choose("")}>Убрать</Button>}
+      {release && (!release.origin || position.missed) && <Button variant="ghost" disabled={locked} className="autofill-remove" onClick={() => choose("")}>Убрать</Button>}
     </div>}
   </div>;
 }
@@ -120,7 +120,7 @@ export function ScheduleAutofillBoard({ positions, releases, selection, locked, 
   }
 
   function edit(position: AutofillPosition, id: string) {
-    if (!id) setAnnouncement("Выпуск оставлен в резерве.");
+    if (!id) setAnnouncement(position.missed ? "Выпуск оставлен на прежней дате." : "Выпуск оставлен в резерве.");
     else if (assigned.has(id) && selection[position.id] && selection[position.id] !== id) {
       setAnnouncement("Выпуски поменялись местами.");
     } else setAnnouncement("Предложение обновлено.");
@@ -165,7 +165,7 @@ export function ScheduleAutofillBoard({ positions, releases, selection, locked, 
                 const choices = expanded === position.id
                   ? autofillChoices(position, selection, assigned).flatMap(({ id, source }) => {
                     const release = byId.get(id);
-                    return release && (!byId.get(selection[position.id] ?? "")?.origin || source || id === selection[position.id]) ? [{ release, source }] : [];
+                    return release && (position.missed || !byId.get(selection[position.id] ?? "")?.origin || source || id === selection[position.id]) ? [{ release, source }] : [];
                   })
                   : [];
                 return <ReleaseRow key={position.id} position={position} release={byId.get(selection[position.id] ?? "")}

@@ -13,6 +13,7 @@ export type AutofillRelease = {
 
 export type AutofillPosition = {
   redistribute?: boolean;
+  missed?: boolean;
   id: string;
   date: string;
   slot: string;
@@ -26,6 +27,8 @@ export type AutofillPosition = {
 export type AutofillPreview = {
   week: string;
   templateRevision: number;
+  revisions?: number[];
+  missedCount?: number;
   positions: AutofillPosition[];
   releases: AutofillRelease[];
   pinnedCount: number;
@@ -44,17 +47,25 @@ type Position = {
 
 export function planScheduleAutofill(
   week: string, today: string, slots: ScheduleSlot[], entries: PublicationEntry[], redistribute = false,
+  following: ScheduleSlot[][] = [], missed = false,
 ): Omit<AutofillPreview, "templateRevision"> {
-  const end = shiftDate(week, 6);
-  const pinnedCount = entries.filter((entry) => entry.is_pinned && entry.status === "scheduled"
+  const end = shiftDate(week, 6 + following.length * 7);
+  const targets = [slots, ...following].flatMap((template, index) => template.map((slot) =>
+    ({ slot, date: shiftDate(week, index * 7 + slot.day) })))
+    .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time) || a.slot.id.localeCompare(b.slot.id));
+  const overdue = missed ? entries.filter((entry) =>
+    entry.status === "scheduled" && entry.scheduled_on && entry.scheduled_on < today) : [];
+  const pinnedCount = missed ? overdue.filter((entry) => entry.is_pinned).length : entries.filter((entry) => entry.is_pinned && entry.status === "scheduled"
     && entry.scheduled_on && entry.scheduled_on >= week && entry.scheduled_on <= end).length;
-  const reserve = entries.filter((entry) => entry.status === "reserve" && !entry.is_pinned);
+  const reserve = missed ? [] : entries.filter((entry) => entry.status === "reserve" && !entry.is_pinned);
   const ready = reserve.filter((entry) => entry.material.status === "ready")
     .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id.localeCompare(b.id));
-  const movable = redistribute ? entries.filter((entry) =>
+  const movable = missed ? overdue.filter((entry) => !entry.is_pinned && entry.material.status === "ready"
+    && entry.schedule_slot && entry.scheduled_time).sort((a, b) => a.scheduled_on!.localeCompare(b.scheduled_on!) || a.id.localeCompare(b.id))
+    : redistribute ? entries.filter((entry) =>
     entry.status === "scheduled" && !entry.is_pinned && entry.material.status === "ready"
     && entry.scheduled_on && entry.scheduled_on >= today && entry.scheduled_on >= week && entry.scheduled_on <= end
-    && slots.some((slot) => slot.id === entry.schedule_slot && slot.time === entry.scheduled_time?.slice(0, 5)
+    && targets.some(({ slot, date }) => date === entry.scheduled_on && slot.id === entry.schedule_slot && slot.time === entry.scheduled_time?.slice(0, 5)
       && fitsSlot(slot, entry.scheduled_on!, entry.material.format, entry.platform_key, entry.publication_method)))
     .sort((a, b) => a.scheduled_on!.localeCompare(b.scheduled_on!)
       || a.scheduled_time!.localeCompare(b.scheduled_time!) || a.id.localeCompare(b.id)) : [];
@@ -62,10 +73,7 @@ export function planScheduleAutofill(
   const fixed = entries.filter(({ id }) => !movingIds.has(id));
   const positions: Position[] = [];
 
-  const targets = [...slots].sort((a, b) =>
-    a.day - b.day || a.time.localeCompare(b.time) || a.id.localeCompare(b.id));
-  for (const slot of targets) {
-    const date = shiftDate(week, slot.day);
+  for (const { slot, date } of targets) {
     if (date < today) continue;
     const completion = slotCompletion(slot, date, fixed);
     const existing = new Set(completion.entries.map(({ item_id }) => item_id));
@@ -80,7 +88,8 @@ export function planScheduleAutofill(
     }
     for (const platform of completion.freePlatforms) {
       const candidates = eligible.filter((entry) => entry.platform_key === platform)
-        .sort((a, b) => Number(existing.has(b.item_id)) - Number(existing.has(a.item_id))
+        .sort((a, b) => (missed ? a.scheduled_on!.localeCompare(b.scheduled_on!) : 0)
+          || Number(existing.has(b.item_id)) - Number(existing.has(a.item_id))
           || (coverage.get(b.item_id)?.size ?? 0) - (coverage.get(a.item_id)?.size ?? 0));
       if (candidates.length) positions.push({ slot, date, platform, candidates });
     }
@@ -136,21 +145,24 @@ export function planScheduleAutofill(
     const { slot, date, platform, candidates } = position;
     for (const entry of candidates) {
       if (available.has(entry.id)) continue;
-      const original = movingIds.has(entry.id) && slots.find((slot) => slot.id === entry.schedule_slot);
+      const original = movingIds.has(entry.id) && {
+        slot: entry.schedule_slot!, date: entry.scheduled_on!, time: entry.scheduled_time!.slice(0, 5),
+        title: targets.find(({ date, slot }) => date === entry.scheduled_on && slot.id === entry.schedule_slot)?.slot.title ?? "",
+      };
       available.set(entry.id, {
-        ...(original && { origin: { slot: original.id, date: entry.scheduled_on!, time: original.time, title: original.title } }),
+        ...(original && { origin: original }),
         id: entry.id, revision: entry.revision, title: entry.material.title,
         label: publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label),
       });
     }
     return {
-      ...(redistribute && { redistribute }),
-      id: `${slot.id}:${platform}`, date, slot: slot.id, slotTitle: slot.title, time: slot.time,
+      ...(redistribute && { redistribute }), ...(missed && { missed }),
+      id: (following.length ? date + ":" : "") + `${slot.id}:${platform}`, date, slot: slot.id, slotTitle: slot.title, time: slot.time,
       label: publicationLabel(platform, slotTargetFor(slot, platform)?.method, candidates[0].platform.label),
       candidateIds: candidates.map(({ id }) => id), suggestedId: selected.get(position)?.id,
     };
   });
-  return { week, positions: editable, releases: [...available.values()], pinnedCount, readyCount: ready.length, drafts: reserve.length - ready.length };
+  return { week, ...(missed && { missedCount: overdue.length }), positions: editable, releases: [...available.values()], pinnedCount, readyCount: ready.length, drafts: reserve.length - ready.length };
 }
 
 export function initialAutofillSelection(positions: AutofillPosition[]): AutofillSelection {

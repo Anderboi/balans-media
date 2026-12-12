@@ -78,7 +78,7 @@ export async function readMaterialPublications(supabase: Client, workspace: stri
   return { publications: [...list.values()], publishedPlatforms: [...publishedPlatforms] };
 }
 
-type Query = { kind: "schedule"; from: string; to: string } | { kind: "archive" };
+type Query = { kind: "schedule"; from: string; to: string; includeEarlier?: boolean } | { kind: "archive" };
 
 export async function readPublicationEntries(supabase: Client, workspace: string, scope: Query) {
   const list: PublicationEntry[] = [];
@@ -88,7 +88,7 @@ export async function readPublicationEntries(supabase: Client, workspace: string
     const query = supabase.from("publications").select(fields)
       .eq("workspace_id", workspace).order("id").limit(200);
     if (scope.kind === "archive") query.eq("status", "published");
-    else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.is.null,published_on.gte.${scope.from},published_on.lte.${scope.to})`);
+    else query.or(`status.eq.reserve,and(status.eq.scheduled,${scope.includeEarlier ? "" : `scheduled_on.gte.${scope.from},`}scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.is.null,published_on.gte.${scope.from},published_on.lte.${scope.to})`);
     if (after) query.gt("id", after);
     const { data, error } = await query.returns<PublicationEntry[]>();
     if (error) {

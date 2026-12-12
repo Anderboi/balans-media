@@ -10,10 +10,11 @@ import type { Format } from "@/lib/studio";
 
 type Mode = "plan" | "publish" | "method" | "reserve";
 
-export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange, disabled, savePlatform }: {
+export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange, disabled, savePlatform, publishOnly }: {
   userId: string; itemId: string; platform: string; format: Format; today: string; entry?: Publication;
   onChange: (entry: Publication) => void;
   disabled?: boolean;
+  publishOnly?: boolean;
   savePlatform?: () => Promise<string | null>;
 }) {
   const [mode, setMode] = useState<Mode | null>(null);
@@ -25,7 +26,7 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
   const attempt = useRef<string | null>(null);
   const saving = useRef(false);
   const controlsDisabled = pending || disabled;
-  const prefix = `publication-${platform}`;
+  const prefix = publishOnly ? `missed-${entry?.id}` : `publication-${platform}`;
   const publishedLink = httpsLinkSchema.safeParse(entry?.published_url);
   const compatible = publicationMethodsForFormat(platform, format);
   const active = entry && entry.status !== "published" ? entry : null;
@@ -36,7 +37,7 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
   function open(next: Mode) {
     setError("");
     const planned = entry?.status === "scheduled" ? entry.scheduled_on : null;
-    setDate(next === "publish" ? today : planned && !isPastPublicationDate(planned, today) ? planned : "");
+    setDate(next === "publish" ? (publishOnly && planned ? planned : today) : planned && !isPastPublicationDate(planned, today) ? planned : "");
     setUrl("");
     setMethod(currentMethod && compatible.some(({ method }) => method === currentMethod)
       ? currentMethod : compatible.length === 1 ? compatible[0].method : null);
@@ -99,7 +100,7 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
           {publishedLink.success && <a className="folder-inline-link" href={publishedLink.data} target="_blank" rel="noreferrer">Открыть пост</a>}
         </p>
       )}
-      {entry?.status === "scheduled" && (
+      {!publishOnly && entry?.status === "scheduled" && (
         <p className="publication-state" role="status">В графике на {plannedDate}{" "}
           <Link className="folder-inline-link" href={`/schedule?week=${entry.scheduled_on}`}>Открыть неделю</Link>
         </p>
@@ -107,7 +108,7 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
       {entry?.status === "reserve" && (
         <p className="publication-state" role="status"><Link className="folder-inline-link" href="/schedule#schedule-reserve">В резерве</Link></p>
       )}
-      {active && <div className="mt-2 flex flex-wrap items-center gap-x-2">
+      {!publishOnly && active && <div className="mt-2 flex flex-wrap items-center gap-x-2">
         <p className="text-sm">Способ публикации · {methodLabel ?? "не указан"}</p>
         {compatible.length > 0 && <Button variant="ghost" disabled={controlsDisabled}
           onClick={() => open("method")}>
@@ -118,9 +119,9 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
         {!active && compatible.length > 0 && <Button disabled={controlsDisabled} onClick={() => open("reserve")}>
           Добавить в резерв
         </Button>}
-        <Button variant="outline" disabled={controlsDisabled} onClick={() => open("plan")}>
+        {!publishOnly && <Button variant="outline" disabled={controlsDisabled} onClick={() => open("plan")}>
           {entry?.status === "published" ? "Запланировать снова" : entry ? "Изменить план" : "Запланировать"}
-        </Button>
+        </Button>}
         {entry?.status !== "published" && (
           <Button variant="ghost" disabled={controlsDisabled} onClick={() => open("publish")}>Отметить опубликованным</Button>
         )}

@@ -151,3 +151,29 @@ test("redistribution closes early gaps, preserves past days and omits unchanged 
   const filled = planScheduleAutofill(week, week, slots, [fri, release("b", "B", "vk")], true);
   assert.deepEqual(plannedAssignments(filled).map(({ id }) => id), ["b"]);
 });
+
+test("range uses each week's slot version and distinct keys even with repeated IDs", () => {
+  const first = slot("mon", 0, ["vk"]);
+  const next = { ...first, time: "17:30" };
+  const future = release("a", "A", "vk", { status: "scheduled", scheduled_on: "2026-12-21",
+    schedule_slot: "mon", scheduled_time: "17:30:00" });
+  const plan = planScheduleAutofill(week, week, [first], [future], true, [[next]]);
+  assert.equal(new Set(plan.positions.map(({ id }) => id)).size, 2);
+  assert.deepEqual(plan.positions.map(({ time }) => time), ["19:00", "17:30"]);
+  assert.equal(plannedAssignments(plan)[0].from_date, "2026-12-21");
+  assert.equal(plannedAssignments(plan)[0].date, week);
+  assert.equal(plannedAssignments(planScheduleAutofill(week, week, [first], [{ ...future, is_pinned: true }], true, [[next]])).length, 0);
+});
+
+test("missed mode skips pins, reserve, drafts and occupied positions and leaves unplaced releases alone", () => {
+  const first = slot("mon", 0, ["vk"]);
+  const past = release("a", "A", "vk", { status: "scheduled", scheduled_on: "2026-12-07",
+    schedule_slot: "mon", scheduled_time: "19:00:00" });
+  const entries = [past, { ...past, id: "b", is_pinned: true }, release("c", "C", "vk"),
+    { ...past, id: "d", scheduled_on: week }, { ...past, id: "e", material: { ...past.material, status: "draft" as const } }];
+  const plan = planScheduleAutofill(week, week, [first], entries, false, [[first]], true);
+  assert.equal(plan.missedCount, 3);
+  assert.equal(plan.pinnedCount, 1);
+  assert.deepEqual(plannedAssignments(plan), [{ id: "a", revision: 2, date: "2026-12-21", slot: "mon", from_date: "2026-12-07", from_slot: "mon" }]);
+  assert.deepEqual(plannedAssignments(planScheduleAutofill(week, week, [first], entries, false, [], true)), []);
+});

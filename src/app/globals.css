@@ -232,7 +232,10 @@ svg.lucide { flex-shrink: 0; stroke-width: 1.5; }
 }
 @media (max-width: 395px) {
   .idea-dialog.schedule-autofill-dialog { width: calc(100% - 18px); max-height: calc(100dvh - 18px); border-radius: 19px; }
-  .autofill-header { gap: 8px; }
+  .autofill-header { gap: 8px; flex-wrap: wrap; }
+  .autofill-header .autofill-calendar-icon { display: none; }
+  .autofill-header > div { flex: 1 1 145px; overflow-wrap: anywhere; }
+  .autofill-header .autofill-close { margin-left: 0; }
   .autofill-calendar-icon { width: 36px; height: 36px; border-radius: 12px; }
   .autofill-footer-actions { width: 100%; }
 }

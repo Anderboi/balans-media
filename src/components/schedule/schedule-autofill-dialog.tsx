@@ -13,9 +13,10 @@ import {
 import { releaseCountLabel } from "@/lib/schedule-grouping";
 import { ScheduleAutofillBoard } from "./schedule-autofill-board";
 
-export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
+export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, onApplied }: {
   userId: string;
   week: string;
+  missed?: boolean;
   onClose: () => void;
   onApplied: (entries: Publication[], moved: number) => void;
 }) {
@@ -24,6 +25,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
   const dragActive = useRef(false);
   const [preview, setPreview] = useState<AutofillPreview>();
   const [selection, setSelection] = useState<AutofillSelection>({});
+  const [weeks, setWeeks] = useState(1);
   const [redistribute, setRedistribute] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -46,7 +48,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
 
   useEffect(() => {
     let active = true;
-    void previewScheduleAutofill(userId, week, redistribute).then((result) => {
+    void previewScheduleAutofill(userId, week, redistribute, weeks, missed).then((result) => {
       if (!active) return;
       if ("error" in result) setError(result.error);
       else {
@@ -57,7 +59,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
       if (active) setError("Не удалось подготовить предложения. Повторите попытку.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId, week, refresh, redistribute]);
+  }, [userId, week, refresh, redistribute, weeks, missed]);
 
   function refreshPreview() {
     setPreview(undefined);
@@ -69,14 +71,14 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
   }
 
   async function apply() {
-    if (pending.current || stale || !preview || !count) return;
+    if (pending.current || stale || !preview || !count || count > 800) return;
     pending.current = true;
     setApplying(true);
     setError("");
     try {
       const result = await applyScheduleAutofill(userId, {
         week: preview.week, templateRevision: preview.templateRevision,
-        assignments,
+        assignments, revisions: preview.revisions, missed,
       });
       if ("error" in result) {
         setError(result.error.message);
@@ -100,13 +102,17 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
     <header className="autofill-header">
       <span className="autofill-calendar-icon"><CalendarDays size={22} aria-hidden="true" /></span>
       <div className="min-w-0">
-        <h2 id="autofill-heading">Предложения для графика</h2>
-        <p>{dateLabel(week)} — {dateLabel(shiftDate(week, 6))} · МСК</p>
+        <h2 id="autofill-heading">{missed ? "Перенос пропущенных" : "Предложения для графика"}</h2>
+        <p>{dateLabel(week)} — {dateLabel(shiftDate(week, weeks * 7 - 1))} · МСК</p>
       </div>
+      <select className="ml-auto min-h-10 shrink-0 rounded-lg border bg-card px-2 text-sm" aria-label="Период пересчёта"
+        value={weeks} disabled={applying} onChange={(event) => { setWeeks(Number(event.target.value)); refreshPreview(); }}>
+        <option value={1}>1 неделя</option><option value={2}>2 недели</option><option value={4}>4 недели</option>
+      </select>
       <IconButton label="Закрыть" icon={X} variant="ghost" className="autofill-close" disabled={applying}
         onClick={() => dialog.current?.close()} />
     </header>
-    <div className="mx-3 mb-2 flex rounded-xl bg-muted p-1 sm:mx-6" role="group" aria-label="Режим пересчёта">
+    {!missed && <div className="mx-3 mb-2 flex rounded-xl bg-muted p-1 sm:mx-6" role="group" aria-label="Режим пересчёта">
       {["Из резерва", "Перераспределить"].map((label, index) => <button key={label} type="button"
         className="min-h-10 flex-1 rounded-lg px-1 text-sm font-medium aria-pressed:bg-card aria-pressed:shadow-sm"
         aria-pressed={redistribute === Boolean(index)} disabled={applying}
@@ -115,23 +121,26 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
           setRedistribute(Boolean(index));
           refreshPreview();
         }}>{label}</button>)}
-    </div>
+    </div>}
     {loading && <p className="autofill-empty" role="status">Ищем свободные места для готовых выпусков…</p>}
     {preview && positions.length > 0 && <>
       <p className="autofill-hint"><GripVertical size={17} aria-hidden="true" />
-        {redistribute ? "Закрываем ранние окна и добавляем выпуски из резерва. Закреплённые остаются на месте."
+        {missed ? "Перенесём только выбранные выпуски. Остальные останутся на прежних датах." : redistribute ? "Закрываем ранние окна и добавляем выпуски из резерва. Закреплённые остаются на месте."
           : "Перетащите за ручку или нажмите на карточку, чтобы изменить выпуск."}
       </p>
       <ScheduleAutofillBoard positions={positions} releases={preview.releases} selection={selection}
         locked={locked} onDragStateChange={(active) => { dragActive.current = active; }} onEdit={edit} />
     </>}
-    {preview && !positions.length && <p className="autofill-empty">На этой неделе пока нет подходящих назначений.</p>}
+    {preview && !positions.length && <p className="autofill-empty">В выбранном периоде нет подходящих назначений.</p>}
+    {count > 800 && <p className="form-error autofill-error" role="alert">За раз можно изменить до 800 выпусков. Сократите период.</p>}
     {error && <p className="form-error autofill-error" role="alert">{error}</p>}
     <footer className="autofill-footer">
       {preview && <div className="min-w-0">
         {positions.length > 0 && <p className="autofill-count" role="status">
-          {redistribute ? (count ? `Переносов · ${moved} · Из резерва · ${count - moved}` : "Нет изменений") : count ? `К назначению · ${releaseCountLabel(count)}` : "Нет выпусков к назначению"}
+          {missed ? `К переносу · ${count} из ${preview.missedCount}` : redistribute ? (count ? `Переносов · ${moved} · Из резерва · ${count - moved}` : "Нет изменений") : count ? `К назначению · ${releaseCountLabel(count)}` : "Нет выпусков к назначению"}
         </p>}
+        {missed && (preview.missedCount ?? 0) > count && <p>Останутся без переноса · {(preview.missedCount ?? 0) - count}</p>}
+        {weeks > 1 && <p>История и отмена доступны в первой неделе периода.</p>}
         {preview.pinnedCount > 0 && <p>Закреплено · {releaseCountLabel(preview.pinnedCount)}</p>}
         {remainingReady > 0 && <p>Готовых выпусков в резерве после применения · {remainingReady}</p>}
         {preview.drafts > 0 && <p>Выпусков из черновиков · {preview.drafts}</p>}
@@ -139,7 +148,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
       <div className="autofill-footer-actions">
         <Button variant="ghost" disabled={applying} onClick={() => dialog.current?.close()}>Отмена</Button>
         {stale || (error && !preview) ? <Button onClick={refreshPreview}>Пересчитать заново</Button>
-          : positions.length > 0 && <Button disabled={applying || !count} onClick={() => void apply()}>
+          : positions.length > 0 && <Button disabled={applying || !count || count > 800} onClick={() => void apply()}>
             {applying ? "Назначаем…" : "Применить предложения"}
           </Button>}
       </div>

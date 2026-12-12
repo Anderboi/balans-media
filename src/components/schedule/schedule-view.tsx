@@ -23,6 +23,7 @@ import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import type { ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleAutofillDialog } from "./schedule-autofill-dialog";
+import { PublicationControl } from "@/components/studio/publication-control";
 import { ScheduleHistoryDialog } from "./schedule-history-dialog";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
@@ -134,7 +135,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [autofill, setAutofill] = useState(false);
+  const [autofill, setAutofill] = useState<boolean | "missed">(false);
   const [message, setMessage] = useState<ScheduleMessage>();
   const [jumpTarget, setJumpTarget] = useState<SlotReference>();
   const [removing, setRemoving] = useState<PublicationEntry>();
@@ -149,6 +150,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const reserveHeading = useRef<HTMLHeadingElement>(null);
   const latest = entries.filter(({ id }) => !removed.has(id))
     .map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
+  const missed = start === weekStart(today) ? latest.filter((entry) =>
+    entry.status === "scheduled" && entry.scheduled_on && entry.scheduled_on < today) : [];
   const reserve = latest.filter((entry) => entry.status === "reserve");
   const reserveGroups = groupReserveEntries(reserve);
   const reserveCount = reserveSummary(reserveGroups.length, reserve.length);
@@ -826,6 +829,27 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </div>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
           {message && !message.destination && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
+          {!editing && missed.length > 0 && <details className="mt-4 rounded-xl border bg-card p-4">
+            <summary className="cursor-pointer font-medium">Пропущенные выпуски · {missed.length}</summary>
+            <p className="muted my-2 text-sm">Дата прошла, публикация не подтверждена. Подбор работает для готовых выпусков из слотов. Закреплённые выпуски можно перенести вручную.</p>
+            <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill("missed")}>Подобрать свободные места</Button>
+            <ul className="mt-3 max-h-[55vh] divide-y overflow-y-auto">
+              {missed.map((entry) => <li key={entry.id} className="py-3">
+                <p className="break-words font-medium">{entry.material.title}</p>
+                <p className="muted text-sm">{displayDate(entry.scheduled_on!, { day: "numeric", month: "long", year: "numeric" })} · {releaseLabel(entry)}{entry.is_pinned && " · Закреплено"}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button variant="outline" disabled={busy} onClick={(event) => openPicker(entry.item_id, [entry.id], event.currentTarget)}>Выбрать слот</Button>
+                  <Button variant="ghost" disabled={busy} onClick={() => submitGroup(entry.item_id, null, [entry.id])}>В резерв</Button>
+                </div>
+                <PublicationControl publishOnly userId={userId} entry={entry} itemId={entry.item_id} today={today}
+                  platform={entry.platform_key} format={entry.material.format} disabled={busy} onChange={(saved) => {
+                    setUpdates((current) => ({ ...current, [saved.id]: saved }));
+                    setMessage({ text: "Публикация сохранена в архиве." });
+                    router.refresh();
+                  }} />
+              </li>)}
+            </ul>
+          </details>}
           {editing ? <TemplateEditor initial={editingVersion.slots} startsOn={editFrom} platforms={platforms} busy={busy}
             error={message?.error ? message.text : undefined} cancel={() => {
             setEditing(false);
@@ -1123,13 +1147,13 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         setMessage({ text: "Пересчёт отменён. Восстановлен прежний график." });
         router.refresh();
       }} />}
-    {autofill && <ScheduleAutofillDialog userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved, moved) => {
+    {autofill && <ScheduleAutofillDialog missed={autofill === "missed"} userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved, moved) => {
       setAutofill(false);
       setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
       applyFilter("all");
       const firstTarget = targets.find(({ date, slot }) =>
         saved.some((release) => release.scheduled_on === date && release.schedule_slot === slot.id));
-      reportPlacement(moved ? `Переносов · ${moved} · Из резерва · ${saved.length - moved}` : "Из резерва назначено " + releaseCountLabel(saved.length),
+      reportPlacement(autofill === "missed" ? "Перенесено " + releaseCountLabel(moved) : moved ? `Переносов · ${moved} · Из резерва · ${saved.length - moved}` : "Из резерва назначено " + releaseCountLabel(saved.length),
         saved.map(({ platform_key, publication_method }) => publicationLabel(platform_key, publication_method, platformName(platform_key))),
         firstTarget);
       router.refresh();

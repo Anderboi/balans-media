@@ -66,7 +66,7 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
         editFrom = start > today ? start : shiftDate(weekStart(today), 7);
         const viewedTemplate = readScheduleTemplate(supabase, context.id, start);
         [entries, template, platforms, editTemplate] = await Promise.all([
-          readPublicationEntries(supabase, context.id, { kind: "schedule", from: start, to: shiftDate(start, 6) }),
+          readPublicationEntries(supabase, context.id, { kind: "schedule", from: start, to: shiftDate(start, 6), includeEarlier: start === weekStart(today) }),
           viewedTemplate, readPlatforms(supabase),
           editFrom === start ? viewedTemplate : readScheduleTemplate(supabase, context.id, editFrom),
         ]);
