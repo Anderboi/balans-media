@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Fragment, type ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import { PlatformLabel } from "@/components/ui/platform-label";
+import type { PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
 import { releaseCountLabel, type GroupPlatform, type MaterialGroup } from "@/lib/schedule-grouping";
 import { formats } from "@/lib/studio";
@@ -11,6 +12,7 @@ import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-m
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleGroupCategory } from "./schedule-content-category";
+import { ScheduleReleasePin } from "./schedule-release-pin";
 import { ScheduleReleaseStatus } from "./schedule-release-status";
 import { PublishedReleaseDetails } from "./published-release-details";
 
@@ -26,6 +28,7 @@ type ScheduleGroupCardProps = {
   primaryAction?: ReactNode;
   menu?: ScheduleMenuAction[];
   individuals?: ReactNode;
+  pinAction?: (release: PublicationEntry) => ScheduleMenuAction;
 };
 
 function platformLabel(platform: GroupPlatform) {
@@ -59,7 +62,7 @@ function DragHandle({ handleRef, group, disabled, describedBy }: {
 
 export function ScheduleGroupCard({
   group, variant, dragRef, handleRef, isDragging, disabled = false,
-  primaryAction, menu, individuals,
+  primaryAction, menu, individuals, pinAction,
 }: ScheduleGroupCardProps) {
   const category = scheduleGroupCategory(group);
   const count = group.releases.length;
@@ -130,10 +133,17 @@ export function ScheduleGroupCard({
           {group.releases.map((release) => {
             const label = publicationLabel(release.platform_key, release.publication_method, release.platform.label);
             return <li key={release.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5 py-1">
-              <PlatformLabel label={label} platformKey={release.platform_key} />
+              <div className="flex min-w-0 items-center gap-1">
+                <PlatformLabel label={label} platformKey={release.platform_key} />
+                {release.is_pinned && <ScheduleReleasePin />}
+              </div>
               {release.status === "published"
                 ? <PublishedReleaseDetails entry={release} platformLabel={label} showStatus={!group.allPublished} />
-                : <ScheduleReleaseStatus status={release.status} />}
+                : <div className="flex items-center gap-1">
+                  <ScheduleReleaseStatus status={release.status} />
+                  {release.status === "scheduled" && pinAction &&
+                    <ScheduleActionMenu label={`Действия выпуска «${group.title}» · ${label}`} actions={[pinAction(release)]} />}
+                </div>}
             </li>;
           })}
         </ul>

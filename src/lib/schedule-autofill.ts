@@ -26,6 +26,7 @@ export type AutofillPreview = {
   templateRevision: number;
   positions: AutofillPosition[];
   releases: AutofillRelease[];
+  pinnedCount: number;
   readyCount: number;
   drafts: number;
 };
@@ -42,7 +43,10 @@ type Position = {
 export function planScheduleAutofill(
   week: string, today: string, slots: ScheduleSlot[], entries: PublicationEntry[],
 ): Omit<AutofillPreview, "templateRevision"> {
-  const reserve = entries.filter((entry) => entry.status === "reserve");
+  const end = shiftDate(week, 6);
+  const pinnedCount = entries.filter((entry) => entry.is_pinned && entry.status === "scheduled"
+    && entry.scheduled_on && entry.scheduled_on >= week && entry.scheduled_on <= end).length;
+  const reserve = entries.filter((entry) => entry.status === "reserve" && !entry.is_pinned);
   const ready = reserve.filter((entry) => entry.material.status === "ready")
     .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id.localeCompare(b.id));
   const positions: Position[] = [];
@@ -107,7 +111,7 @@ export function planScheduleAutofill(
       candidateIds: candidates.map(({ id }) => id), suggestedId: selected.get(position)?.id,
     };
   });
-  return { week, positions: editable, releases: [...available.values()], readyCount: ready.length, drafts: reserve.length - ready.length };
+  return { week, positions: editable, releases: [...available.values()], pinnedCount, readyCount: ready.length, drafts: reserve.length - ready.length };
 }
 
 export function initialAutofillSelection(positions: AutofillPosition[]): AutofillSelection {

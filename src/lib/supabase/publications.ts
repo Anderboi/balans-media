@@ -83,14 +83,22 @@ type Query = { kind: "schedule"; from: string; to: string } | { kind: "archive" 
 export async function readPublicationEntries(supabase: Client, workspace: string, scope: Query) {
   const list: PublicationEntry[] = [];
   let after: string | undefined;
+  let fields = scope.kind === "schedule" ? "is_pinned," + joinedFields : joinedFields;
   for (;;) {
-    const query = supabase.from("publications").select(joinedFields)
+    const query = supabase.from("publications").select(fields)
       .eq("workspace_id", workspace).order("id").limit(200);
     if (scope.kind === "archive") query.eq("status", "published");
     else query.or(`status.eq.reserve,and(status.eq.scheduled,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.is.null,published_on.gte.${scope.from},published_on.lte.${scope.to})`);
     if (after) query.gt("id", after);
     const { data, error } = await query.returns<PublicationEntry[]>();
-    if (error) throw error;
+    if (error) {
+      // The local UI can open a schedule before the workspace migration is applied.
+      if (fields !== joinedFields && error.code === "42703" && error.message.includes("is_pinned")) {
+        fields = joinedFields;
+        continue;
+      }
+      throw error;
+    }
     const last = data.at(-1);
     if (!last) break;
     list.push(...data);

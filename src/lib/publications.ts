@@ -40,6 +40,7 @@ export type Publication = {
   id: string; item_id: string; platform_key: string; revision: number;
   status: "reserve" | "scheduled" | "published";
   scheduled_on: string | null; published_on: string | null; published_url: string | null;
+  is_pinned?: boolean;
   schedule_slot?: string | null; scheduled_time?: string | null;
   publication_method?: PublicationMethod | null;
 };

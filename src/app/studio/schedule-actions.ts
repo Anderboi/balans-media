@@ -6,11 +6,12 @@ import { calendarDate, shiftDate, weekStart, type Publication } from "@/lib/publ
 import { groupMoveError, groupMoveRequestSchema, type GroupMoveResult } from "@/lib/publication-group";
 import { preserveSlotTargets, slotId, templateSchema, type ScheduleSlot } from "@/lib/schedule-template";
 import { planScheduleAutofill, type AutofillPreview } from "@/lib/schedule-autofill";
-import { publicationWorkspace, readPublicationEntries, readScheduleTemplate } from "@/lib/supabase/publications";
+import { publicationFields, publicationWorkspace, readPublicationEntries, readScheduleTemplate } from "@/lib/supabase/publications";
 import { clientFor } from "@/lib/supabase/server";
 import { readPlatforms } from "@/lib/supabase/studio";
 
 const revision = z.number().int().min(0).max(2_147_483_646);
+const pinSchema = z.strictObject({ id: z.uuid(), revision, pinned: z.boolean() });
 const moveSchema = z.object({
   id: z.uuid(), revision, templateRevision: revision,
   target: z.object({ date: calendarDate, slot: slotId }).nullable(),
@@ -106,6 +107,34 @@ export async function scheduleReadyVideo(userId: string, input: unknown): Promis
   if (data !== id) return { error: "Не удалось подтвердить назначение ролика." };
   for (const path of ["/", "/schedule", "/studio"]) revalidatePath(path);
   return { itemId: id };
+}
+
+export async function setPublicationPin(userId: string, input: unknown): Promise<{ data: Publication } | { error: string }> {
+  const request = pinSchema.safeParse(input);
+  if (!request.success) return { error: "Выберите назначенный выпуск." };
+  const client = await clientFor(userId);
+  if (!client) return { error: "Войдите снова." };
+  const { id, revision, pinned } = request.data;
+  const unavailable = "Не удалось изменить закрепление выпуска.";
+  try {
+    const { id: workspace } = await publicationWorkspace(client, userId);
+    if (!workspace) return { error: "Рабочая область недоступна." };
+    const { data, error } = await client.from("publications")
+      .update({ is_pinned: pinned, revision: revision + 1, updated_at: new Date().toISOString() })
+      .eq("workspace_id", workspace).eq("id", id).eq("status", "scheduled").eq("revision", revision)
+      .select(publicationFields + ",is_pinned").maybeSingle<Publication>();
+    if (error && ["42703", "PGRST204"].includes(error.code)) {
+      return { error: "Закрепление станет доступно после обновления базы." };
+    }
+    if (error) return { error: unavailable };
+    if (!data) return { error: conflict };
+    revalidatePath("/schedule");
+    revalidatePath("/");
+    revalidatePath("/studio/" + data.item_id);
+    return { data };
+  } catch {
+    return { error: unavailable };
+  }
 }
 
 export async function removeReserveEntry(userId: string, input: unknown): Promise<{ removed: true } | { error: string }> {

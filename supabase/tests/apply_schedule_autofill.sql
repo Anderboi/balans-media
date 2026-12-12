@@ -3,6 +3,7 @@ begin;
 do $$
 declare
   owner_id uuid := gen_random_uuid();
+  other_owner uuid := gen_random_uuid();
   ws uuid;
   first_item uuid := gen_random_uuid();
   second_item uuid := gen_random_uuid();
@@ -17,7 +18,10 @@ begin
   if has_function_privilege('anon', 'public.apply_schedule_autofill(date,integer,jsonb)', 'execute') then
     raise exception 'Anon can apply autofill';
   end if;
-  insert into auth.users(id) values(owner_id);
+  if has_column_privilege('anon', 'public.publications', 'is_pinned', 'update') then
+    raise exception 'Anon can pin publications';
+  end if;
+  insert into auth.users(id) values(owner_id), (other_owner);
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   insert into public.workspaces(owner_id) values(owner_id) returning id into ws;
@@ -32,6 +36,22 @@ begin
 
   insert into public.publications(workspace_id,id,item_id,platform_key,publication_method,status,scheduled_on,schedule_slot,scheduled_time)
     values(ws,blocker,blocker_item,'vk','clips','scheduled',monday+2,'wed-video','19:00');
+  update public.publications set is_pinned=true, revision=1 where id=blocker;
+  begin
+    update public.publications set is_pinned=true where id=first_release;
+    raise exception 'Reserve publication was pinned';
+  exception when check_violation then null; end;
+  perform set_config('request.jwt.claim.sub',other_owner::text,true);
+  update public.publications set is_pinned=false where id=blocker;
+  if found then raise exception 'Another user unpinned the publication'; end if;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+
+  begin
+    perform public.apply_schedule_autofill(monday,0,jsonb_build_array(
+      jsonb_build_object('id',blocker,'revision',1,'date',monday,'slot','mon-video')));
+    raise exception 'Pinned release was accepted as an autofill candidate';
+  exception when sqlstate 'PT412' then if sqlerrm <> 'release_changed' then raise; end if; end;
+
   begin
     perform public.apply_schedule_autofill(monday,0,batch);
     raise exception 'Occupied slot was accepted';
@@ -39,7 +59,12 @@ begin
   if (select count(*) from public.publications where id in (first_release,second_release) and status='reserve' and revision=0) <> 2
   then raise exception 'Conflict kept part of the batch'; end if;
 
+  if not exists (select from public.publications where id=blocker and is_pinned and schedule_slot='wed-video' and revision=1)
+    then raise exception 'Autofill modified the pinned release'; end if;
+
   update public.publications set status='reserve', scheduled_on=null, schedule_slot=null, scheduled_time=null where id=blocker;
+  if exists (select from public.publications where id=blocker and is_pinned)
+    then raise exception 'A returned publication retained its pin'; end if;
   update public.content_items set status='draft' where id=second_item;
   begin
     perform public.apply_schedule_autofill(monday,0,batch);
@@ -60,6 +85,17 @@ begin
   if jsonb_array_length(result) <> 2 or
     (select count(*) from public.publications where id in (first_release,second_release) and revision=1) <> 2
   then raise exception 'Repeated request changed the schedule'; end if;
+
+  update public.publications set is_pinned=true, revision=2 where id=first_release and revision=1;
+  perform public.move_publication_group(jsonb_build_object('templateRevision',0,
+    'target',jsonb_build_object('date',monday+2,'slot','wed-video'),
+    'publications',jsonb_build_array(jsonb_build_object('id',first_release,'revision',2))));
+  if not exists (select from public.publications where id=first_release and is_pinned and schedule_slot='wed-video')
+    then raise exception 'A manual move lost its pin'; end if;
+
+  update public.publications set status='published', published_on=monday+2, revision=4 where id=first_release and revision=3;
+  if not exists (select from public.publications where id=first_release and status='published' and not is_pinned)
+    then raise exception 'A published release retained its pin'; end if;
 end;
 $$;
 

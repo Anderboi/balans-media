@@ -11,6 +11,7 @@ import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-m
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleCategoryBadge, scheduleEntryCategory } from "./schedule-content-category";
+import { ScheduleReleasePin } from "./schedule-release-pin";
 
 type DragRef = (element: Element | null) => void;
 
@@ -116,6 +117,7 @@ export function SchedulePublicationCard({
           {showCategory && badge.show && <ContentTypeBadge category={category ?? "unknown"}
             label={badge.label} showIcon={false} />}
           <PlatformLabel label={platformLabel} platformKey={entry.platform_key} />
+          {entry.is_pinned && <ScheduleReleasePin />}
           {!showCategory && <>
             <span aria-hidden="true">·</span>
             <span>{formats[entry.material.format]}</span>

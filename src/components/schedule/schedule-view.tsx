@@ -1,11 +1,11 @@
 "use client";
 
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, List, Pencil, Trash2, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
-import { movePublicationGroup, moveScheduleEntry, removeReserveEntry, saveScheduleTemplate } from "@/app/studio/schedule-actions";
+import { movePublicationGroup, moveScheduleEntry, removeReserveEntry, saveScheduleTemplate, setPublicationPin } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { displayDate, isPastPublicationDate, shiftDate, weekStart, type Publication, type PublicationEntry } from "@/lib/publications";
@@ -53,6 +53,10 @@ type SlotReference = { slotId: string; date: string };
 type ScheduleMessage = { text: string; error?: boolean; destination?: SlotReference };
 type MoveGroup = (userId: string, input: unknown) => Promise<GroupMoveResult>;
 
+function preservePin(saved: Publication, previous?: Publication) {
+  return { ...saved, is_pinned: saved.status === "scheduled" && (saved.is_pinned ?? Boolean(previous?.is_pinned)) };
+}
+
 function DraggableCard({ entry, disabled, actions }: {
   entry: PublicationEntry;
   disabled: boolean;
@@ -63,7 +67,7 @@ function DraggableCard({ entry, disabled, actions }: {
     isDragging={isDragging} disabled={disabled} actions={actions} showCategory />;
 }
 
-function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, menu, individuals }: {
+function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, menu, individuals, pinAction }: {
   group: MaterialGroup;
   dragId: string;
   variant: "reserve" | "nested";
@@ -71,6 +75,7 @@ function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, m
   primaryAction?: ReactNode;
   menu?: ScheduleMenuAction[];
   individuals?: ReactNode;
+  pinAction?: (release: PublicationEntry) => ScheduleMenuAction;
 }) {
   const { ref, handleRef, isDragging } = useDraggable({
     id: dragId,
@@ -78,7 +83,7 @@ function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, m
   });
   return <ScheduleGroupCard group={group} variant={variant} dragRef={ref} handleRef={handleRef}
     isDragging={isDragging} disabled={disabled} primaryAction={primaryAction} menu={menu}
-    individuals={individuals} />;
+    individuals={individuals} pinAction={pinAction} />;
 }
 
 function DropZone({ dropId, disabled, accepts, children }: {
@@ -311,7 +316,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         target: target && { date: target.date, slot: target.slot.id },
       });
       if ("error" in result) { setMessage({ text: result.error, error: true }); return; }
-      setUpdates((current) => ({ ...current, [entry.id]: result.data }));
+      setUpdates((current) => ({ ...current, [entry.id]: preservePin(result.data, entry) }));
       setPicker(undefined);
       setPickerTarget("");
       setPickerSelected(new Set());
@@ -348,7 +353,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         target: target ? { date: target.date, slot: target.slot.id } : null,
         templateRevision: target ? currentTemplate.revision : null,
       });
-      const outcome = applyGroupMoveResult(updates, result);
+      // Earlier versions of the move RPC do not include the pin in their response.
+      const saved = "data" in result ? { data: result.data.map((release) =>
+        preservePin(release, publications.find(({ id }) => id === release.id))) } : result;
+      const outcome = applyGroupMoveResult(updates, saved);
       if (outcome.error) {
         const text = groupMoveErrorMessage(outcome.error, platformName);
         failGroup(text, inDialog);
@@ -615,6 +623,25 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     setSelectedSlot({ slotId, date });
   }
 
+  function pinAction(release: PublicationEntry): ScheduleMenuAction {
+    const pinned = !release.is_pinned;
+    return {
+      label: pinned ? "Закрепить" : "Снять закрепление",
+      icon: pinned ? Pin : PinOff,
+      disabled: busy || editing || Boolean(moving),
+      onSelect: () => void perform(async () => {
+        const result = await setPublicationPin(userId, { id: release.id, revision: release.revision, pinned });
+        if ("error" in result) {
+          setMessage({ text: result.error, error: true });
+          router.refresh();
+          return;
+        }
+        setUpdates((current) => ({ ...current, [release.id]: result.data }));
+        setMessage({ text: pinned ? "Выпуск закреплён." : "Закрепление снято." });
+      }),
+    };
+  }
+
   function releaseActions(release: PublicationEntry): ScheduleMenuAction[] | undefined {
     if (release.status === "published") return;
     const disabled = busy || editing;
@@ -623,6 +650,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       onSelect: (trigger: HTMLButtonElement) => openPicker(release.item_id, [release.id], trigger),
     };
     if (release.status === "scheduled") return [
+      pinAction(release),
       chooseSlot,
       { label: "Вернуть в резерв", icon: Archive, disabled, onSelect: () => submitGroup(release.item_id, null, [release.id]) },
     ];
@@ -664,7 +692,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
     const disabled = busy || editing;
     const isExpanded = expanded.has(dragId);
     const scheduledIds = group.scheduled.map((release) => release.id);
-    return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="nested" disabled={disabled}
+    return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="nested" disabled={disabled} pinAction={pinAction}
       menu={group.allPublished ? undefined : [
         { label: "Открыть материал", icon: FileText, href: `/studio/${group.itemId}` },
         { label: "Выбрать другой слот", icon: CalendarDays, disabled: disabled || !group.movable.length, opensDialog: true,
@@ -687,7 +715,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         { label: "Выбрать слот", icon: CalendarDays, disabled, opensDialog: true,
           onSelect: (trigger) => openPicker(entry.item_id, [entry.id], trigger) },
         ...(entry.status === "scheduled"
-          ? [{ label: "Вернуть в резерв", icon: Archive, disabled, onSelect: () => move(entry, null) }] : []),
+          ? [pinAction(entry), { label: "Вернуть в резерв", icon: Archive, disabled, onSelect: () => move(entry, null) }] : []),
       ]}
     />;
   }

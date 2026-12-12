@@ -6,6 +6,7 @@ import { formats } from "@/lib/studio";
 import { PublishedReleaseDetails } from "./published-release-details";
 import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleReleaseStatus } from "./schedule-release-status";
+import { ScheduleReleasePin } from "./schedule-release-pin";
 
 type ScheduleReleaseRowProps = {
   entry: PublicationEntry;
@@ -29,6 +30,7 @@ export function ScheduleReleaseRow({ entry, actions }: ScheduleReleaseRowProps) 
     </div>
     <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <PlatformLabel label={label} platformKey={entry.platform_key} />
+      {entry.is_pinned && <ScheduleReleasePin />}
       <span aria-hidden="true">·</span>
       <span>{formats[entry.material.format]}</span>
     </div>

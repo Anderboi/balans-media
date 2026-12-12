@@ -109,3 +109,17 @@ test("edited autofill offers unassigned alternatives and protects a more specifi
   assert.equal(moved[generic.id], "a");
   assert.equal(moved[reels.id], undefined);
 });
+
+test("autofill preserves the pinned position and proposes the free platform next to it", () => {
+  const slots = [slot("monday", 0, ["instagram", "vk"]), slot("tuesday", 1, ["instagram"])];
+  const entries = [
+    release("pinned", "same", "instagram", { is_pinned: true, status: "scheduled", scheduled_on: week, schedule_slot: "monday" }),
+    release("other-week", "elsewhere", "instagram", { is_pinned: true, status: "scheduled", scheduled_on: "2026-12-21" }),
+    release("sibling", "same", "vk"),
+    release("alternative", "other", "instagram"),
+  ];
+  const preview = planScheduleAutofill(week, week, slots, entries);
+  assert.equal(preview.pinnedCount, 1);
+  assert.deepEqual(plannedAssignments(preview).map(({ id, slot }) => [id, slot]),
+    [["sibling", "monday"], ["alternative", "tuesday"]]);
+});

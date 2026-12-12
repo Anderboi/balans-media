@@ -118,6 +118,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
         {positions.length > 0 && <p className="autofill-count" role="status">
           {count ? `К назначению · ${releaseCountLabel(count)}` : "Нет выпусков к назначению"}
         </p>}
+        {preview.pinnedCount > 0 && <p>Закреплено · {releaseCountLabel(preview.pinnedCount)}</p>}
         {remainingReady > 0 && <p>Готовых выпусков в резерве после применения · {remainingReady}</p>}
         {preview.drafts > 0 && <p>Выпусков из черновиков · {preview.drafts}</p>}
       </div>}
