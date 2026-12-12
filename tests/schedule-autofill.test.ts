@@ -123,3 +123,31 @@ test("autofill preserves the pinned position and proposes the free platform next
   assert.deepEqual(plannedAssignments(preview).map(({ id, slot }) => [id, slot]),
     [["sibling", "monday"], ["alternative", "tuesday"]]);
 });
+
+test("redistribution frees a generic slot for reserve without losing a scheduled release", () => {
+  const slots = [slot("any", 0, ["instagram"]), slot("only-reels", 1, ["instagram"], "reels")];
+  const current = release("a", "A", "instagram", { publication_method: "reels", status: "scheduled",
+    scheduled_on: week, schedule_slot: "any", scheduled_time: "19:00:00" });
+  const reserve = release("b", "B", "instagram", { publication_method: "stories" });
+  assert.deepEqual(plannedAssignments(planScheduleAutofill(week, week, slots, [current, reserve])), []);
+  const plan = planScheduleAutofill(week, week, slots, [current, reserve], true);
+  assert.deepEqual(plannedAssignments(plan), [
+    { id: "b", revision: 2, date: week, slot: "any" },
+    { id: "a", revision: 2, date: "2026-12-15", slot: "only-reels", from_date: week, from_slot: "any" },
+  ]);
+  assert.deepEqual(planScheduleAutofill(week, week, [...slots].reverse(), [reserve, current], true), plan);
+  for (const fixed of [{ ...current, is_pinned: true }, { ...current, status: "published" as const }]) {
+    assert.deepEqual(plannedAssignments(planScheduleAutofill(week, week, slots, [fixed, reserve], true)), []);
+  }
+});
+
+test("redistribution closes early gaps, preserves past days and omits unchanged positions", () => {
+  const slots = [slot("mon", 0, ["vk"]), slot("fri", 4, ["vk"])];
+  const fri = release("a", "A", "vk", { status: "scheduled", scheduled_on: "2026-12-18",
+    schedule_slot: "fri", scheduled_time: "19:00:00" });
+  const plan = planScheduleAutofill(week, week, slots, [fri], true);
+  assert.deepEqual(plannedAssignments(plan).map(({ slot }) => slot), ["mon"]);
+  assert.deepEqual(plannedAssignments(planScheduleAutofill(week, "2026-12-15", slots, [fri], true)), []);
+  const filled = planScheduleAutofill(week, week, slots, [fri, release("b", "B", "vk")], true);
+  assert.deepEqual(plannedAssignments(filled).map(({ id }) => id), ["b"]);
+});

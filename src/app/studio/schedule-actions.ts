@@ -33,11 +33,12 @@ const autofillWeek = calendarDate.refine((day) => weekStart(day) === day);
 const autofillRequest = z.strictObject({
   week: autofillWeek,
   templateRevision: revision,
-  assignments: z.array(z.strictObject({ id: z.uuid(), revision, date: calendarDate, slot: slotId })).min(1).max(800)
+  assignments: z.array(z.strictObject({ id: z.uuid(), revision, date: calendarDate, slot: slotId,
+    from_date: calendarDate.optional(), from_slot: slotId.optional() })).min(1).max(800)
     .refine((items) => new Set(items.map(({ id }) => id)).size === items.length),
 });
 
-export async function previewScheduleAutofill(userId: string, input: unknown): Promise<{ data: AutofillPreview } | { error: string }> {
+export async function previewScheduleAutofill(userId: string, input: unknown, redistribute = false): Promise<{ data: AutofillPreview } | { error: string }> {
   const week = autofillWeek.safeParse(input);
   if (!week.success) return { error: "Откройте неделю, для которой нужен пересчёт." };
   const client = await clientFor(userId);
@@ -49,7 +50,7 @@ export async function previewScheduleAutofill(userId: string, input: unknown): P
       readScheduleTemplate(client, id, week.data),
       readPublicationEntries(client, id, { kind: "schedule", from: week.data, to: shiftDate(week.data, 6) }),
     ]);
-    return { data: { ...planScheduleAutofill(week.data, today, template.slots, entries), templateRevision: template.revision } };
+    return { data: { ...planScheduleAutofill(week.data, today, template.slots, entries, redistribute === true), templateRevision: template.revision } };
   } catch {
     return { error: "Не удалось подготовить предложения. Повторите попытку." };
   }
@@ -92,7 +93,7 @@ export type AutofillEvent = {
   reverses: string | null;
   releases: {
     id: string; title: string; platform: string; method: Publication["publication_method"];
-    date: string; time: string;
+    date: string; time: string; origin?: { date: string; time: string };
   }[] | null;
 };
 
@@ -117,6 +118,7 @@ export async function readAutofillHistory(userId: string, input: unknown): Promi
 }
 
 const undoReasons = new Map([
+  ["origin_occupied", "прежнее место уже занято"],
   ["published", "выпуск уже опубликован"],
   ["reserve", "выпуск уже вернули в резерв"],
   ["pinned", "выпуск закреплён"],
@@ -140,6 +142,7 @@ export async function undoScheduleAutofill(userId: string, input: unknown): Prom
     if (error) {
       const reason = undoReasons.get(error.message);
       if (reason) return { error: reason, releaseId: error.details };
+      if (error.message === "template_changed") return { error: "Шаблон недели изменился. Восстановить прежние места нельзя." };
       return { error: error.message === "history_changed" ? "История изменилась. Откройте её заново." : unknown };
     }
     if (!Array.isArray(data) || !data.length) return { error: unknown };

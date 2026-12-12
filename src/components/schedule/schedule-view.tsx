@@ -1120,16 +1120,16 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         setHistoryOpen(false);
         setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
         applyFilter("all");
-        setMessage({ text: "Пересчёт отменён. В резерв возвращено " + releaseCountLabel(saved.length) + "." });
+        setMessage({ text: "Пересчёт отменён. Восстановлен прежний график." });
         router.refresh();
       }} />}
-    {autofill && <ScheduleAutofillDialog userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved) => {
+    {autofill && <ScheduleAutofillDialog userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved, moved) => {
       setAutofill(false);
       setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
       applyFilter("all");
       const firstTarget = targets.find(({ date, slot }) =>
         saved.some((release) => release.scheduled_on === date && release.schedule_slot === slot.id));
-      reportPlacement("Из резерва назначено " + releaseCountLabel(saved.length),
+      reportPlacement(moved ? `Переносов · ${moved} · Из резерва · ${saved.length - moved}` : "Из резерва назначено " + releaseCountLabel(saved.length),
         saved.map(({ platform_key, publication_method }) => publicationLabel(platform_key, publication_method, platformName(platform_key))),
         firstTarget);
       router.refresh();

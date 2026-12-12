@@ -17,21 +17,24 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
   userId: string;
   week: string;
   onClose: () => void;
-  onApplied: (entries: Publication[]) => void;
+  onApplied: (entries: Publication[], moved: number) => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef(false);
   const dragActive = useRef(false);
   const [preview, setPreview] = useState<AutofillPreview>();
   const [selection, setSelection] = useState<AutofillSelection>({});
+  const [redistribute, setRedistribute] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState("");
   const [stale, setStale] = useState(false);
   const positions = preview?.positions ?? [];
-  const count = positions.filter(({ id }) => selection[id]).length;
-  const remainingReady = (preview?.readyCount ?? 0) - count;
+  const assignments = preview ? autofillAssignments(preview, selection) : [];
+  const count = assignments.length;
+  const moved = assignments.filter(({ from_date }) => from_date).length;
+  const remainingReady = (preview?.readyCount ?? 0) - (count - moved);
   const locked = applying || stale;
 
   function edit(position: AutofillPosition, id: string) {
@@ -43,7 +46,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
 
   useEffect(() => {
     let active = true;
-    void previewScheduleAutofill(userId, week).then((result) => {
+    void previewScheduleAutofill(userId, week, redistribute).then((result) => {
       if (!active) return;
       if ("error" in result) setError(result.error);
       else {
@@ -54,7 +57,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
       if (active) setError("Не удалось подготовить предложения. Повторите попытку.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [userId, week, refresh]);
+  }, [userId, week, refresh, redistribute]);
 
   function refreshPreview() {
     setPreview(undefined);
@@ -73,7 +76,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
     try {
       const result = await applyScheduleAutofill(userId, {
         week: preview.week, templateRevision: preview.templateRevision,
-        assignments: autofillAssignments(preview, selection),
+        assignments,
       });
       if ("error" in result) {
         setError(result.error.message);
@@ -82,7 +85,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
         return;
       }
       dialog.current?.close();
-      onApplied(result.data);
+      onApplied(result.data, moved);
     } catch {
       setError("Не удалось подтвердить применение пересчёта. Повторите попытку.");
     } finally {
@@ -103,10 +106,21 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
       <IconButton label="Закрыть" icon={X} variant="ghost" className="autofill-close" disabled={applying}
         onClick={() => dialog.current?.close()} />
     </header>
+    <div className="mx-3 mb-2 flex rounded-xl bg-muted p-1 sm:mx-6" role="group" aria-label="Режим пересчёта">
+      {["Из резерва", "Перераспределить"].map((label, index) => <button key={label} type="button"
+        className="min-h-10 flex-1 rounded-lg px-1 text-sm font-medium aria-pressed:bg-card aria-pressed:shadow-sm"
+        aria-pressed={redistribute === Boolean(index)} disabled={applying}
+        onClick={() => {
+          if (redistribute === Boolean(index)) return;
+          setRedistribute(Boolean(index));
+          refreshPreview();
+        }}>{label}</button>)}
+    </div>
     {loading && <p className="autofill-empty" role="status">Ищем свободные места для готовых выпусков…</p>}
     {preview && positions.length > 0 && <>
       <p className="autofill-hint"><GripVertical size={17} aria-hidden="true" />
-        Перетащите за ручку или нажмите на карточку, чтобы изменить выпуск.
+        {redistribute ? "Закрываем ранние окна и добавляем выпуски из резерва. Закреплённые остаются на месте."
+          : "Перетащите за ручку или нажмите на карточку, чтобы изменить выпуск."}
       </p>
       <ScheduleAutofillBoard positions={positions} releases={preview.releases} selection={selection}
         locked={locked} onDragStateChange={(active) => { dragActive.current = active; }} onEdit={edit} />
@@ -116,7 +130,7 @@ export function ScheduleAutofillDialog({ userId, week, onClose, onApplied }: {
     <footer className="autofill-footer">
       {preview && <div className="min-w-0">
         {positions.length > 0 && <p className="autofill-count" role="status">
-          {count ? `К назначению · ${releaseCountLabel(count)}` : "Нет выпусков к назначению"}
+          {redistribute ? (count ? `Переносов · ${moved} · Из резерва · ${count - moved}` : "Нет изменений") : count ? `К назначению · ${releaseCountLabel(count)}` : "Нет выпусков к назначению"}
         </p>}
         {preview.pinnedCount > 0 && <p>Закреплено · {releaseCountLabel(preview.pinnedCount)}</p>}
         {remainingReady > 0 && <p>Готовых выпусков в резерве после применения · {remainingReady}</p>}

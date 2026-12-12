@@ -4,6 +4,7 @@ import { slotCompletion } from "./schedule-completion.ts";
 import { fitsSlot, slotTargetFor, type ScheduleSlot } from "./schedule-template.ts";
 
 export type AutofillRelease = {
+  origin?: { date: string; slot: string; time: string; title: string };
   id: string;
   revision: number;
   title: string;
@@ -11,6 +12,7 @@ export type AutofillRelease = {
 };
 
 export type AutofillPosition = {
+  redistribute?: boolean;
   id: string;
   date: string;
   slot: string;
@@ -41,7 +43,7 @@ type Position = {
 };
 
 export function planScheduleAutofill(
-  week: string, today: string, slots: ScheduleSlot[], entries: PublicationEntry[],
+  week: string, today: string, slots: ScheduleSlot[], entries: PublicationEntry[], redistribute = false,
 ): Omit<AutofillPreview, "templateRevision"> {
   const end = shiftDate(week, 6);
   const pinnedCount = entries.filter((entry) => entry.is_pinned && entry.status === "scheduled"
@@ -49,6 +51,15 @@ export function planScheduleAutofill(
   const reserve = entries.filter((entry) => entry.status === "reserve" && !entry.is_pinned);
   const ready = reserve.filter((entry) => entry.material.status === "ready")
     .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id.localeCompare(b.id));
+  const movable = redistribute ? entries.filter((entry) =>
+    entry.status === "scheduled" && !entry.is_pinned && entry.material.status === "ready"
+    && entry.scheduled_on && entry.scheduled_on >= today && entry.scheduled_on >= week && entry.scheduled_on <= end
+    && slots.some((slot) => slot.id === entry.schedule_slot && slot.time === entry.scheduled_time?.slice(0, 5)
+      && fitsSlot(slot, entry.scheduled_on!, entry.material.format, entry.platform_key, entry.publication_method)))
+    .sort((a, b) => a.scheduled_on!.localeCompare(b.scheduled_on!)
+      || a.scheduled_time!.localeCompare(b.scheduled_time!) || a.id.localeCompare(b.id)) : [];
+  const movingIds = new Set(movable.map(({ id }) => id));
+  const fixed = entries.filter(({ id }) => !movingIds.has(id));
   const positions: Position[] = [];
 
   const targets = [...slots].sort((a, b) =>
@@ -56,10 +67,10 @@ export function planScheduleAutofill(
   for (const slot of targets) {
     const date = shiftDate(week, slot.day);
     if (date < today) continue;
-    const completion = slotCompletion(slot, date, entries);
+    const completion = slotCompletion(slot, date, fixed);
     const existing = new Set(completion.entries.map(({ item_id }) => item_id));
     const free = new Set(completion.freePlatforms);
-    const eligible = ready.filter((entry) => free.has(entry.platform_key) &&
+    const eligible = [...ready, ...movable].filter((entry) => free.has(entry.platform_key) &&
       fitsSlot(slot, date, entry.material.format, entry.platform_key, entry.publication_method ?? null));
     const coverage = new Map<string, Set<string>>();
     for (const entry of eligible) {
@@ -78,6 +89,17 @@ export function planScheduleAutofill(
   const selected = new Map<Position, PublicationEntry>();
   const used = new Map<string, Position>();
 
+  // Seed the matching with existing assignments. An augmenting path can
+  // relocate them, but cannot leave one without a destination.
+  for (const position of positions) {
+    const current = position.candidates.find((entry) => entry.schedule_slot === position.slot.id
+      && entry.scheduled_on === position.date && movingIds.has(entry.id));
+    if (current) {
+      selected.set(position, current);
+      used.set(current.id, position);
+    }
+  }
+
   // Prefer free candidates to keep groups together. If every candidate is
   // already used, look for a swap so a flexible slot does not block another.
   function match(position: Position, seen = new Set<Position>()): boolean {
@@ -93,19 +115,36 @@ export function planScheduleAutofill(
     used.set(entry.id, position);
     return true;
   }
-  for (const position of positions) match(position);
+  for (const position of positions) if (!selected.has(position)) match(position);
+
+  // Close earlier gaps without reducing coverage or disturbing simultaneous slots.
+  if (redistribute) for (const position of positions) {
+    if (selected.has(position)) continue;
+    const candidate = position.candidates.find(({ id }) => {
+      const source = used.get(id);
+      return source && source.date + source.slot.time > position.date + position.slot.time;
+    });
+    if (candidate) {
+      selected.delete(used.get(candidate.id)!);
+      selected.set(position, candidate);
+      used.set(candidate.id, position);
+    }
+  }
 
   const available = new Map<string, AutofillRelease>();
   const editable = positions.map((position): AutofillPosition => {
     const { slot, date, platform, candidates } = position;
     for (const entry of candidates) {
       if (available.has(entry.id)) continue;
+      const original = movingIds.has(entry.id) && slots.find((slot) => slot.id === entry.schedule_slot);
       available.set(entry.id, {
+        ...(original && { origin: { slot: original.id, date: entry.scheduled_on!, time: original.time, title: original.title } }),
         id: entry.id, revision: entry.revision, title: entry.material.title,
         label: publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label),
       });
     }
     return {
+      ...(redistribute && { redistribute }),
       id: `${slot.id}:${platform}`, date, slot: slot.id, slotTitle: slot.title, time: slot.time,
       label: publicationLabel(platform, slotTargetFor(slot, platform)?.method, candidates[0].platform.label),
       candidateIds: candidates.map(({ id }) => id), suggestedId: selected.get(position)?.id,
@@ -164,6 +203,8 @@ export function autofillAssignments(preview: AutofillPreview, selection: Autofil
   const releases = new Map(preview.releases.map((release) => [release.id, release]));
   return preview.positions.flatMap(({ id, date, slot }) => {
     const release = releases.get(selection[id] ?? "");
-    return release ? [{ id: release.id, revision: release.revision, date, slot }] : [];
+    if (!release || (release.origin?.date === date && release.origin.slot === slot)) return [];
+    return [{ id: release.id, revision: release.revision, date, slot,
+      ...(release.origin && { from_date: release.origin.date, from_slot: release.origin.slot }) }];
   });
 }

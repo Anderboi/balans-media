@@ -24,6 +24,7 @@ export function ScheduleHistoryDialog({ userId, week, platformName, onClose, onU
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const latest = events?.[0];
+  const hasMoves = latest?.releases?.some(({ origin }) => origin);
   const label = (release: NonNullable<AutofillEvent["releases"]>[number]) =>
     publicationLabel(release.platform, release.method, platformName(release.platform));
 
@@ -69,11 +70,12 @@ export function ScheduleHistoryDialog({ userId, week, platformName, onClose, onU
     {!events && !error && <p role="status" className="muted mt-4">Загружаем историю…</p>}
     {events?.length === 0 && <p className="muted mt-4">За эту неделю пока нет записей. Здесь появятся назначения после автозаполнения.</p>}
     {latest?.releases && !error && <div className="my-4 rounded-xl bg-muted p-3">
-      <p className="text-sm">Последний пересчёт добавил {releaseCountLabel(latest.releases.length)}. При отмене они вернутся в резерв. Ручные назначения сохранятся.</p>
+      <p className="text-sm">{hasMoves ? "Перенесённые выпуски вернутся на прежние места, новые — в резерв."
+        : "Все выпуски последнего автозаполнения вернутся в резерв. Ручные назначения сохранятся."}</p>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {confirm ? <>
           <Button disabled={pending} variant="ghost" onClick={() => setConfirm(false)}>Назад</Button>
-          <Button disabled={pending} onClick={() => void undo()}>{pending ? "Возвращаем…" : "Вернуть в резерв"}</Button>
+          <Button disabled={pending} onClick={() => void undo()}>{pending ? "Возвращаем…" : hasMoves ? "Восстановить график" : "Вернуть в резерв"}</Button>
         </> : <Button variant="outline" onClick={() => setConfirm(true)}>Отменить пересчёт</Button>}
       </div>
     </div>}
@@ -88,7 +90,7 @@ export function ScheduleHistoryDialog({ userId, week, platformName, onClose, onU
         <ul className="mt-3 space-y-3">
           {event.releases.map((release) => <li key={release.id} className="break-words">
             <p className="font-medium">{release.title}</p>
-            <p className="muted text-sm">{day(release.date)}, {release.time.slice(0, 5)} · {label(release)}</p>
+            <p className="muted text-sm">{release.origin && `${day(release.origin.date)}, ${release.origin.time.slice(0, 5)} → `}{day(release.date)}, {release.time.slice(0, 5)} · {label(release)}</p>
           </li>)}
         </ul>
       </details>;
