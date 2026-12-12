@@ -14,6 +14,7 @@ declare
   monday date := date_trunc('week', (now() at time zone 'Europe/Moscow')::date)::date + 7;
   batch jsonb;
   result jsonb;
+  last_batch uuid;
 begin
   if has_function_privilege('anon', 'public.apply_schedule_autofill(date,integer,jsonb)', 'execute') then
     raise exception 'Anon can apply autofill';
@@ -86,6 +87,47 @@ begin
     (select count(*) from public.publications where id in (first_release,second_release) and revision=1) <> 2
   then raise exception 'Repeated request changed the schedule'; end if;
 
+  if has_function_privilege('anon','public.undo_schedule_autofill(date,uuid)','execute')
+    or has_table_privilege('authenticated','public.schedule_autofill_history','insert') then
+    raise exception 'History permissions are too broad'; end if;
+  select id into strict last_batch from public.schedule_autofill_history where workspace_id=ws;
+  perform set_config('request.jwt.claim.sub',other_owner::text,true);
+  if exists(select from public.schedule_autofill_history where id=last_batch) then raise exception 'History leaked'; end if;
+  begin
+    perform public.undo_schedule_autofill(monday,last_batch);
+    raise exception 'Foreign undo allowed';
+  exception when sqlstate 'PT403' then null; end;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  begin
+    update public.publications set is_pinned=true, revision=2 where id=second_release;
+    perform public.undo_schedule_autofill(monday,last_batch);
+    raise exception 'Pinned undo allowed';
+  exception when sqlstate 'PT412' then if sqlerrm <> 'pinned' then raise; end if; end;
+  begin
+    update public.publications set scheduled_on=monday+3, revision=2 where id=second_release;
+    perform public.undo_schedule_autofill(monday,last_batch);
+    raise exception 'Moved undo allowed';
+  exception when sqlstate 'PT412' then if sqlerrm <> 'moved' then raise; end if; end;
+  begin
+    update public.publications set revision=2 where id=second_release;
+    perform public.undo_schedule_autofill(monday,last_batch);
+    raise exception 'Stale undo allowed';
+  exception when sqlstate 'PT412' then if sqlerrm <> 'changed' then raise; end if; end;
+  -- Roll back this successful branch to exercise the published conflict below.
+  begin
+    result := public.undo_schedule_autofill(monday,last_batch);
+    if jsonb_array_length(result) <> 2 or
+      (select count(*) from public.publications where id in (first_release,second_release) and status='reserve'
+        and scheduled_on is null and schedule_slot is null and scheduled_time is null and revision=2) <> 2
+      or not exists(select from public.schedule_autofill_history where reverses=last_batch)
+      then raise exception 'Undo incomplete'; end if;
+    begin
+      perform public.undo_schedule_autofill(monday,last_batch);
+      raise exception 'Double undo allowed';
+    exception when sqlstate 'PT412' then if sqlerrm <> 'history_changed' then raise; end if; end;
+    raise sqlstate 'ZX001';
+  exception when sqlstate 'ZX001' then null; end;
+
   update public.publications set is_pinned=true, revision=2 where id=first_release and revision=1;
   perform public.move_publication_group(jsonb_build_object('templateRevision',0,
     'target',jsonb_build_object('date',monday+2,'slot','wed-video'),
@@ -96,6 +138,12 @@ begin
   update public.publications set status='published', published_on=monday+2, revision=4 where id=first_release and revision=3;
   if not exists (select from public.publications where id=first_release and status='published' and not is_pinned)
     then raise exception 'A published release retained its pin'; end if;
+  begin
+    perform public.undo_schedule_autofill(monday,last_batch);
+    raise exception 'Published undo allowed';
+  exception when sqlstate 'PT412' then if sqlerrm <> 'published' then raise; end if; end;
+  if not exists(select from public.publications where id=second_release and revision=1 and status='scheduled')
+    then raise exception 'Partial undo'; end if;
 end;
 $$;
 

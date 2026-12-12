@@ -1,7 +1,7 @@
 "use client";
 
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, History, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -23,6 +23,7 @@ import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import type { ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleAutofillDialog } from "./schedule-autofill-dialog";
+import { ScheduleHistoryDialog } from "./schedule-history-dialog";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
@@ -132,6 +133,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [dragFilterNote, setDragFilterNote] = useState(false);
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [autofill, setAutofill] = useState(false);
   const [message, setMessage] = useState<ScheduleMessage>();
   const [jumpTarget, setJumpTarget] = useState<SlotReference>();
@@ -816,6 +818,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
           {weekEnd >= today && <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill(true)}>
             Заполнить из резерва
           </Button>}
+          <IconButton icon={History} label="История автозаполнения" variant="outline" aria-haspopup="dialog"
+            disabled={busy || Boolean(moving)} onClick={() => setHistoryOpen(true)} />
           <Button variant="outline" disabled={busy} onClick={() => setRegistration({})}>
             <Check size={16} aria-hidden="true" /> Отметить внеплановую публикацию
           </Button>
@@ -1111,6 +1115,14 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </Button>
       </div>
     </dialog>
+    {historyOpen && <ScheduleHistoryDialog key={start} userId={userId} week={start} platformName={platformName}
+      onClose={() => setHistoryOpen(false)} onUndone={(saved) => {
+        setHistoryOpen(false);
+        setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
+        applyFilter("all");
+        setMessage({ text: "Пересчёт отменён. В резерв возвращено " + releaseCountLabel(saved.length) + "." });
+        router.refresh();
+      }} />}
     {autofill && <ScheduleAutofillDialog userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved) => {
       setAutofill(false);
       setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));

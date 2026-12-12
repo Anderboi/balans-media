@@ -86,6 +86,73 @@ export async function applyScheduleAutofill(userId: string, input: unknown): Pro
   }
 }
 
+export type AutofillEvent = {
+  id: string;
+  created_at: string;
+  reverses: string | null;
+  releases: {
+    id: string; title: string; platform: string; method: Publication["publication_method"];
+    date: string; time: string;
+  }[] | null;
+};
+
+export async function readAutofillHistory(userId: string, input: unknown): Promise<{ data: AutofillEvent[] } | { error: string }> {
+  const week = autofillWeek.safeParse(input);
+  if (!week.success) return { error: "Выберите неделю." };
+  const client = await clientFor(userId);
+  if (!client) return { error: "Войдите снова." };
+  const unavailable = "Не удалось открыть историю. Попробуйте ещё раз.";
+  try {
+    const { id } = await publicationWorkspace(client, userId);
+    if (!id) return { error: "Рабочая область недоступна." };
+    const { data, error } = await client.from("schedule_autofill_history")
+      .select("id,created_at,reverses,releases").eq("workspace_id", id).eq("week_start", week.data)
+      .order("seq", { ascending: false }).limit(20).returns<AutofillEvent[]>();
+    if (error) return { error: ["PGRST205", "42P01"].includes(error.code)
+      ? "История станет доступна после обновления базы." : unavailable };
+    return { data };
+  } catch {
+    return { error: unavailable };
+  }
+}
+
+const undoReasons = new Map([
+  ["published", "выпуск уже опубликован"],
+  ["reserve", "выпуск уже вернули в резерв"],
+  ["pinned", "выпуск закреплён"],
+  ["moved", "выпуск перенесён"],
+  ["missing", "выпуск удалён"],
+  ["changed", "выпуск изменён после пересчёта"],
+]);
+
+export async function undoScheduleAutofill(userId: string, input: unknown): Promise<
+  { data: Publication[] } | { error: string; releaseId?: string }
+> {
+  const request = z.strictObject({ week: autofillWeek, id: z.uuid() }).safeParse(input);
+  if (!request.success) return { error: "Откройте историю заново." };
+  const client = await clientFor(userId);
+  if (!client) return { error: "Войдите снова." };
+  const unknown = "Не удалось подтвердить отмену. Обновите график и проверьте историю.";
+  try {
+    const { data, error } = await client.rpc("undo_schedule_autofill", {
+      target_week: request.data.week, batch_id: request.data.id,
+    });
+    if (error) {
+      const reason = undoReasons.get(error.message);
+      if (reason) return { error: reason, releaseId: error.details };
+      return { error: error.message === "history_changed" ? "История изменилась. Откройте её заново." : unknown };
+    }
+    if (!Array.isArray(data) || !data.length) return { error: unknown };
+    const saved = data as Publication[];
+    revalidatePath("/");
+    revalidatePath("/schedule");
+    for (const itemId of new Set(saved.map(({ item_id }) => item_id))) revalidatePath(`/studio/${itemId}`);
+    return { data: saved };
+  } catch {
+    return { error: unknown };
+  }
+}
+
 export async function scheduleReadyVideo(userId: string, input: unknown): Promise<{ itemId: string } | { error: string }> {
   const request = readyVideoSchema.safeParse(input);
   if (!request.success) return { error: "Проверьте название ролика и выбранные площадки." };
