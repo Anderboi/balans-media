@@ -25,11 +25,11 @@ const icons: Record<Section, LucideIcon> = {
   media: Images, archive: Archive, settings: Settings,
 };
 
-const dateFormatter = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Moscow", weekday: "long", day: "numeric", month: "long",
+const dateFormatter = (timeZone: string) => new Intl.DateTimeFormat("ru-RU", {
+  timeZone, weekday: "long", day: "numeric", month: "long",
 });
-const noteDateFormatter = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Moscow", day: "numeric", month: "short",
+const noteDateFormatter = (timeZone: string) => new Intl.DateTimeFormat("ru-RU", {
+  timeZone, day: "numeric", month: "short",
 });
 
 function subscribeDate(onChange: () => void) {
@@ -68,8 +68,8 @@ function Sidebar({ section, signedIn }: { section: Section; signedIn: boolean })
   );
 }
 
-function IdeaList({ ideas, showStudio = false, edit, remove }: {
-  ideas: Idea[]; showStudio?: boolean; edit?: (idea: Idea) => void; remove?: (idea: Idea) => void;
+function IdeaList({ ideas, zone = "Europe/Moscow", showStudio = false, edit, remove }: {
+  ideas: Idea[]; zone?: string; showStudio?: boolean; edit?: (idea: Idea) => void; remove?: (idea: Idea) => void;
 }) {
   return (
     <ul className="idea-list">
@@ -79,7 +79,7 @@ function IdeaList({ ideas, showStudio = false, edit, remove }: {
             <summary>
               <Lightbulb size={18} />
               <strong>{idea.title}</strong>
-              <time dateTime={idea.createdAt}>{noteDateFormatter.format(new Date(idea.createdAt))}</time>
+              <time dateTime={idea.createdAt}>{noteDateFormatter(zone).format(new Date(idea.createdAt))}</time>
               <ChevronDown size={16} />
             </summary>
             {idea.note ? <p>{idea.note}</p> : <p className="muted">Заметка пуста.</p>}
@@ -111,10 +111,10 @@ const upcomingSections = {
   studio: ["Studio доступна после подключения Supabase.", "Войдите, чтобы создавать материалы и сохранять их в рабочей области."],
   media: ["Медиатека доступна после входа.", "Войдите в рабочую область для доступа к локальным файлам."],
   archive: ["Архив появится после подключения публикаций.", "Здесь будут опубликованные материалы и ссылки на них."],
-  settings: ["Настройки рабочего пространства находятся в разработке.", "Здесь можно будет настроить площадки и расписание."],
+  settings: ["Настройки доступны после входа.", "Войдите в рабочую область, чтобы настроить Studio и график."],
 };
 
-type CloudWorkspace = { userId: string; ideas: Idea[]; failed: boolean; knownIdeaIds?: string[] };
+type CloudWorkspace = { settings?: import("@/lib/workspace-settings").Preferences; userId: string; ideas: Idea[]; failed: boolean; knownIdeaIds?: string[] };
 
 export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, wide, pageAction, drafts, releases }: {
   section: Section;
@@ -138,7 +138,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
   const [removeError, setRemoveError] = useState("");
   const announcement = useRef<HTMLParagraphElement>(null);
   const rawIdeas = useSyncExternalStore(subscribeIdeas, snapshotIdeas, () => undefined);
-  const today = useSyncExternalStore(subscribeDate, () => dateFormatter.format(new Date()), () => "");
+  const today = useSyncExternalStore(subscribeDate, () => dateFormatter(cloud?.settings?.zone ?? "Europe/Moscow").format(new Date()), () => "");
   useEffect(() => {
     if (!releases) return;
     const checkDate = () => {
@@ -234,7 +234,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
                   {failed
                     ? <EmptyRow icon={CircleHelp}>Не удалось прочитать сохранённые идеи.</EmptyRow>
                     : ideas.length
-                      ? <IdeaList ideas={ideas.slice(0, 3)} />
+                      ? <IdeaList zone={cloud?.settings?.zone} ideas={ideas.slice(0, 3)} />
                       : <EmptyRow icon={Lightbulb}>Здесь появятся ваши заметки.</EmptyRow>}
                 </section>
             </TodayDesk>
@@ -249,7 +249,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
               {failed
                 ? <EmptyRow icon={CircleHelp}>Не удалось прочитать сохранённые идеи.</EmptyRow>
                 : ideas.length
-                  ? <IdeaList ideas={ideas} showStudio={Boolean(cloud)} edit={openIdea} remove={askToRemove} />
+                  ? <IdeaList zone={cloud?.settings?.zone} ideas={ideas} showStudio={Boolean(cloud)} edit={openIdea} remove={askToRemove} />
                   : <EmptyRow icon={Lightbulb}>Добавьте первую идею, чтобы вернуться к ней позже.</EmptyRow>}
             </section>
           )}
@@ -262,7 +262,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
           )}
           <p className="sr-only" ref={announcement} role="status" />
           {canAddIdea && (
-            <IdeaDialog dialogRef={dialogRef} cloudUserId={cloud?.userId} editing={editing} onClose={() => setEditing(undefined)} onSaved={() => {
+            <IdeaDialog categories={cloud?.settings?.categories} dialogRef={dialogRef} cloudUserId={cloud?.userId} editing={editing} onClose={() => setEditing(undefined)} onSaved={() => {
               if (cloud) router.refresh();
               if (announcement.current) announcement.current.textContent = "Идея сохранена.";
             }} />

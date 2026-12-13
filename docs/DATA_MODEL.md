@@ -68,3 +68,7 @@
 - `payload.target` и `payload.templateRevision` обязательны как ключи. `target = null` — явный возврат в резерв; отсутствующий `target` — `invalid_request`, а не возврат.
 - Revision и templateRevision с переполнением, невалидные календарные даты, отсутствующие поля и некорректные UUID возвращают структурированный `invalid_request`, а не `22003`/`22008`.
 - `unique_violation` различается по имени ограничения: occupied-slot индексы → `position_occupied` с площадкой; active-method индексы → `active_method_conflict`; неизвестное ограничение → `unique_conflict` без выдуманной площадки.
+
+### Настройки рабочего пространства
+
+Миграция 20261213120000_workspace_settings.sql добавляет в workspaces поля preferences (jsonb с channels и categories) и preferences_revision (integer от 0). Функция save_workspace_settings атомарно меняет их и time_zone у владельца auth.uid() при совпадении ревизии. Результат null означает конфликт или отсутствие строки. Чтение ограничивает действующая RLS. Прямой UPDATE не предоставляется. Поле account содержит подпись аккаунта. Файлы, ссылки на локальные папки и учётные данные соцсетей в preferences не сохраняются.

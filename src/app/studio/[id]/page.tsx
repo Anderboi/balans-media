@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { readSettings } from "@/lib/supabase/settings";
+import { defaults, studioPlatforms } from "@/lib/workspace-settings";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { MaterialEditor } from "@/components/studio/material-editor";
@@ -28,7 +30,8 @@ export default async function MaterialPage({ params, searchParams }: {
   const item = await readMaterial(supabase, workspace, id.data);
   if (!item) notFound();
   const [platforms, variants, { publications, publishedPlatforms }, packageInfo, idea] = await Promise.all([
-    readPlatforms(supabase), readVariants(supabase, workspace, item.id),
+    Promise.all([readPlatforms(supabase), readSettings(supabase, identity.id).catch(() => ({ settings: defaults }))])
+      .then(([rows, preferences]) => studioPlatforms(rows, preferences.settings)), readVariants(supabase, workspace, item.id),
     readMaterialPublications(supabase, workspace, item.id),
     item.package_id ? supabase.from("content_packages").select("id,title,folder_name").eq("workspace_id", workspace)
       .eq("id", item.package_id).maybeSingle<StudioPackage>() : null,

@@ -11,8 +11,8 @@ type ScheduleEditingValue = {
 
 const ScheduleEditingContext = createContext<ScheduleEditingValue | null>(null);
 
-export function ScheduleEditingProvider({ children }: { children: ReactNode }) {
-  const [editing, setEditing] = useState(false);
+export function ScheduleEditingProvider({ children, initialEditing = false }: { children: ReactNode; initialEditing?: boolean }) {
+  const [editing, setEditing] = useState(initialEditing);
   const [busy, setBusy] = useState(false);
   return <ScheduleEditingContext.Provider value={{ editing, setEditing, busy, setBusy }}>
     {children}

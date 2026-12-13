@@ -1,3 +1,6 @@
+import { useContext } from "react";
+import { ScheduleZone } from "./zone";
+import { zoneLabel } from "@/lib/workspace-settings";
 import { Check, GripVertical } from "lucide-react";
 import Link from "next/link";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
@@ -30,6 +33,7 @@ type SchedulePublicationCardProps = {
 export function SchedulePublicationCard({
   entry, variant, dragRef, handleRef, isDragging, disabled, actions, showCategory,
 }: SchedulePublicationCardProps) {
+  const zone = zoneLabel(useContext(ScheduleZone));
   const category = scheduleEntryCategory(entry);
   const badge = scheduleCategoryBadge(entry.material.title, entry.material.format, category, formats[entry.material.format]);
   const platformLabel = publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label);
@@ -100,7 +104,7 @@ export function SchedulePublicationCard({
     </li>;
   }
 
-  const time = entry.scheduled_time ? `${entry.scheduled_time.slice(0, 5)} МСК` : null;
+  const time = entry.scheduled_time ? `${entry.scheduled_time.slice(0, 5)} ${zone}` : null;
   return <li ref={dragRef} data-dragging={isDragging || undefined}
     className={cn("rounded-control border border-border bg-background/60 p-2.5", isDragging && "opacity-0")}>
     <div className="flex items-start gap-2">

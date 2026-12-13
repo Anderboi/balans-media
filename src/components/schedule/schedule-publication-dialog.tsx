@@ -1,5 +1,6 @@
 "use client";
 
+import { Zone } from "./zone";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { registerPublishedMaterial } from "@/app/studio/direct-publication-actions";
@@ -135,7 +136,7 @@ export function SchedulePublicationDialog({ userId, today, target, platforms, on
       <p className="text-xs font-medium text-muted-foreground">По плану</p>
       <p className="mt-0.5 break-words text-sm font-medium">{target.slot.title}</p>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        {formats[format]} · {displayDate(target.date, { day: "numeric", month: "long" })}, {target.slot.time} МСК
+        {formats[format]} · {displayDate(target.date, { day: "numeric", month: "long" })}, {target.slot.time} <Zone />
       </p>
     </div> : <p className="mt-2 text-sm text-muted-foreground">Внеплановая публикация</p>}
     <form className="mt-4" onSubmit={(event) => void submit(event)}>

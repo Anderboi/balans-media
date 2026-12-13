@@ -1,5 +1,8 @@
 "use client";
 
+import { useContext } from "react";
+import { ScheduleZone } from "./zone";
+import { zoneLabel } from "@/lib/workspace-settings";
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
 import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, History, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import Link from "next/link";
@@ -107,6 +110,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   /** Test seam for controlled previews; production uses the atomic server action. */
   moveGroup?: MoveGroup;
 }) {
+  const zone = zoneLabel(useContext(ScheduleZone));
   const router = useRouter();
   const [savedTemplate, setSavedTemplate] = useState<Template>();
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
@@ -606,7 +610,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   }
 
   function placementTime(target: ScheduleTarget) {
-    return displayDate(target.date, shortDate) + " · " + target.slot.time + " МСК";
+    return displayDate(target.date, shortDate) + " · " + target.slot.time + " " + zone;
   }
 
   function reportPlacement(text: string, labels: string[], target?: ScheduleTarget) {
@@ -811,7 +815,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
             <h2 id="schedule-week" className="break-words font-serif text-2xl font-normal leading-tight text-foreground">
               {displayDate(editing ? editFrom : start, shortDate)} — {displayDate(shiftDate(editing ? editFrom : start, 6), { ...shortDate, year: "numeric" })}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">Часовой пояс · Москва (МСК)</p>
+            <p className="mt-1 text-sm text-muted-foreground">Часовой пояс · {zone}</p>
             {!editing && !failed && <p className="mt-0.5 text-xs text-muted-foreground">
               {currentTemplate.effectiveFrom
                 ? `Версия шаблона с ${displayDate(currentTemplate.effectiveFrom, { day: "numeric", month: "long", year: "numeric" })}`
@@ -1038,7 +1042,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     {(picker || assigningTarget) && <SchedulePlanningDialog id="schedule-planning"
       title={picker ? (picker.isMove ? "Перенести в другой слот" : "Выбрать слот") : "Назначить из резерва"}
       description={picker ? pickerTitle : assigningTarget
-        ? `${assigningTarget.slot.title} · ${displayDate(assigningTarget.date, shortDate)} · ${assigningTarget.slot.time} МСК`
+        ? `${assigningTarget.slot.title} · ${displayDate(assigningTarget.date, shortDate)} · ${assigningTarget.slot.time} ${zone}`
         : undefined}
       busy={busy} onClose={dismissPlanning}
       footer={<>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Zone } from "./zone";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { scheduleReadyVideo } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
@@ -65,7 +66,7 @@ export function ScheduleReadyVideoDialog({ userId, target, onClose, onSaved }: {
     onCancel={(event) => { if (pending.current) event.preventDefault(); }} onClose={onClose}>
     <div className="dialog-heading"><h2 id="ready-video-heading">Добавить готовый ролик</h2></div>
     <p className="mt-2 text-sm text-muted-foreground">
-      {target.slot.title} · {displayDate(target.date, { day: "numeric", month: "long" })}, {target.slot.time} МСК
+      {target.slot.title} · {displayDate(target.date, { day: "numeric", month: "long" })}, {target.slot.time} <Zone />
     </p>
     <form className="mt-4" onSubmit={(event) => void submit(event)}>
       <fieldset disabled={saving} className="grid gap-4">

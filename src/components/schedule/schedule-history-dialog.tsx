@@ -1,5 +1,8 @@
 "use client";
 
+import { useContext } from "react";
+import { ScheduleZone } from "./zone";
+import { zoneLabel } from "@/lib/workspace-settings";
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { readAutofillHistory, undoScheduleAutofill, type AutofillEvent } from "@/app/studio/schedule-actions";
@@ -9,15 +12,17 @@ import { publicationLabel } from "@/lib/publication-methods";
 import { displayDate, shiftDate, type Publication } from "@/lib/publications";
 import { releaseCountLabel } from "@/lib/schedule-grouping";
 
-const eventTime = new Intl.DateTimeFormat("ru-RU", {
-  timeZone: "Europe/Moscow", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
-});
 const day = (date: string) => displayDate(date, { day: "numeric", month: "short" });
 
 export function ScheduleHistoryDialog({ userId, week, platformName, onClose, onUndone }: {
   userId: string; week: string; platformName: (key: string) => string;
   onClose: () => void; onUndone: (saved: Publication[]) => void;
 }) {
+  const timeZone = useContext(ScheduleZone);
+  const zone = zoneLabel(timeZone);
+  const eventTime = new Intl.DateTimeFormat("ru-RU", {
+    timeZone, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
+  });
   const dialog = useRef<HTMLDialogElement>(null);
   const [events, setEvents] = useState<AutofillEvent[]>();
   const [error, setError] = useState("");
@@ -62,7 +67,7 @@ export function ScheduleHistoryDialog({ userId, week, platformName, onClose, onU
     <header className="flex items-start justify-between gap-2">
       <div>
         <h2 id="history-heading" className="text-xl font-semibold">История автозаполнения</h2>
-        <p className="muted mt-1">{day(week)} — {day(shiftDate(week, 6))} · МСК</p>
+        <p className="muted mt-1">{day(week)} — {day(shiftDate(week, 6))} · {zone}</p>
       </div>
       <IconButton label="Закрыть" icon={X} variant="ghost" disabled={pending} onClick={onClose} />
     </header>

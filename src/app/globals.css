@@ -762,3 +762,47 @@ video.montage-player { max-height: 56vh; }
 }
 .media-drop-overlay svg { color: var(--terra); }
 .media-drop-overlay strong { font-size: clamp(20px, 3vw, 32px); font-weight: 500; color: var(--foreground); }
+
+.settings-panel { max-width: 820px; display: grid; grid-template-columns: minmax(0,1fr); gap: 18px; }
+.settings-panel nav { display: flex; gap: 4px; padding: 4px; background: var(--muted); border-radius: 15px; }
+.settings-panel nav button, .settings-chip {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 8px 13px; min-height: 40px; font-size: 14px; line-height: 1.25; border-radius: 11px;
+}
+.settings-panel nav button { flex: 1; color: var(--muted-foreground); }
+.settings-panel button:not(:disabled), .settings-panel summary { cursor: pointer; }
+.settings-panel nav button[aria-pressed=true] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 4px #201f1b14; }
+.settings-card, .settings-panel .folder-settings {
+  display: grid; min-width: 0; gap: 12px; padding: clamp(16px,3vw,28px);
+  border: 1px solid var(--border); background: var(--card); border-radius: 18px; max-width: none;
+}
+.settings-panel .section-heading { padding: 0; margin: 0; }
+.settings-panel h2 { font-size: 20px; font-weight: 550; }
+.settings-panel section > p, .settings-channel small { color: var(--muted-foreground); font-size: 14px; line-height: 1.5; }
+.settings-panel section a { display: inline-flex; align-items: center; gap: 6px; color: var(--terra); width: fit-content; font-weight: 500; }
+.settings-panel a:hover { text-decoration: underline; }
+.settings-channel { border-top: 1px solid var(--border); position: relative; padding-top: 12px; }
+.settings-channel summary { display: flex; gap: 10px; align-items: center; list-style: none; padding-right: 62px; min-height: 54px; overflow-wrap: anywhere; }
+.settings-channel summary::-webkit-details-marker { display: none; }
+.settings-channel summary > svg { flex: none; color: var(--muted-foreground); }
+.settings-channel details[open] summary > svg { transform: rotate(90deg); }
+.settings-channel small { display: block; }
+.settings-channel fieldset { display: grid; min-width: 0; margin: 14px 0 8px 26px; gap: 12px; font-size: 14px; }
+.settings-input { border: 1px solid var(--border); border-radius: 10px; background: var(--background); min-width: 0; width: 100%; padding: 10px 12px; font-size: 16px; }
+.settings-channel label input { display: block; margin-top: 6px; }
+.settings-chip { background: var(--muted); overflow-wrap: anywhere; }
+.settings-chip[aria-pressed=true] { background: var(--content-video); color: var(--content-video-foreground); }
+span.settings-chip { padding-block: 0; padding-right: 0; }
+.settings-switch { position: absolute; right: 0; top: 17px; width: 48px; height: 44px; }
+.settings-switch::before, .settings-switch::after { content: ""; position: absolute; border-radius: 20px; }
+.settings-switch::before { inset: 8px 0; background: var(--neutral-control); }
+.settings-switch::after { width: 22px; height: 22px; top: 11px; left: 3px; background: white; }
+.settings-switch[aria-checked=true]::before { background: var(--content-video-foreground); }
+.settings-switch[aria-checked=true]::after { left: 23px; }
+.settings-panel footer { position: sticky; z-index: 3; bottom: 12px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-radius: 16px; border: 1px solid var(--border); background: var(--card); box-shadow: 0 6px 24px #201f1b16; }
+.settings-panel footer span { font-size: 14px; margin-right: auto; }
+@media (max-width: 600px) {
+  .settings-panel nav button { flex-direction: column; font-size: 12px; padding-inline: 4px; }
+  .settings-channel fieldset { margin-left: 0; }
+  .settings-panel footer span { width: 100%; }
+}

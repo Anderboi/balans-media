@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { contentPath, folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
 import { displayDate, httpsLinkSchema, type Publication } from "@/lib/publications";
+import { accountLabel, offered } from "@/lib/workspace-settings";
 import { publicationLabel, publicationMethodsForFormat } from "@/lib/publication-methods";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { documentFromNote, formats, type Format, type Platform, type Readiness, type StudioItem, type StudioVariant } from "@/lib/studio";
@@ -181,7 +182,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const entriesByPlatform = new Map(publications.filter(({ platform_key }) => !removedPlatforms.has(platform_key))
     .map((entry) => [entry.platform_key, entry]));
   const visiblePlatforms = platforms.filter(({ key }) => byPlatform.has(key) || chosenPlatforms.includes(key));
-  const availablePlatforms = platforms.filter(({ key }) => !byPlatform.has(key) && !chosenPlatforms.includes(key)
+  const availablePlatforms = platforms.filter((row) => offered(row, material.format)).filter(({ key }) => !byPlatform.has(key) && !chosenPlatforms.includes(key)
     && (material.format !== "video" || publicationMethodsForFormat(key, "video").length > 0));
   const isLinkedFormat = material.format === "carousel" || material.format === "video" ||
     (material.format === "article" && Boolean(material.source_url));
@@ -328,7 +329,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
             <div>
               <select ref={platformPicker} id="publication-platform" value={platformToAdd} onChange={(event) => setPlatformToAdd(event.target.value)}>
                 <option value="">Выберите площадку</option>
-                {availablePlatforms.map(({ key, label }) => <option value={key} key={key}>{label}</option>)}
+                {availablePlatforms.map((row) => <option value={row.key} key={row.key}>{accountLabel(row)}</option>)}
               </select>
               <Button type="submit" variant="outline" disabled={!platformToAdd}>Добавить</Button>
             </div>

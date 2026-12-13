@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { PublicationControl } from "./studio/publication-control";
+import { zoneLabel } from "@/lib/workspace-settings";
 import { PublicationList } from "./publication-views";
 import { publicationLabel } from "@/lib/publication-methods";
 import { displayDate, type PublicationEntry } from "@/lib/publications";
@@ -99,7 +100,7 @@ export function TodayDesk({ data, drafts, userId, children }: {
           <p className="text-success text-sm" role="status">{notice}</p>
           {data.today.length ? <ul className="mt-4">
             {data.today.map((entry) => <li className="desk-release" key={entry.id}>
-              <span className="desk-time">{entry.scheduled_time?.slice(0, 5) ?? "—"}<small>{entry.scheduled_time ? "МСК" : "Без времени"}</small></span>
+              <span className="desk-time">{entry.scheduled_time?.slice(0, 5) ?? "—"}<small>{entry.scheduled_time ? zoneLabel(data.timeZone) : "Без времени"}</small></span>
               <div className="min-w-0">
                 <Link className="break-words font-medium hover:underline" href={`/studio/${entry.item_id}?platform=${entry.platform_key}#variant-${entry.platform_key}`}>{entry.material.title}</Link>
                 <p className="muted flex flex-wrap items-center gap-1 text-sm">{entry.is_pinned && <Pin size={13} aria-label="Закреплено" />}
@@ -138,7 +139,7 @@ export function TodayDesk({ data, drafts, userId, children }: {
       <Stock data={data} />
       <section className="work-section">
         <div className="section-heading"><h2>Дальше по графику</h2></div>
-        {data.upcoming.length ? <PublicationList entries={data.upcoming} date /> : <p className="muted text-sm">Будущих назначений пока нет.</p>}
+        {data.upcoming.length ? <PublicationList entries={data.upcoming} zone={zoneLabel(data.timeZone)} date /> : <p className="muted text-sm">Будущих назначений пока нет.</p>}
       </section>
     </aside>}
   </div>;

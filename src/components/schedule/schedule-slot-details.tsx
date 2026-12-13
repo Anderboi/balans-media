@@ -1,3 +1,4 @@
+import { Zone } from "./zone";
 import { Copy, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
@@ -94,11 +95,11 @@ export function ScheduleSlotDetails({
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Время публикации</dt>
-          <dd className="mt-0.5 font-mono text-foreground">{slot.time} МСК</dd>
+          <dd className="mt-0.5 font-mono text-foreground">{slot.time} <Zone /></dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Часовой пояс</dt>
-          <dd className="mt-0.5 text-foreground">Москва (МСК)</dd>
+          <dd className="mt-0.5 text-foreground"><Zone /></dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">Площадки</dt>

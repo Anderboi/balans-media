@@ -124,4 +124,4 @@ export type StudioItem = StudioItemSummary & {
   | { format: "carousel"; document: z.infer<typeof carouselDocumentSchema> | null }
 );
 export type StudioVariant = { platform_key: string; revision: number; text_body: string; hashtags: string; created_at: string };
-export type Platform = { key: string; label: string };
+export type Platform = { key: string; label: string; channel?: import("./workspace-settings.ts").Channel };

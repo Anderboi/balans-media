@@ -1,5 +1,6 @@
 "use client";
 
+import { accountLabel, offered } from "@/lib/workspace-settings";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -330,7 +331,9 @@ export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onC
         <fieldset className="import-platforms">
           <legend>Площадки для резерва</legend>
           <p className="muted">{fromDrive ? "Выберите хотя бы одну площадку." : "Выберите площадки, если хотите сразу добавить выпуски в резерв."} Выпуски можно назначить на совместимые слоты графика.</p>
-          {platforms.map(({ key, label }) => {
+          {platforms.filter((row) => offered(row, format)).map((row) => {
+            const { key } = row;
+            const label = accountLabel(row);
             const checked = selectedPlatforms.includes(key);
             const available = publicationMethodsForFormat(key, format);
             const disabled = available.length === 0;

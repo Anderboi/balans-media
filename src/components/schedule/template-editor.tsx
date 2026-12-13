@@ -1,5 +1,6 @@
 "use client";
 
+import { Zone } from "./zone";
 import { ChevronRight, MousePointerClick, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -133,7 +134,7 @@ function SlotSettings({ slot, platforms, instance, errors, onUpdate, onRemove, o
           {errors.day && <p id={errorId("day")} className={fieldErrorClass}>{errors.day}</p>}
         </div>
         <div>
-          <label htmlFor={dataFieldId(prefix, "time")} className="text-sm font-medium text-foreground">Время (МСК)</label>
+          <label htmlFor={dataFieldId(prefix, "time")} className="text-sm font-medium text-foreground">Время (<Zone />)</label>
           <input id={dataFieldId(prefix, "time")} type="time" value={slot.time} required
             aria-invalid={Boolean(errors.time)} aria-describedby={describedBy("time")}
             onChange={(event) => onUpdate({ time: event.target.value })}
@@ -428,7 +429,7 @@ export function TemplateEditor({ initial, startsOn, platforms, busy, error, save
                           <div className="flex items-start gap-2.5">
                             <time dateTime={slot.time} className="mt-1 w-11 shrink-0 font-mono text-xs font-medium text-foreground">
                               {slot.time}
-                              <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">МСК</span>
+                              <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground"><Zone /></span>
                             </time>
                             <ScheduleCategoryIcon category={category} className="size-8 rounded-control" />
                             <h4 className="min-w-0 flex-1">

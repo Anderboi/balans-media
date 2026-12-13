@@ -1,3 +1,5 @@
+import { readSettings } from "@/lib/supabase/settings";
+import { defaults, studioPlatforms } from "@/lib/workspace-settings";
 import type { Metadata } from "next";
 import { StudioNav } from "@/components/studio/studio-nav";
 import { redirect } from "next/navigation";
@@ -29,18 +31,18 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
       source.success ? readSourceIdea(supabase, workspaceId, source.data) : null,
     ]) : empty
   );
-  const data = await Promise.all([studio, readPlatforms(supabase)]).catch(() => null);
+  const data = await Promise.all([studio, readPlatforms(supabase), readSettings(supabase, identity.id).catch(() => ({ settings: defaults }))]).catch(() => null);
   if (!data) {
     return <Workspace section="studio" cloud={cloud}><StudioNav current="videos" /><p role="alert" className="studio-empty">Не удалось загрузить Studio. Обновите страницу.</p></Workspace>;
   }
-  const [[packages, items, idea], platforms] = data;
+  const [[packages, items, idea], platforms, preferences] = data;
   const titles = (a: { title: string }, b: { title: string }) => a.title.localeCompare(b.title, "ru");
   return (
     <Workspace section="studio" cloud={cloud}>
       <StudioNav current="videos" />
       {source.success && !idea && <p className="form-error" role="status">Исходная идея недоступна.</p>}
       <StudioLibrary key={mediaId ?? idea?.id ?? "standalone"} mediaId={mediaId} userId={identity.id}
-        platforms={platforms}
+        platforms={studioPlatforms(platforms, preferences.settings)}
         packages={[...packages].sort(titles)} items={items.filter((item) => query.format !== "video" || item.format === "video").sort(titles)}
         idea={idea ? { id: idea.id, title: idea.title } : null} />
     </Workspace>

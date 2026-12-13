@@ -1,5 +1,6 @@
 "use client";
 
+import { Zone } from "./zone";
 import { CalendarDays, GripVertical, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { applyScheduleAutofill, previewScheduleAutofill } from "@/app/studio/schedule-actions";
@@ -105,7 +106,7 @@ export function ScheduleAutofillDialog({ userId, week, missed = false, onClose, 
       <span className="autofill-calendar-icon"><CalendarDays size={22} aria-hidden="true" /></span>
       <div className="min-w-0">
         <h2 id="autofill-heading">{missed ? "Перенос пропущенных" : "Предложения для графика"}</h2>
-        <p>{dateLabel(week)} — {dateLabel(shiftDate(week, weeks * 7 - 1))} · МСК</p>
+        <p>{dateLabel(week)} — {dateLabel(shiftDate(week, weeks * 7 - 1))} · <Zone /></p>
       </div>
       <select className="ml-auto min-h-10 shrink-0 rounded-lg border bg-card px-2 text-sm" aria-label="Период пересчёта"
         value={weeks} disabled={applying} onChange={(event) => { setWeeks(Number(event.target.value)); refreshPreview(); }}>

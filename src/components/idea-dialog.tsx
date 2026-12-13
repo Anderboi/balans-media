@@ -10,16 +10,17 @@ import { ideaFormSchema, type Idea, type IdeaInput } from "@/lib/ideas";
 import { changeCloudIdea, createCloudIdea } from "@/app/idea-actions";
 
 export function IdeaDialog({
-  dialogRef, onSaved, cloudUserId, editing, onClose,
+  dialogRef, onSaved, categories, cloudUserId, editing, onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   onSaved: () => void;
   cloudUserId?: string;
+  categories?: string[];
   editing?: Idea;
   onClose: () => void;
 }) {
   const lastAttempt = useRef<{ input: IdeaInput; id: string } | null>(null);
-  const { register, handleSubmit, reset, clearErrors, setError, setFocus, formState } = useForm<IdeaInput>({
+  const { register, getValues, setValue, handleSubmit, reset, clearErrors, setError, setFocus, formState } = useForm<IdeaInput>({
     resolver: zodResolver(ideaFormSchema),
     defaultValues: { title: "", note: "" },
   });
@@ -101,6 +102,13 @@ export function IdeaDialog({
           aria-invalid={Boolean(errors.note)} aria-describedby={errors.note ? "idea-note-error" : undefined}
           {...register("note")}
         />
+        {Boolean(categories?.length) && <div className="flex flex-wrap gap-2" aria-label="Добавить категорию в заметку">
+          {categories?.map((name) => <Button key={name} variant="outline" disabled={isSubmitting} onClick={() => {
+            const note = getValues("note") ?? "";
+            const tag = "#" + name.replace(/\s+/g, "_");
+            if (!note.split(/\s+/).includes(tag)) setValue("note", [note, tag].filter(Boolean).join(" "), { shouldDirty: true, shouldValidate: true });
+          }}>#{name}</Button>)}
+        </div>}
         {errors.note && <p className="form-error" id="idea-note-error">{errors.note.message}</p>}
         {errors.root && <p className="form-error" role="alert">{errors.root.message}</p>}
         <div className="form-actions">

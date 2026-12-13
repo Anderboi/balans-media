@@ -1,3 +1,4 @@
+import { Zone } from "./zone";
 import { AlertTriangle, Check, ChevronRight, CircleDashed, ClipboardCheck } from "lucide-react";
 import type { ReactNode } from "react";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
@@ -51,7 +52,7 @@ export function ScheduleSlot({
     <div className="grid grid-cols-[3rem_auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 @[34rem]:grid-cols-[3.5rem_auto_minmax(0,1fr)_minmax(12rem,1.15fr)]">
       <time className="pt-0.5 font-mono text-xs font-medium text-foreground">
         {slot.time}
-        <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground">МСК</span>
+        <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground"><Zone /></span>
       </time>
       <ScheduleCategoryIcon category={category} className="size-8 rounded-control" />
       <div className="min-w-0">

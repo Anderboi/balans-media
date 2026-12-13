@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { WorkspacePage } from "@/components/workspace-page";
 import { otherSections, sections } from "@/lib/sections";
 
-type Props = { params: Promise<{ section: string }>; searchParams: Promise<{ week?: string; month?: string; platform?: string; format?: string }> };
+type Props = { params: Promise<{ section: string }>; searchParams: Promise<{ edit?: string; week?: string; month?: string; platform?: string; format?: string }> };
 
 function getSection(value: string) {
   const section = otherSections.find((section) => section === value);
@@ -16,6 +16,6 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function Page({ params, searchParams }: Props) {
   const section = getSection((await params).section);
-  const { week, month, platform, format } = await searchParams;
-  return <WorkspacePage section={section} week={week} month={month} platform={platform} format={format} />;
+  const { edit, week, month, platform, format } = await searchParams;
+  return <WorkspacePage editTemplateOnOpen={edit === "template"} section={section} week={week} month={month} platform={platform} format={format} />;
 }
