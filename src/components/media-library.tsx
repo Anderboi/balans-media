@@ -17,7 +17,7 @@ const icons = { image: Images, video: Film, audio: Music2 };
 const sizeLabel = (size: number) => size >= 1048576 ? (size / 1048576).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " МБ"
   : Math.ceil(size / 1024) + " КБ";
 
-function Preview({ item, large = false }: { item: LocalMedia; large?: boolean }) {
+export function MediaPreview({ item, large = false }: { item: LocalMedia; large?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [url, setUrl] = useState("");
   const [failed, setFailed] = useState(false);
@@ -72,7 +72,7 @@ function Details({ item, close, update }: {
       <h2 id="media-name" className="min-w-0 break-all font-medium">{item.title}</h2>
       <IconButton icon={X} label="Закрыть" variant="ghost" onClick={close} />
     </header>
-    <Preview key={version} item={item} large />
+    <MediaPreview key={version} item={item} large />
     <p className="muted my-3 break-all text-sm">{mediaTypes[item.kind]} · {sizeLabel(item.size)} · {item.source instanceof File ? "Копия в браузере" : "Ссылка на файл"}
       {item.title !== item.name && " · " + item.name}</p>
     {confirm ? <>
@@ -99,7 +99,7 @@ function Details({ item, close, update }: {
 }
 
 type Picker = {
-  accept: string; multiple?: boolean; onChoose: (sources: SlideSource[]) => void;
+  accept: string; multiple?: boolean; onChoose: (sources: SlideSource[], items: LocalMedia[]) => void;
   onComputer?: () => void; close: () => void;
 };
 
@@ -174,8 +174,9 @@ export function MediaLibrary({ userId, picker }: { userId: string; picker?: Pick
     if (!picker || busy || !selected.length) return;
     setBusy(true);
     try {
-      const sources = await Promise.all(selected.map((id) => mediaSource(items.find((item) => item.id === id)!, true)));
-      picker.onChoose(sources);
+      const chosen = selected.map((id) => items.find((item) => item.id === id)!);
+      const sources = await Promise.all(chosen.map((item) => mediaSource(item, true)));
+      picker.onChoose(sources, chosen);
       picker.close();
     } catch { setError("Файл недоступен. Проверьте разрешения или добавьте его заново."); }
     finally { setBusy(false); }
@@ -284,7 +285,7 @@ export function MediaLibrary({ userId, picker }: { userId: string; picker?: Pick
             setSelected((current) => current.includes(item.id) ? current.filter((id) => id !== item.id)
               : picker.multiple ? [...current, item.id] : [item.id]);
           }}>
-          <Preview key={item.modified} item={item} />
+          <MediaPreview key={item.modified} item={item} />
           {order >= 0 ? <span className="media-badge">{picker?.multiple ? order + 1 : <Check size={15} />}</span>
             : item.ready && <span className="media-badge">Готово</span>}
           <strong>{item.title}</strong>

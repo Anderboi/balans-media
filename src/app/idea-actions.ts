@@ -11,6 +11,7 @@ const saveFailed = "Не удалось сохранить идеи в Supabase.
 const ideaVersion = z.object({ id: z.uuid(), revision: z.number().int().min(0).max(2_147_483_646) });
 const changeIdeaSchema = z.discriminatedUnion("kind", [
   ideaFormSchema.extend({ ...ideaVersion.shape, kind: z.literal("edit") }),
+  ideaVersion.extend({ kind: z.literal("favorite"), favorite: z.boolean() }),
   ideaVersion.extend({ kind: z.literal("delete"), confirmed: z.literal(true) }),
 ]);
 
@@ -24,18 +25,22 @@ export async function changeCloudIdea(userId: string, input: unknown) {
     const workspaceId = await findWorkspace(supabase, userId);
     if (!workspaceId) return { error: sessionMissing };
     const fields = request.kind === "delete"
-      ? { title: "Удалённая идея", note: "", deleted_at: new Date().toISOString() }
-      : { title: request.title, note: request.note };
+      ? { title: "Удалённая идея", note: "", deleted_at: new Date().toISOString(), favorite: false, media_ids: [] }
+      : request.kind === "favorite" ? { favorite: request.favorite }
+      : { title: request.title, note: request.note,
+          ...(request.mediaIds !== undefined ? { media_ids: request.mediaIds } : {}) };
     const { data, error } = await supabase.from("ideas").update({ ...fields, revision: request.revision + 1 })
       .eq("workspace_id", workspaceId).eq("id", request.id).eq("revision", request.revision)
       .is("deleted_at", null).select("id").maybeSingle();
-    if (error) return { error: saveFailed };
+    if (error) return { error: error.code === "PGRST204" ? "Примените миграцию раздела «Идеи»." : saveFailed };
     if (!data) {
-      const current = await supabase.from("ideas").select("title,note,deleted_at")
+      const current = await supabase.from("ideas").select("title,note,deleted_at,favorite,media_ids")
         .eq("workspace_id", workspaceId).eq("id", request.id).maybeSingle();
       if (current.error) return { error: saveFailed };
       const alreadySaved = request.kind === "delete" ? Boolean(current.data?.deleted_at)
-        : current.data && !current.data.deleted_at && current.data.title === request.title && current.data.note === request.note;
+        : current.data && !current.data.deleted_at && (request.kind === "favorite" ? current.data.favorite === request.favorite
+          : current.data.title === request.title && current.data.note === request.note &&
+            (request.mediaIds === undefined || JSON.stringify(current.data.media_ids) === JSON.stringify(request.mediaIds)));
       if (!alreadySaved) return { error: "Идея изменилась в другой вкладке. Обновите страницу." };
     }
     for (const path of ["/", "/ideas", "/studio"]) revalidatePath(path);

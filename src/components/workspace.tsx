@@ -2,11 +2,12 @@
 
 import {
   Archive, ArrowUpRight, CalendarDays, ChevronDown, CircleHelp, Clapperboard,
-  Images, Lightbulb, LogOut, Pencil, Plus, Settings, Sun, Trash2, type LucideIcon,
+  Images, Lightbulb, LogOut, Plus, Settings, Sun, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { IdeaBoard } from "@/components/idea-board";
 import { IdeaDialog } from "@/components/idea-dialog";
 import { ImportIdeas } from "@/components/import-ideas";
 import { TodayDesk } from "@/components/today-desk";
@@ -68,13 +69,11 @@ function Sidebar({ section, signedIn }: { section: Section; signedIn: boolean })
   );
 }
 
-function IdeaList({ ideas, zone = "Europe/Moscow", showStudio = false, edit, remove }: {
-  ideas: Idea[]; zone?: string; showStudio?: boolean; edit?: (idea: Idea) => void; remove?: (idea: Idea) => void;
-}) {
+function IdeaList({ ideas, zone = "Europe/Moscow" }: { ideas: Idea[]; zone?: string }) {
   return (
     <ul className="idea-list">
       {ideas.map((idea) => (
-        <li key={idea.id} className={edit && remove ? "idea-managed-row" : undefined}>
+        <li key={idea.id}>
           <details>
             <summary>
               <Lightbulb size={18} />
@@ -83,19 +82,7 @@ function IdeaList({ ideas, zone = "Europe/Moscow", showStudio = false, edit, rem
               <ChevronDown size={16} />
             </summary>
             {idea.note ? <p>{idea.note}</p> : <p className="muted">Заметка пуста.</p>}
-            {showStudio && (
-              <Link className="section-link idea-studio-link" href={`/studio?idea=${idea.id}`}>
-                Создать в Studio <ArrowUpRight size={15} />
-              </Link>
-            )}
           </details>
-          {edit && remove && <div className="idea-row-actions">
-            <Button variant="ghost" title="Редактировать идею" aria-label={`Редактировать идею «${idea.title}»`} onClick={() => edit(idea)}>
-              <Pencil size={17} aria-hidden="true" />
-            </Button>
-            <Button variant="ghost" className="studio-delete" title="Удалить идею" aria-label={`Удалить идею «${idea.title}»`}
-              onClick={() => remove(idea)}><Trash2 size={17} aria-hidden="true" /></Button>
-          </div>}
         </li>
       ))}
     </ul>
@@ -241,7 +228,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
           )}
           {section === "ideas" && (
             <section className="work-section" aria-label="Сохранённые идеи">
-              <p className="local-notice">{cloud ? "Идеи доступны на устройствах, где вы вошли в этот аккаунт." : "Идеи хранятся в этом браузере."}</p>
+              <p className="local-notice">{cloud ? "Заметки и избранное синхронизируются. Фото и видео доступны в браузере, где вы их добавили." : "Идеи хранятся в этом браузере."}</p>
               {cloud && cloudIds && !failed && (
                 <ImportIdeas userId={cloud.userId} candidates={localIdeas.filter((idea) => !cloudIds.has(idea.id))} />
               )}
@@ -249,7 +236,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
               {failed
                 ? <EmptyRow icon={CircleHelp}>Не удалось прочитать сохранённые идеи.</EmptyRow>
                 : ideas.length
-                  ? <IdeaList zone={cloud?.settings?.zone} ideas={ideas} showStudio={Boolean(cloud)} edit={openIdea} remove={askToRemove} />
+                  ? <IdeaBoard categories={cloud?.settings?.categories} zone={cloud?.settings?.zone} ideas={ideas} user={cloud?.userId} edit={openIdea} remove={askToRemove} />
                   : <EmptyRow icon={Lightbulb}>Добавьте первую идею, чтобы вернуться к ней позже.</EmptyRow>}
             </section>
           )}

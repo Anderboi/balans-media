@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { importCloudIdeas } from "@/app/idea-actions";
 import { Button } from "@/components/ui/button";
+import { guestMedia } from "@/lib/idea-board";
+import { getLocalMedia, saveLocalMedia } from "@/lib/media-library";
 import { importBatchSize, type Idea } from "@/lib/ideas";
 
 export function ImportIdeas({ userId, candidates }: { userId: string; candidates: Idea[] }) {
@@ -17,7 +19,13 @@ export function ImportIdeas({ userId, candidates }: { userId: string; candidates
     let inserted = 0;
     try {
       for (let offset = 0; offset < candidates.length; offset += importBatchSize) {
-        const result = await importCloudIdeas(userId, candidates.slice(offset, offset + importBatchSize));
+        const batch = candidates.slice(offset, offset + importBatchSize);
+        const ids = new Set(batch.flatMap((idea) => idea.mediaIds ?? []));
+        for (const id of ids) {
+          const file = await getLocalMedia(guestMedia, id);
+          if (file && !(await getLocalMedia(userId, id))) await saveLocalMedia([{ ...file, userId }]);
+        }
+        const result = await importCloudIdeas(userId, batch);
         if (result.error) throw new Error(result.error);
         inserted += result.inserted;
       }

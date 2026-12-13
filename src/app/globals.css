@@ -852,3 +852,43 @@ span.settings-chip { padding-block: 0; padding-right: 0; }
 
 .archive-link { display: flex; align-items: center; gap: 5px; }
 .archive-link dialog { font-size: 16px; }
+
+/* Idea board */
+.idea-board { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-top: 16px; }
+.idea-tools, .idea-count, .idea-tile-top, .idea-tags, .idea-tile footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.idea-tools .schedule-search { flex: 1 1 260px; background: var(--card); min-width: 0; }
+.idea-tools select { max-width: 100%; min-width: 0; flex: 0 1 200px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px; min-height: 44px; }
+.idea-tools button { border-radius: 12px; border-color: var(--border); min-height: 44px; }
+.idea-tools button[aria-pressed=true], .idea-tags button[aria-pressed=true] { color: var(--primary-foreground); background: var(--primary); }
+.idea-count { color: var(--muted-foreground); font-size: 14px; gap: 6px 16px; }
+.idea-count a { margin-left: auto; }
+.idea-count button, .idea-count a, .idea-tile footer a { color: var(--terra); cursor: pointer; }
+.idea-count :is(button,a):hover, .idea-tile :is(a,h2 button):hover { text-decoration: underline; }
+.idea-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,292px),1fr)); gap: 16px; align-items: start; }
+.idea-tile { border: 1px solid var(--border); border-radius: 18px; background: var(--card); min-width: 0; overflow: hidden; }
+.idea-tile-body { padding: 8px 16px 10px; overflow-wrap: anywhere; }
+.idea-tile-top { justify-content: space-between; color: var(--muted-foreground); font-size: 13px; }
+.idea-tile-top button[aria-pressed=true] svg { fill: var(--terra); color: var(--terra); }
+.idea-tile h2 button { text-align: left; font-size: 19px; font-weight: 550; line-height: 1.3; cursor: pointer; }
+.idea-tile-body > p { margin-top: 6px; color: var(--muted-foreground); font-size: 15px; line-height: 1.5; }
+.idea-tile .idea-tags { margin-top: 12px; }
+.idea-tags:empty { display: none; }
+.idea-tags button { border-radius: 20px; padding: 6px 11px; background: var(--muted); color: var(--foreground); font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
+.idea-tile footer { justify-content: flex-end; gap: 2px; margin-top: 16px; padding-top: 6px; border-top: 1px solid var(--border); }
+.idea-tile footer a { display: inline-flex; align-items: center; margin-right: auto; gap: 6px; font-size: 14px; }
+.idea-dialog.idea-editor { width: min(620px,calc(100% - 24px)); }
+.idea-attachments { display: grid; min-width: 0; gap: 12px; padding: 14px; border: 1px dashed var(--neutral-control); border-radius: 14px; }
+.idea-attachments legend { padding-inline: 5px; font-size: 14px; font-weight: 500; }
+.idea-thumbs { display: grid; gap: 8px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.idea-thumb { position: relative; }
+.idea-thumb > button:first-child { width: 100%; cursor: zoom-in; display: block; }
+.idea-thumb .media-preview { aspect-ratio: 16 / 9; }
+.idea-thumbs .media-preview { border-radius: 10px; aspect-ratio: 1; overflow: hidden; }
+.idea-thumb > button + button { position: absolute; top: 3px; right: 3px; min-height: 30px; width: 30px; height: 30px; border-radius: 50%; }
+.idea-missing { flex-direction: column; padding: 10px; font-size: 12px; text-align: center; }
+@media (max-width: 720px) {
+  .idea-tools .schedule-search, .idea-tools select { flex-basis: 100%; }
+  .idea-tools button { flex: auto; padding-inline: 8px; }
+  .idea-thumbs { grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .idea-tags button { min-height: 38px; }
+}

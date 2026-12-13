@@ -41,10 +41,11 @@ function LocalStorageInfo({ user }: { user: string }) {
 
 type Snapshot = { settings: Preferences; revision: number };
 
-export function SettingsPanel({ user, initial, platforms }: {
+export function SettingsPanel({ user, initial, platforms, ideaSettings }: {
+  ideaSettings?: boolean;
   user: string; initial: Snapshot | null; platforms: Platform[];
 }) {
-  const [tab, setTab] = useState(initial ? 0 : 2);
+  const [tab, setTab] = useState(initial ? (ideaSettings ? 1 : 0) : 2);
   const [saved, setSaved] = useState(initial ?? { settings: defaults, revision: 0 });
   const [draft, setDraft] = useState(saved.settings);
   const [category, setCategory] = useState("");

@@ -4,7 +4,7 @@ import type { Idea } from "@/lib/ideas";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
-type IdeaRow = { id: string; title: string; note: string; created_at: string; revision: number; deleted_at: string | null };
+type IdeaRow = { favorite?: boolean; media_ids?: string[]; id: string; title: string; note: string; created_at: string; revision: number; deleted_at: string | null };
 
 export async function findWorkspace(supabase: Client, userId: string) {
   const { data, error } = await supabase.from("workspaces").select("id").eq("owner_id", userId).maybeSingle<{ id: string }>();
@@ -25,7 +25,7 @@ export async function ensureWorkspace(supabase: Client, userId: string) {
 
 function toIdea(row: IdeaRow) {
   return { id: row.id, title: row.title, note: row.note, createdAt: new Date(row.created_at).toISOString(),
-    revision: row.revision, deleted: Boolean(row.deleted_at) };
+    favorite: row.favorite, mediaIds: row.media_ids, revision: row.revision, deleted: Boolean(row.deleted_at) };
 }
 
 export async function listCloudIdeas(supabase: Client, userId: string, recentOnly: boolean) {
@@ -33,7 +33,7 @@ export async function listCloudIdeas(supabase: Client, userId: string, recentOnl
   if (!workspace) return [];
 
   const queryIdeas = () => supabase.from("ideas")
-    .select("id,title,note,created_at,revision,deleted_at")
+    .select("*") // Keep old workspaces readable until the idea board migration is applied.
     .eq("workspace_id", workspace);
 
   if (recentOnly) {
@@ -62,8 +62,10 @@ export async function listCloudIdeas(supabase: Client, userId: string, recentOnl
 
 export async function insertCloudIdeas(supabase: Client, userId: string, ideas: Idea[]) {
   const workspaceId = await ensureWorkspace(supabase, userId);
+  const withMetadata = ideas.some((idea) => idea.favorite || idea.mediaIds?.length);
   const { data, error } = await supabase.from("ideas")
-    .upsert(ideas.map(({ id, title, note, createdAt }) => ({
+    .upsert(ideas.map(({ id, title, note, createdAt, favorite, mediaIds }) => ({
+      ...(withMetadata ? { favorite: favorite ?? false, media_ids: mediaIds ?? [] } : {}),
       workspace_id: workspaceId, id, title, note, created_at: createdAt,
     })), { onConflict: "workspace_id,id", ignoreDuplicates: true })
     .select("id");

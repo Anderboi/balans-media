@@ -24,7 +24,7 @@ import { defaultSchedule } from "@/lib/schedule-template";
 import { calendarDate, dateInZone, shiftDate, weekStart, type PublicationEntry } from "@/lib/publications";
 import { publicationWorkspace, readPublicationEntries, readScheduleTemplate, readTodayPublications } from "@/lib/supabase/publications";
 
-export async function WorkspacePage({ archiveParams = {}, editTemplateOnOpen, section, week, month, platform, format }: { archiveParams?: ArchiveParams; editTemplateOnOpen?: boolean; section: Section; week?: string; month?: string; platform?: string; format?: string }) {
+export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemplateOnOpen, section, week, month, platform, format }: { ideaSettings?: boolean; archiveParams?: ArchiveParams; editTemplateOnOpen?: boolean; section: Section; week?: string; month?: string; platform?: string; format?: string }) {
   const supabase = await createSupabase("read");
   if (!supabase) return <Workspace section={section} />;
 
@@ -63,7 +63,7 @@ export async function WorkspacePage({ archiveParams = {}, editTemplateOnOpen, se
   if (section === "settings") {
     const platforms = await readPlatforms(supabase).catch(() => []);
     return <Workspace key={identity.id} section={section} cloud={cloud}>
-      <SettingsPanel user={identity.id} initial={preferences} platforms={platforms} />
+      <SettingsPanel ideaSettings={ideaSettings} user={identity.id} initial={preferences} platforms={platforms} />
     </Workspace>;
   }
   if (section === "archive") {
