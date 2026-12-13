@@ -3,6 +3,8 @@
 import type { JSONContent } from "@tiptap/core";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { draftPrefix, readBackups } from "@/lib/studio-drafts";
+import { useLeaveWarning, useStudioSave, type SaveState } from "./use-studio-save";
 import { inReserve } from "@/lib/schedule-preview";
 import { setStudioReadiness, removeStudioVariant, saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
 import { ArticleEditor } from "@/components/studio/article-editor";
@@ -22,13 +24,14 @@ import type { VideoAsset } from "@/lib/video/model";
 
 type VariantDraft = { text: string; hashtags: string };
 
-function VariantEditor({ userId, itemId, platform, format, initial, publication, today, retryDraft, onTyping, expanded, hasHistory, onRemove }: {
-  userId: string; itemId: string; platform: Platform; format: Format; initial?: StudioVariant;
+function VariantEditor({ writer, userId, itemId, platform, format, initial, publication, today, retryDraft, onTyping, report, expanded, hasHistory, onRemove }: {
+  writer: string; userId: string; itemId: string; platform: Platform; format: Format; initial?: StudioVariant;
   publication?: Publication; today: string; retryDraft?: VariantDraft; onTyping: (draft: VariantDraft) => void; expanded: boolean;
-  hasHistory: boolean; onRemove: () => void;
+  report: (key: string, state: SaveState) => void; hasHistory: boolean; onRemove: () => void;
 }) {
-  const [text, setText] = useState(retryDraft?.text ?? initial?.text_body ?? "");
-  const [hashtags, setHashtags] = useState(retryDraft?.hashtags ?? initial?.hashtags ?? "");
+  const [savedText, setSavedText] = useState({ text: initial?.text_body ?? "", hashtags: initial?.hashtags ?? "" });
+  const [draft, setDraft] = useState(retryDraft ?? savedText);
+  const { text, hashtags } = draft;
   // Keep the version the text was based on across unrelated server refreshes.
   const [original] = useState(initial);
   const [revision, setRevision] = useState(initial?.revision ?? 0);
@@ -36,8 +39,6 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
   const [confirmed, setEntry] = useState(publication);
   const [returning, setReturning] = useState(false);
   const entry = returning && confirmed ? inReserve(confirmed) : confirmed;
-  const [pending, setPending] = useState(false);
-  const savingVariant = useRef(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
   const removeDialog = useRef<HTMLDialogElement>(null);
   const deleting = useRef(false);
@@ -51,31 +52,33 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
     : entry?.status === "published" ? "Опубликовано" : entry?.status === "reserve" ? "В резерве"
       : !initial ? "Добавляем…" : "Без плана";
 
-  async function saveVariant(): Promise<string | null> {
-    if (!initial || savingVariant.current) return "Дождитесь окончания сохранения площадки.";
-    savingVariant.current = true;
-    setPending(true);
-    setFeedback(undefined);
-    try {
+  const autosave = useStudioSave({
+    writer, prefix: draftPrefix(userId, itemId, platform.key),
+    value: draft, confirmed: savedText, revision, restore: setDraft,
+    blocked: !initial || removing,
+    commit: async () => {
       const result = await saveStudioVariant(userId, { itemId, platform: platform.key, revision, createdAt, text, hashtags });
-      if (result.error) return result.error;
-      setRevision(revision + 1);
-      return null;
-    } catch {
-      return "Не удалось сохранить площадку. Попробуйте ещё раз.";
-    } finally {
-      savingVariant.current = false;
-      setPending(false);
-    }
-  }
+      if (!result.error) {
+        setSavedText(draft);
+        setRevision(revision + 1);
+      }
+      return result.error;
+    },
+  });
+  const { pending, dirty } = autosave;
+  useEffect(() => {
+    report(platform.key, autosave.state);
+    return () => report(platform.key, "clean");
+  }, [platform.key, report, autosave.state]);
 
-  async function save() {
-    const error = await saveVariant();
-    setFeedback(error ? { text: error, error: true } : { text: "Площадка сохранена." });
+  function change(next: VariantDraft) {
+    setDraft(next);
+    setFeedback(undefined);
+    if (!initial) onTyping(next);
   }
 
   async function remove() {
-    if (!initial || deleting.current || pending || archived || returning) return;
+    if (!initial || deleting.current || pending || dirty || archived || returning) return;
     deleting.current = true;
     setRemoving(true);
     setRemoveError("");
@@ -106,18 +109,13 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
 
   return (
     <details id={key} className="platform-details" open={expanded || !initial}>
-      <summary><strong>{label}</strong><span>{scheduleLabel}</span></summary>
+      <summary><strong>{label}</strong><span>{scheduleLabel}{autosave.error ? " · Ошибка сохранения" : dirty ? " · Сохраняем…" : autosave.state === "recover" ? " · Есть черновик" : ""}</span></summary>
       <div className="idea-form variant-form">
+        {autosave.recovery}
         <label htmlFor={`${key}-text`}>Текст публикации</label>
-        <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => {
-          setText(event.target.value);
-          if (!initial) onTyping({ text: event.target.value, hashtags });
-        }} />
+        <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => change({ text: event.target.value, hashtags })} />
         <label htmlFor={`${key}-hashtags`}>Хештеги</label>
-        <input id={`${key}-hashtags`} maxLength={1000} value={hashtags} onChange={(event) => {
-          setHashtags(event.target.value);
-          if (!initial) onTyping({ text, hashtags: event.target.value });
-        }} />
+        <input id={`${key}-hashtags`} maxLength={1000} value={hashtags} onChange={(event) => change({ text, hashtags: event.target.value })} />
         {(text || hashtags) && (
           <details className="variant-preview">
             <summary>Предпросмотр</summary>
@@ -126,16 +124,18 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
         )}
         <div className="form-actions">
           <Button variant="ghost" onClick={copy} disabled={!text && !hashtags}>Копировать</Button>
-          <Button onClick={save} disabled={pending || !initial}>{pending ? "Сохраняем…" : "Сохранить текст"}</Button>
+          {dirty && <Button onClick={autosave.save} disabled={!autosave.ready}>{pending ? "Сохраняем…" : autosave.error ? "Повторить" : "Сохранить сейчас"}</Button>}
         </div>
+        {autosave.error && <p className="form-error" role="alert">{autosave.error}</p>}
+        {autosave.warning && <p className="form-error" role="alert">{autosave.warning}</p>}
         {feedback && <p className={feedback.error ? "form-error" : "editor-feedback"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       </div>
       {initial && <PublicationControl userId={userId} itemId={itemId}
         platform={platform.key} format={format} today={today} entry={entry} onChange={setEntry}
-        disabled={pending || removing} onReturning={setReturning} />}
+        disabled={pending || dirty || removing} onReturning={setReturning} />}
       {archived ? <p className="mt-2 text-xs text-muted-foreground">У площадки есть опубликованные выпуски в архиве.</p>
         : <div className="mt-2">
-          <Button variant="ghost" className="text-destructive hover:bg-destructive/10" disabled={!initial || pending || removing || returning}
+          <Button variant="ghost" className="text-destructive hover:bg-destructive/10" disabled={!initial || pending || dirty || removing || returning || autosave.state === "recover"}
             onClick={() => {
               setRemoveError("");
               removeDialog.current?.showModal();
@@ -168,6 +168,20 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   packageTitle?: string; packageFolder?: string; ideaTitle?: string;
   videoOutput?: string; videoPreviewAsset?: VideoAsset;
 }) {
+  const [writer] = useState(() => crypto.randomUUID());
+  const [orphaned, setOrphaned] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const missing = platforms.filter(({ key }) => !variants.some((variant) => variant.platform_key === key)
+          && readBackups(localStorage, draftPrefix(userId, material.id, key), { text: "", hashtags: "" }).length);
+        setOrphaned(missing.map(({ key }) => key));
+      } catch { /* The editor displays the storage warning. */ }
+    });
+    return () => { active = false; };
+  }, [platforms, variants, userId, material.id]);
   const [draft, setDraft] = useState(() => ({
     title: material.title,
     document: material.format === "article" ? material.document : null,
@@ -177,8 +191,11 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const [saved, setSaved] = useState({ draft, revision: material.revision, status: material.status });
   const [pendingStatus, setPendingStatus] = useState<Readiness>();
   const [statusError, setStatusError] = useState("");
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [articleKey, setArticleKey] = useState(0);
+  const [states, setStates] = useState<Record<string, SaveState>>({});
+  const report = useCallback((key: string, state: SaveState) => {
+    setStates((current) => ({ ...current, [key]: state }));
+  }, []);
   const [added, setAdded] = useState<StudioVariant[]>([]);
   const [adding, setAdding] = useState("");
   const [retryDrafts, setRetryDrafts] = useState<Record<string, VariantDraft>>({});
@@ -189,7 +206,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const [platformFeedback, setPlatformFeedback] = useState("");
   const platformPicker = useRef<HTMLSelectElement>(null);
   const busy = useRef(false);
-  const dirty = saved.draft !== draft;
+
   const byPlatform = new Map(variants.filter(({ platform_key }) => !removedPlatforms.has(platform_key))
     .map((variant) => [variant.platform_key, variant]));
   for (const variant of added) byPlatform.set(variant.platform_key, variant);
@@ -244,9 +261,8 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   }
 
   async function changeReadiness(status: Readiness) {
-    if (busy.current || status === saved.status) return;
+    if (busy.current || autosave.pending || status === saved.status) return;
     busy.current = true;
-    setPending(true);
     setPendingStatus(status);
     setStatusError("");
     try {
@@ -258,55 +274,53 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
     } finally {
       busy.current = false;
       setPendingStatus(undefined);
-      setPending(false);
     }
   }
 
-  const save = useCallback(async () => {
-    if (!dirty || busy.current) return;
-    const payload = {
-      ...draft, status: saved.status, sourceUrl: draft.sourceUrl.trim() || null, id: material.id, format: material.format, revision: saved.revision,
-    };
-    busy.current = true;
-    setPending(true);
-    setError("");
-    try {
-      const result = await saveStudioMaterial(userId, payload);
-      if (result.error) setError(result.error);
-      else setSaved({ draft, status: saved.status, revision: saved.revision + 1 });
-    } catch {
-      setError(networkMessage);
-    } finally {
-      busy.current = false;
-      setPending(false);
-    }
-  }, [dirty, draft, material.format, material.id, saved.revision, saved.status, userId]);
-
-  useEffect(() => {
-    if (material.format !== "article" || !dirty || pending || error || !draft.title.trim()) return;
-    const timer = window.setTimeout(() => { void save(); }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [material.format, dirty, pending, error, draft.title, save]);
-
-  useEffect(() => {
-    if (!dirty) return;
-    function warn(event: BeforeUnloadEvent) { event.preventDefault(); }
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  const autosave = useStudioSave({
+    writer, prefix: draftPrefix(userId, material.id, "material/" + material.format),
+    value: draft, confirmed: saved.draft, revision: saved.revision,
+    blocked: !!pendingStatus,
+    invalid: draft.title.trim() ? "" : "Введите название материала.",
+    restore: (next) => {
+      setDraft(next);
+      setArticleKey((key) => key + 1);
+    },
+    commit: async () => {
+      const result = await saveStudioMaterial(userId, {
+        ...draft, status: saved.status, sourceUrl: draft.sourceUrl.trim() || null,
+        id: material.id, format: material.format, revision: saved.revision,
+      });
+      if (!result.error) setSaved({ draft, status: saved.status, revision: saved.revision + 1 });
+      return result.error;
+    },
+  });
+  const pending = autosave.pending || !!pendingStatus;
+  const all = [autosave.state, ...Object.values(states)];
+  const failed = all.includes("failed") || !!statusError || !!addError;
+  const waiting = all.includes("waiting") || all.includes("saving") || !!adding || pending;
+  const retry = Object.keys(retryDrafts).length > 0;
+  const missing = availablePlatforms.filter(({ key }) => orphaned.includes(key) || retryDrafts[key]);
+  useLeaveWarning(waiting || all.includes("failed") || retry);
+  const summary = failed ? "Не всё сохранено. Проверьте поля материала и площадки."
+    : waiting ? "Сохраняем…" : retry || missing.length || all.includes("recover") ? "Есть локальные черновики" : "Все изменения сохранены";
 
   return (
     <>
       <div className="material-context">
-        <Link href="/studio" className="section-link" onNavigate={(event) => {
-          if (dirty && !window.confirm("Выйти из редактора с несохранёнными изменениями?")) event.preventDefault();
-        }}>← К материалам</Link>
+        <Link href="/studio" className="section-link">← К материалам</Link>
         <p>{[formats[material.format], packageTitle, ideaTitle ? `Идея «${ideaTitle}»` : null].filter(Boolean).join(" · ")}</p>
-        {material.format === "video" && <Link className="section-link" href={`/studio/${material.id}/montage`}
-          onNavigate={(event) => {
-            if (dirty && !window.confirm("Выйти из редактора с несохранёнными изменениями?")) event.preventDefault();
-          }}>Монтаж →</Link>}
+        {material.format === "video" && <Link className="section-link" href={`/studio/${material.id}/montage`}>Монтаж →</Link>}
       </div>
+      <div className="material-save">
+        <p className={failed ? "form-error" : "muted"} role="status">{summary}</p>
+        {autosave.dirty && <Button onClick={autosave.save} disabled={!autosave.ready}>
+          {autosave.error ? "Повторить" : "Сохранить сейчас"}
+        </Button>}
+      </div>
+      {autosave.recovery}
+      {autosave.error && <p className="form-error" role="alert">{autosave.error}</p>}
+      {autosave.warning && <p className="form-error" role="alert">{autosave.warning}</p>}
       <div className="studio-grid material-grid">
         <section className="work-section" aria-labelledby="edit-material">
           <div className="section-heading"><h2 id="edit-material">Редактор</h2></div>
@@ -349,14 +363,12 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
             </>}
           </div>
           {material.format === "article" && (
-            <ArticleEditor initial={material.document ?? documentFromNote("")} onChange={setDocument} saveToFolder={writeArticle} />
+            <ArticleEditor key={articleKey} initial={draft.document ?? documentFromNote("")} onChange={setDocument} saveToFolder={writeArticle} />
           )}
           {material.format === "carousel" && draft.slides && (
             <div className="material-slides">
               <p className="muted">Порядок слайдов сохраняется в Studio. Файлы читаются с этого устройства.{" "}
-                <Link className="folder-inline-link" href="/settings" onNavigate={(event) => {
-                  if (dirty && !window.confirm("Выйти из редактора с несохранёнными изменениями?")) event.preventDefault();
-                }}>Настройки рабочей папки</Link>
+                <Link className="folder-inline-link" href="/settings">Настройки рабочей папки</Link>
               </p>
               <SlideList slides={draft.slides}
                 renderPreview={(slide) => <StoredSlidePreview userId={userId} itemId={material.id} slide={slide}
@@ -368,18 +380,15 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
                 }))} />
             </div>
           )}
-          <div className="material-save">
-            <p className={error ? "form-error" : "muted"} role={error ? "alert" : "status"}>
-              {error || (pending ? "Сохраняем…" : dirty ? "Есть несохранённые изменения" : statusError ? "" : "Изменения сохранены")}
-            </p>
-            <Button onClick={save} disabled={!dirty || !draft.title.trim() || pending}>Сохранить</Button>
-          </div>
         </section>
         <section className="work-section" aria-labelledby="platform-versions">
           <div className="section-heading"><h2 id="platform-versions">Публикации</h2></div>
           <p className="muted publication-intro">{material.format === "video"
             ? "Добавьте площадку и выберите способ публикации. Из резерва ролик можно назначить на слот графика."
             : "Подготовьте текст и хештеги для каждой площадки, затем выберите дату в графике. После выхода добавьте ссылку на опубликованный пост."}</p>
+          {missing.length > 0 && <p className="muted" role="status">
+            Чтобы продолжить работу с черновиком, добавьте площадку «{missing.map(accountLabel).join("», «")}».
+          </p>}
           {availablePlatforms.length > 0 && <form className="idea-form publication-add" onSubmit={(event) => {
             event.preventDefault();
             void addPlatform(platformToAdd);
@@ -393,11 +402,10 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
               <Button type="submit" variant="outline" disabled={!!adding || !platformToAdd}>Добавить</Button>
             </div>
           </form>}
-          {addError && <p className="form-error" role="alert">{addError}
-            {retryDrafts[platformToAdd] && " Текст и хештеги восстановятся при повторном добавлении площадки."}</p>}
+          {addError && <p className="form-error" role="alert">{addError}</p>}
           {platformFeedback && <p className="muted mt-2" role="status">{platformFeedback}</p>}
           {visiblePlatforms.map((platform) => (
-            <VariantEditor key={platform.key} userId={userId} itemId={material.id}
+            <VariantEditor writer={writer} report={report} key={platform.key} userId={userId} itemId={material.id}
               platform={platform} format={material.format} initial={adding === platform.key ? undefined : byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
               today={today} retryDraft={retryDrafts[platform.key]}
               onTyping={(value) => setRetryDrafts((current) => ({ ...current, [platform.key]: value }))}

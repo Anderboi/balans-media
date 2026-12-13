@@ -1,7 +1,7 @@
 import type { ZodError } from "zod";
 import type { SaveMaterial } from "./studio.ts";
 
-export const conflictMessage = "Карточка устарела: монтаж уже изменился в другой вкладке. Скопируйте введённые значения и обновите страницу.";
+export const conflictMessage = "Материал изменился в другой вкладке. Скопируйте введённые значения и обновите страницу.";
 export const networkMessage = "Нет связи с сервером. Проверьте подключение и повторите попытку.";
 export const permissionMessage = "Недостаточно прав для сохранения. Войдите снова или проверьте доступ к рабочей области.";
 export const serverMessage = "Сервер не сохранил изменения. Повторите попытку.";
