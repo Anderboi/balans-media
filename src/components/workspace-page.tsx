@@ -4,7 +4,7 @@ import { MediaLibrary } from "@/components/media-library";
 import { SettingsPanel } from "@/components/settings-panel";
 import { readSettings } from "@/lib/supabase/settings";
 import { zoneLabel } from "@/lib/workspace-settings";
-import { ScheduleZone } from "@/components/schedule/zone";
+import { ScheduleZoneProvider } from "@/components/schedule/zone";
 import { ArchiveView } from "@/components/archive-view";
 import { archiveFilters, archiveRequest, type ArchiveParams, type ArchiveResult } from "@/lib/archive";
 import { ScheduleEditingProvider } from "@/components/schedule/schedule-editing";
@@ -145,7 +145,7 @@ export async function WorkspacePage({ archiveParams = {}, editTemplateOnOpen, se
           templates={monthTemplates} entries={entries} platforms={platforms} initialFilters={filters} failed={loadFailed} />
       </ScheduleCovers>
     </Workspace>;
-    return <ScheduleZone.Provider value={zone}><ScheduleEditingProvider key={String(editTemplateOnOpen)} initialEditing={editTemplateOnOpen && !loadFailed && Boolean(platforms.length)}>
+    return <ScheduleZoneProvider value={zone}><ScheduleEditingProvider key={String(editTemplateOnOpen)} initialEditing={editTemplateOnOpen && !loadFailed && Boolean(platforms.length)}>
       <Workspace key={identity.id} section={section} cloud={cloud} wide pageSubtitle="Еженедельный ритм публикаций"
         pageAction={<ScheduleTemplateAction startsOn={editFrom} disabled={loadFailed || !platforms.length} />}>
         <ScheduleCovers userId={identity.id} sources={covers}>
@@ -153,7 +153,7 @@ export async function WorkspacePage({ archiveParams = {}, editTemplateOnOpen, se
             template={template} editFrom={editFrom} editTemplate={editTemplate} platforms={platforms} failed={loadFailed} />
         </ScheduleCovers>
       </Workspace>
-    </ScheduleEditingProvider></ScheduleZone.Provider>;
+    </ScheduleEditingProvider></ScheduleZoneProvider>;
   }
   return (
     <Workspace key={identity.id} section={section} drafts={drafts} releases={releases} cloud={cloud}>
