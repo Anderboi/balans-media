@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { pickSlideFiles, readSlideFile, storeSlideSources, supportsSlidePicker, type SlideSource } from "@/lib/carousel-files";
 import { openRootFile, relativeFilePath, resolveMediaRoot } from "@/lib/media-root";
+import { MediaPicker } from "@/components/media-library";
 import { imageAccept, isSlideFile } from "@/lib/studio-import";
 import type { CarouselSlide } from "@/lib/studio";
 
@@ -149,7 +150,8 @@ export function StoredSlidePreview({ userId, itemId, slide, onRelink }: {
       {state === "loading" && <p className="muted">Загружаем слайд…</p>}
       {state === "unavailable" && (
         <><p className="muted">{slide.relativePath ? "Файл не найден в рабочей папке." : "Файл недоступен на этом устройстве."}</p>
-          <SlideFilePicker label="Подключить файл" disabled={saving} onFiles={relink} onError={setMessage} /></>
+          <SlideFilePicker label="Подключить файл" disabled={saving} onFiles={relink} onError={setMessage} />
+          <MediaPicker userId={userId} accept={imageAccept} disabled={saving} onChoose={relink} /></>
       )}
       {message && <p className="form-error" role="alert">{message}</p>}
     </div>

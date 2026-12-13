@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { MediaPicker } from "@/components/media-library";
 import { Button } from "@/components/ui/button";
 import { localVideoExtension, videoFileAccept, videoFileTypes } from "@/lib/local-video-source";
 import { WorkspaceFolderControl, type WorkspaceFolderState } from "./workspace-folder";
@@ -14,7 +15,8 @@ type VideoPickerWindow = Window & {
   }) => Promise<FileSystemFileHandle[]>;
 };
 
-export function ImportVideoFile({ folder, video, onSelect, onError }: {
+export function ImportVideoFile({ userId, folder, video, onSelect, onError }: {
+  userId: string;
   folder: WorkspaceFolderState;
   video?: SelectedVideo;
   onSelect: (video: SelectedVideo) => void;
@@ -65,6 +67,8 @@ export function ImportVideoFile({ folder, video, onSelect, onError }: {
     <Button variant="outline" className="justify-self-start" disabled={choosing || folder.busy} onClick={() => void pick()}>
       {video ? "Выбрать другое видео" : "Выбрать видео"}
     </Button>
+    <MediaPicker userId={userId} accept={videoFileAccept} disabled={choosing || folder.busy}
+      onChoose={([source]) => select(source.file, source.handle)} />
     {video && <p className="break-all text-sm" role="status">{video.file.name}</p>}
   </div>;
 }

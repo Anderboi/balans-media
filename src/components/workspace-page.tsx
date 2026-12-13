@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { Workspace } from "@/components/workspace";
+import { MediaLibrary } from "@/components/media-library";
 import { LocalFolderSettings } from "@/components/local-folder-settings";
 import { ArchiveView } from "@/components/publication-views";
 import { ScheduleEditingProvider } from "@/components/schedule/schedule-editing";
@@ -115,7 +116,8 @@ export async function WorkspacePage({ section, week, month, platform, format }: 
   }
   return (
     <Workspace key={identity.id} section={section} drafts={drafts} releases={releases} cloud={cloud}>
-      {section === "settings" && <LocalFolderSettings account={identity.id} />}
+      {section === "media" ? <MediaLibrary userId={identity.id} />
+        : section === "settings" && <LocalFolderSettings account={identity.id} />}
     </Workspace>
   );
 }

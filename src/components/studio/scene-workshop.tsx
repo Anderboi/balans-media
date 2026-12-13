@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { saveMontage } from "@/app/studio/montage-actions";
 import { saveVideoTemplate } from "@/app/studio/template-actions";
+import { MediaPicker } from "@/components/media-library";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CaptionInputs } from "@/components/studio/caption-inputs";
 import { EditorSaveStatus } from "@/components/studio/editor-save-status";
@@ -189,9 +190,9 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     catch (error) { setFeedback(error instanceof Error ? error.message : "Не удалось выполнить операцию."); }
     finally { setBusy(false); }
   }
-  async function upload(slot: string, file: File) {
+  async function upload(slot: string, file: File, handle?: FileSystemFileHandle) {
     const asset = video
-      ? (await importVideoAssets(userId, video.itemId, "scenes", [{ file }]))[0].asset
+      ? (await importVideoAssets(userId, video.itemId, "scenes", [{ file, handle }]))[0].asset
       : await inspectVideoAsset(file, "scenes");
     const definition = mediaDefinitions(scene.layoutId)[slot];
     if (definition.landscape && (!asset.dimensions || asset.dimensions.width <= asset.dimensions.height)) {
@@ -357,6 +358,8 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
                 event.target.value = "";
                 if (file) void perform(() => upload(id, file));
               }} />
+              <MediaPicker userId={userId} accept={videoAccept("scenes")} disabled={busy}
+                onChoose={([source]) => void perform(() => upload(id, source.file, source.handle))} />
               <label className={styles.label}>Кадрирование<select value={slot.fit} onChange={(event) => {
                 const fit = event.target.value as typeof slot.fit;
                 const current = scene.motion[id] ?? "static";

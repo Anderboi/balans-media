@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { importStudioMaterial } from "@/app/studio/actions";
 import { SlideFilePicker, SlideList, SlideThumbnail } from "@/components/studio/carousel-files";
+import { MediaPicker } from "@/components/media-library";
+import { getLocalMedia, mediaAccept, mediaSource } from "@/lib/media-library";
 import { Button } from "@/components/ui/button";
 import { storeSlideSources, type SlideSource } from "@/lib/carousel-files";
 import { driveLinkSchema } from "@/lib/drive-link";
@@ -22,7 +24,8 @@ import { httpsLinkSchema } from "@/lib/publications";
 type PreparedSlide = CarouselSlide & { source: SlideSource };
 type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
 
-export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
+export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onClose }: {
+  mediaId?: string;
   userId: string; packages: StudioPackage[]; idea: { id: string; title: string } | null; platforms: Platform[]; onClose: () => void;
 }) {
   const router = useRouter();
@@ -43,7 +46,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
   const [slides, setSlides] = useState<PreparedSlide[]>([]);
   const [rootAvailable, setRootAvailable] = useState<boolean>();
   const [copyToRoot, setCopyToRoot] = useState(false);
-  const [reading, setReading] = useState(false);
+  const [reading, setReading] = useState(Boolean(mediaId));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const active = useRef(false);
@@ -66,6 +69,27 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
     }
     return () => { active = false; };
   }, [format, fromDrive, userId]);
+
+  useEffect(() => {
+    if (!mediaId) return;
+    let live = true;
+    void getLocalMedia(userId, mediaId).then(async (item) => {
+      if (!item || item.kind === "audio") throw new Error();
+      const source = await mediaSource(item);
+      if (!live) return;
+      if (item.kind === "image" && (!isSlideFile(source.file) || source.file.name.length > 255)) throw new Error();
+      setTitle((item.title === item.name ? item.name.replace(/\.[^.]+$/, "") : item.title).slice(0, 160));
+      if (item.kind === "video") {
+        setFormat("video");
+        setVideo({ id: crypto.randomUUID(), ...source });
+      } else {
+        setFormat("carousel");
+        setSlides([{ id: crypto.randomUUID(), fileName: source.file.name, source }]);
+      }
+    }).catch(() => { if (live) setError("Файл недоступен. Восстановите доступ в медиатеке или выберите файл заново."); })
+      .finally(() => { if (live) setReading(false); });
+    return () => { live = false; };
+  }, [mediaId, userId]);
 
   async function readFile(file: File | undefined) {
     if (!file) return;
@@ -252,7 +276,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
           <label htmlFor="import-video-url">HTTPS-ссылка на видео</label>
           <input id="import-video-url" type="url" placeholder="https://…" required maxLength={2048}
             value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} />
-        </> : <ImportVideoFile folder={videoFolder} video={video} onError={setError} onSelect={(selection) => {
+        </> : <ImportVideoFile userId={userId} folder={videoFolder} video={video} onError={setError} onSelect={(selection) => {
           setVideo(selection);
           setTitle((current) => current.trim() ? current : selection.file.name.replace(/\.[^.]+$/, "").slice(0, 160));
           setError("");
@@ -271,6 +295,7 @@ export function ImportMaterial({ userId, packages, idea, platforms, onClose }: {
         ) : format === "carousel" ? (
           <div className="import-slides">
             <p className="muted">Добавьте до {maxCarouselSlides} файлов JPG, PNG или WebP. Слайды из рабочей папки привязываются по их пути.</p>
+            <MediaPicker userId={userId} accept={mediaAccept.image} multiple disabled={pending} onChoose={addSlides} />
             <SlideFilePicker label="Добавить слайды" multiple disabled={pending} onFiles={addSlides} onError={setError} />
             {rootAvailable && (
               <label className="import-markdown">

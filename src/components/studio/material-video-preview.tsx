@@ -2,6 +2,8 @@ import { Film } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { MediaPicker } from "@/components/media-library";
+import { mediaAccept } from "@/lib/media-library";
 import { Button } from "@/components/ui/button";
 import { readSlideFile, removeSlideSource, storeSlideSources } from "@/lib/carousel-files";
 import { openRootFile, resolveMediaRoot } from "@/lib/media-root";
@@ -94,6 +96,7 @@ export function MaterialVideoPreview({ userId, itemId, output, localPath, asset 
       }} />
       <div className="studio-actions">
         <Button variant="outline" disabled={pending} onClick={() => input.current?.click()}>{cover ? "Заменить картинку" : "Загрузить картинку"}</Button>
+        <MediaPicker userId={userId} accept={mediaAccept.image} disabled={pending} onChoose={([source]) => void setPreview(source.file)} />
         {cover && <Button variant="ghost" disabled={pending} onClick={() => void setPreview()}>Убрать картинку</Button>}
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}

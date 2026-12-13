@@ -15,8 +15,9 @@ import { formats, readiness, studioPackageFolder, type Format, type Platform, ty
 type PackageChange = { entry: StudioPackage; kind: "rename" | "delete"; title: string };
 
 export function StudioLibrary({
-  userId, items, packages, idea, platforms,
+  userId, items, packages, idea, platforms, mediaId,
 }: {
+  mediaId?: string;
   userId: string;
   items: StudioItemSummary[];
   packages: StudioPackage[];
@@ -24,7 +25,8 @@ export function StudioLibrary({
   idea: { id: string; title: string } | null;
 }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"material" | "package" | "import" | null>(idea ? "material" : null);
+  const [mode, setMode] = useState<"material" | "package" | "import" | null>(mediaId ? "import" : idea ? "material" : null);
+  const [initialMedia, setInitialMedia] = useState(mediaId);
   const [title, setTitle] = useState(idea?.title ?? "");
   const [format, setFormat] = useState<Format>("article");
   const [sourceUrl, setSourceUrl] = useState("");
@@ -173,7 +175,7 @@ export function StudioLibrary({
             <Button disabled={pending || mode === "import"} onClick={() => open("material", "")}><Plus size={17} />Материал</Button>
           </div>
         </div>
-        {mode === "import" && <ImportMaterial userId={userId} packages={packages} idea={idea} platforms={platforms} onClose={() => setMode(null)} />}
+        {mode === "import" && <ImportMaterial mediaId={initialMedia} userId={userId} packages={packages} idea={idea} platforms={platforms} onClose={() => { setInitialMedia(undefined); setMode(null); }} />}
         {mode === "material" && (
           <form className="idea-form studio-create" onSubmit={create}>
             {idea && <p className="muted">Из идеи «{idea.title}»</p>}

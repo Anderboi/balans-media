@@ -137,12 +137,15 @@ export async function relativeFilePath(root: FileSystemDirectoryHandle, handle: 
   return path && relativeSegments(path) ? path : undefined;
 }
 
-export async function openRootFile(root: FileSystemDirectoryHandle, path: string) {
+export async function openRootHandle(root: FileSystemDirectoryHandle, path: string) {
   const segments = relativeSegments(path);
   if (!segments) throw new Error("Некорректный путь к файлу.");
   const folder = await walkDirectory(root, segments.slice(0, -1));
-  const file = await folder.getFileHandle(segments[segments.length - 1]);
-  return file.getFile();
+  return folder.getFileHandle(segments[segments.length - 1]);
+}
+
+export async function openRootFile(root: FileSystemDirectoryHandle, path: string) {
+  return (await openRootHandle(root, path)).getFile();
 }
 
 export async function saveRootFile(root: FileSystemDirectoryHandle, segments: string[], name: string, file: File | string) {

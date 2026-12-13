@@ -19,7 +19,9 @@ import { useTemplateVisibility } from "@/components/studio/use-template-visibili
 import { VideoTimeline } from "@/components/studio/video-timeline";
 import type { SlideSource } from "@/lib/carousel-files";
 import { contentPath, folderName } from "@/lib/file-layout";
-import { ensurePackageFolders, openRootFile, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
+import { MediaDialog } from "@/components/media-library";
+import { makeLocalMedia, saveLocalMedia } from "@/lib/media-library";
+import { ensurePackageFolders, openRootHandle, openRootFile, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
 import { changeSlideOrder } from "@/lib/studio-import";
 import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
@@ -122,6 +124,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const [progress, setProgress] = useState<number>();
   const [finished, setFinished] = useState<{ blob: Blob; project: VideoProject }>();
   const [resultPreview, setResultPreview] = useState<string>();
+  const [libraryMode, pick] = useState<PickMode>();
   const [plainPicker, setPlainPicker] = useState(false);
   const [materialsSafeZone, setMaterialsSafeZone] = useState(false);
   const [guideMode, setGuideMode] = useState<SafeZoneMode>("off");
@@ -373,9 +376,13 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     if (mode.role === "scenes" && !mode.slot && !mode.editorial && !mode.interior) setSelected(mode.replace ?? entries[0].asset.id);
   }
 
-  function pick(mode: PickMode) {
+  function multipleSources(mode: PickMode) {
+    return !mode.editorial && !mode.interior && !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
+  }
+
+  function pickComputer(mode: PickMode) {
     pickMode.current = mode;
-    const multiple = !mode.editorial && !mode.interior && !mode.replace && (mode.slot === "samples" || !mode.slot && mode.role === "scenes");
+    const multiple = multipleSources(mode);
     if (plainPicker || !hasVideoPicker()) {
       const input = inputRef.current;
       if (input) {
@@ -528,6 +535,10 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     <EditorSaveStatus status={autosave.status} message={autosave.message} />
     {draftCandidate && <LocalDraftBanner savedAt={draftCandidate.savedAt} draftRevision={draftCandidate.revision}
       serverRevision={storedRevision} busy={working} onRestore={restoreDraft} onDiscard={discardDraft} />}
+    {libraryMode && <MediaDialog userId={userId} accept={videoAccept(libraryMode.role)}
+      multiple={multipleSources(libraryMode)} close={() => pick(undefined)}
+      onComputer={() => pickComputer(libraryMode)}
+      onChoose={(sources) => void perform(() => addSources(libraryMode, sources))} />}
     <input ref={inputRef} type="file" hidden onChange={(event) => {
       const sources = Array.from(event.currentTarget.files ?? [], (file) => ({ file }));
       event.currentTarget.value = "";
@@ -628,6 +639,13 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
             if (!root) throw new Error("Восстановите доступ к рабочей папке в настройках.");
             setResultPreview(URL.createObjectURL(await openRootFile(root, output)));
           })}>Открыть сохранённый MP4</Button>
+          <Button variant="outline" disabled={working} onClick={() => perform(async () => {
+            const root = await resolveMediaRoot(userId, "read");
+            if (!root) throw new Error("Восстановите доступ к рабочей папке в настройках.");
+            const handle = await openRootHandle(root, output);
+            await saveLocalMedia([makeLocalMedia(userId, { handle, file: await handle.getFile() }, true, title)]);
+            report("Видео добавлено в раздел «Готовые» медиатеки.");
+          })}>В медиатеку</Button>
           {resultPreview && <video controls src={resultPreview} className="montage-player" />}
         </div>}
       </section>
