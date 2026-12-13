@@ -30,7 +30,7 @@ export function ScheduleDay({
     : visual.status === "partial" ? "bg-warning/10 text-warning"
       : "bg-muted text-muted-foreground";
   const numberClass = isToday ? "text-accent-foreground" : isPast ? "text-muted-foreground" : "text-foreground";
-  return <li>
+  return <li id={"schedule-day-" + date}>
     <Surface variant="panel" className={cn("overflow-hidden", borderClass, isPast && "bg-muted/20")}>
       <header className={cn("flex flex-wrap items-start justify-between gap-3 p-3 @lg:p-4",
         completion.complete && !isToday && "bg-success/5")}>

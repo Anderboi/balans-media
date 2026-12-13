@@ -9,6 +9,7 @@ import { releaseCountLabel, type GroupPlatform, type MaterialGroup } from "@/lib
 import { formats } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
+import { ScheduleCover } from "./schedule-cover";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleGroupCategory } from "./schedule-content-category";
@@ -72,7 +73,7 @@ export function ScheduleGroupCard({
       className={cn("w-[340px] max-w-[calc(100vw-2rem)] rounded-card border bg-card p-3 shadow-lg ring-2 ring-accent/20",
         scheduleCategorySurface(category).border)}>
       <div className="flex items-start gap-2">
-        <ScheduleCategoryIcon category={category} />
+        <ScheduleCover entry={group.releases[0]}><ScheduleCategoryIcon category={category} /></ScheduleCover>
         <div className="min-w-0 flex-1">
           <p className="publication-title">{group.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -94,7 +95,7 @@ export function ScheduleGroupCard({
       className={cn("rounded-card border border-border bg-card p-3", isDragging && "opacity-0")}>
       <div className="flex items-start gap-2">
         {handleRef && <DragHandle handleRef={handleRef} group={group} disabled={disabled} describedBy="schedule-drag-instructions" />}
-        <ScheduleCategoryIcon category={category} />
+        <ScheduleCover entry={group.releases[0]}><ScheduleCategoryIcon category={category} /></ScheduleCover>
         <div className="min-w-0 flex-1">
           <Link className="publication-title" href={`/studio/${group.itemId}`}>{group.title}</Link>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -121,7 +122,7 @@ export function ScheduleGroupCard({
     <div className="flex items-start gap-2">
       {group.movable.length > 0 && <DragHandle handleRef={handleRef} group={group} disabled={disabled}
         describedBy="schedule-drag-instructions" />}
-      <ScheduleCategoryIcon category={category} className="size-7 rounded-control" />
+      <ScheduleCover entry={group.releases[0]} className="size-7 rounded-control"><ScheduleCategoryIcon category={category} className="size-7 rounded-control" /></ScheduleCover>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"

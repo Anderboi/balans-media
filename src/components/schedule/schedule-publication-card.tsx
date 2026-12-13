@@ -8,6 +8,7 @@ import { publicationLabel } from "@/lib/publication-methods";
 import { formats } from "@/lib/studio";
 import { cn } from "@/lib/utils";
 import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
+import { ScheduleCover } from "./schedule-cover";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
 import { scheduleCategorySurface } from "./schedule-category-style";
 import { scheduleCategoryBadge, scheduleEntryCategory } from "./schedule-content-category";
@@ -42,7 +43,7 @@ export function SchedulePublicationCard({
           aria-label={`Перетащить «${entry.material.title}» · ${platformLabel}`} aria-describedby="schedule-drag-instructions">
           <GripVertical size={17} aria-hidden="true" />
         </button>
-        <ScheduleCategoryIcon category={category} />
+        <ScheduleCover entry={entry}><ScheduleCategoryIcon category={category} /></ScheduleCover>
         <div className="min-w-0 flex-1">
           <Link className="publication-title" href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -59,7 +60,7 @@ export function SchedulePublicationCard({
     return <div aria-hidden="true" data-drag-overlay
       className="w-[308px] max-w-[calc(100vw-2rem)] rounded-card border border-accent bg-card p-3 ring-2 ring-accent/20">
       <div className="flex items-start gap-2">
-        <ScheduleCategoryIcon category={category} />
+        <ScheduleCover entry={entry}><ScheduleCategoryIcon category={category} /></ScheduleCover>
         <div className="min-w-0 flex-1">
           <p className="publication-title">{entry.material.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -80,7 +81,7 @@ export function SchedulePublicationCard({
           aria-label={`Перетащить «${entry.material.title}» · ${platformLabel}`} aria-describedby="schedule-drag-instructions">
           <GripVertical size={15} aria-hidden="true" />
         </button>
-        <ScheduleCategoryIcon category={category} className="size-7 rounded-control" />
+        <ScheduleCover entry={entry} className="size-7 rounded-control"><ScheduleCategoryIcon category={category} className="size-7 rounded-control" /></ScheduleCover>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
             <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"

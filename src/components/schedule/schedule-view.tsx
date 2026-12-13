@@ -24,6 +24,8 @@ import { cn } from "@/lib/utils";
 import type { ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleAutofillDialog } from "./schedule-autofill-dialog";
 import { PublicationControl } from "@/components/studio/publication-control";
+import { ScheduleControls } from "./schedule-controls";
+import { allReleases, filteredSlots, matchesRelease, scheduleHref, type ScheduleFilters } from "@/lib/schedule-month";
 import { ScheduleHistoryDialog } from "./schedule-history-dialog";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
@@ -98,8 +100,9 @@ function DropZone({ dropId, disabled, accepts, children }: {
   return <>{children({ ref, isDropTarget })}</>;
 }
 
-export function ScheduleView({ userId, entries, start, today, failed, template, editFrom, editTemplate, platforms, moveGroup = movePublicationGroup }: {
+export function ScheduleView({ focusDate, initialFilters = allReleases, userId, entries, start, today, failed, template, editFrom, editTemplate, platforms, moveGroup = movePublicationGroup }: {
   userId: string; entries: PublicationEntry[]; start: string; today: string; failed: boolean;
+  focusDate?: string; initialFilters?: ScheduleFilters;
   template: Template; editTemplate: Template; editFrom: string; platforms: Platform[];
   /** Test seam for controlled previews; production uses the atomic server action. */
   moveGroup?: MoveGroup;
@@ -129,6 +132,8 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const [confirming, setConfirming] = useState<{ itemId: string; target: ScheduleTarget }>();
   const [confirmSelected, setConfirmSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [confirmError, setConfirmError] = useState("");
+  const [scope, setScope] = useState(initialFilters);
+  const scoped = Boolean(scope.platform || scope.format);
   const [filter, setFilter] = useState<ScheduleFilter>("all");
   const filterBeforeDrag = useRef<ScheduleFilter | undefined>(undefined);
   const [dragFilterNote, setDragFilterNote] = useState(false);
@@ -150,17 +155,18 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const reserveHeading = useRef<HTMLHeadingElement>(null);
   const latest = entries.filter(({ id }) => !removed.has(id))
     .map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
+  const shown = scoped ? latest.filter((entry) => matchesRelease(entry, scope)) : latest;
   const missed = start === weekStart(today) ? latest.filter((entry) =>
     entry.status === "scheduled" && entry.scheduled_on && entry.scheduled_on < today) : [];
-  const reserve = latest.filter((entry) => entry.status === "reserve");
+  const reserve = shown.filter((entry) => entry.status === "reserve");
   const reserveGroups = groupReserveEntries(reserve);
   const reserveCount = reserveSummary(reserveGroups.length, reserve.length);
   const days = [...new Set(Array.from({ length: 7 }, (_, index) => shiftDate(start, index)))];
-  const targets: ScheduleTarget[] = currentTemplate.slots.flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
+  const targets: ScheduleTarget[] = filteredSlots(currentTemplate.slots, scope).flatMap((slot) => days[slot.day] ? [{ slot, date: days[slot.day] }] : [])
     .sort((a, b) => a.date.localeCompare(b.date) || a.slot.time.localeCompare(b.slot.time));
   const week = weekCompletion(targets, latest);
   const weekEnd = shiftDate(start, 6);
-  const scheduledReleaseCount = latest.filter(({ status, scheduled_on }) =>
+  const scheduledReleaseCount = shown.filter(({ status, scheduled_on }) =>
     status === "scheduled" && scheduled_on && scheduled_on >= start && scheduled_on <= weekEnd).length;
   const counts = filterCounts(targets, latest, today);
   const platformLabels = new Map(platforms.map(({ key, label }) => [key, label]));
@@ -813,9 +819,9 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             </p>}
           </div>
           {!editing && <nav className="flex flex-wrap items-center gap-2" aria-label="Недели графика">
-            <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, -7))}`} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
-            <Link className="week-control bg-card" href={`/schedule?week=${weekStart(today)}`}>Эта неделя</Link>
-            <Link className="week-control bg-card" href={`/schedule?week=${weekStart(shiftDate(start, 7))}`} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
+            <Link className="week-control bg-card" href={scheduleHref("week", shiftDate(start, -7), scope)} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
+            <Link className="week-control bg-card" href={scheduleHref("week", today, scope)}>Эта неделя</Link>
+            <Link className="week-control bg-card" href={scheduleHref("week", shiftDate(start, 7), scope)} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
             {!failed && <>
               <Button ref={reserveTrigger} variant="outline" className="bg-card xl:hidden" aria-haspopup="dialog" disabled={Boolean(moving)}
                 onClick={() => setReserveOpen(true)}>
@@ -830,6 +836,10 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
             </>}
           </nav>}
         </div>
+        {!editing && <ScheduleControls view="week" date={focusDate ?? (start === weekStart(today) ? today : shiftDate(start, 3))}
+          platforms={platforms} filters={scope} disabled={busy || Boolean(moving)}
+          change={(next) => { setScope(next); applyFilter("all"); clearDetails(); setMessage(undefined); }} />}
+        {scoped && !editing && <p className="mt-2 text-xs text-muted-foreground">Итоги и резерв показаны по фильтрам. Пропуски, автозаполнение и история охватывают все площадки и форматы.</p>}
         {!failed && !editing && <div className="mt-3 flex flex-wrap gap-2">
           {weekEnd >= today && <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill(true)}>
             Заполнить из резерва
@@ -918,13 +928,15 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground">Прошедшие незаполненные слоты видны во «Все».</p>
               {dragFilterNote && <p className="mt-2 text-xs text-muted-foreground" role="status">Для переноса показаны все слоты.</p>}
+              {scoped && !targets.length && !shown.some((entry) => entry.status !== "reserve" && days.includes(entry.scheduled_on ?? entry.published_on ?? "")) &&
+                <p className="muted mt-4 text-sm">В этой неделе нет подходящих слотов и выпусков.</p>}
               <ol className="mt-4 space-y-3">
                 {days.map((day, index) => {
                   const past = isPastPublicationDate(day, today);
                   const dayTargets = targets.filter((target) => target.date === day);
                   const completion = dayCompletion(dayTargets, latest);
                   const visibleTargets = filterTargets(dayTargets, latest, filter, today);
-                  const dayEntries = latest.filter((entry) => (entry.scheduled_on ?? entry.published_on) === day && entry.status !== "reserve");
+                  const dayEntries = shown.filter((entry) => (entry.scheduled_on ?? entry.published_on) === day && entry.status !== "reserve");
                   const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
                     && fitsSlot(slot, day, entry.material.format, entry.platform_key, entry.publication_method ?? null)));
                   const visibleOutside = filter === "all" ? outside : [];
@@ -933,7 +945,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
                     ...publishedOutside.map((group) => <ScheduleGroupCard key={group.itemId} group={group} variant="outside" />),
                     ...visibleOutside.filter((entry) => entry.status === "scheduled").map(outsideCard),
                   ];
-                  if (filter !== "all" && visibleTargets.length === 0) return null;
+                  if ((filter !== "all" || scoped) && !visibleTargets.length && !outsideCards.length) return null;
                   return <ScheduleDay key={day} date={day} weekday={weekdays[index]} isToday={day === today} isPast={past}
                     completion={completion}
                     isEmpty={dayTargets.length === 0 && visibleOutside.length === 0}
@@ -1162,6 +1174,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
       }} />}
     {autofill && <ScheduleAutofillDialog missed={autofill === "missed"} userId={userId} week={start} onClose={() => setAutofill(false)} onApplied={(saved, moved) => {
       setAutofill(false);
+      setScope(allReleases);
       setUpdates((previous) => ({ ...previous, ...Object.fromEntries(saved.map((release) => [release.id, release])) }));
       applyFilter("all");
       const firstTarget = targets.find(({ date, slot }) =>
