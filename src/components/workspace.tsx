@@ -2,14 +2,14 @@
 
 import {
   Archive, ArrowUpRight, CalendarDays, ChevronDown, CircleHelp, Clapperboard,
-  Images, Layers, Lightbulb, LogOut, Pencil, Plus, Settings, Sun, Trash2, type LucideIcon,
+  Images, Lightbulb, LogOut, Pencil, Plus, Settings, Sun, Trash2, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { IdeaDialog } from "@/components/idea-dialog";
 import { ImportIdeas } from "@/components/import-ideas";
-import { PublicationList } from "@/components/publication-views";
+import { TodayDesk } from "@/components/today-desk";
 import { Button } from "@/components/ui/button";
 import { signOut } from "@/app/auth/actions";
 import { changeCloudIdea } from "@/app/idea-actions";
@@ -17,7 +17,8 @@ import { changeLocalIdea, snapshotIdeas, storageUnavailable, subscribeIdeas } fr
 import { readIdeas, type Idea } from "@/lib/ideas";
 import { sections, type Section } from "@/lib/sections";
 import type { StudioItemSummary } from "@/lib/studio";
-import type { PublicationEntry } from "@/lib/publications";
+import type { TodayData } from "@/lib/today";
+import { dateInZone, displayDate } from "@/lib/publications";
 
 const icons: Record<Section, LucideIcon> = {
   today: Sun, schedule: CalendarDays, studio: Clapperboard, ideas: Lightbulb,
@@ -124,7 +125,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
   wide?: boolean;
   pageAction?: ReactNode;
   drafts?: StudioItemSummary[] | null;
-  releases?: { today: PublicationEntry[]; upcoming: PublicationEntry[]; reserve: number } | null;
+  releases?: TodayData | null;
 }) {
   const router = useRouter();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -138,6 +139,18 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
   const announcement = useRef<HTMLParagraphElement>(null);
   const rawIdeas = useSyncExternalStore(subscribeIdeas, snapshotIdeas, () => undefined);
   const today = useSyncExternalStore(subscribeDate, () => dateFormatter.format(new Date()), () => "");
+  useEffect(() => {
+    if (!releases) return;
+    const checkDate = () => {
+      if (!document.hidden && dateInZone(releases.timeZone) !== releases.date) router.refresh();
+    };
+    const timer = window.setInterval(checkDate, 60_000);
+    document.addEventListener("visibilitychange", checkDate);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", checkDate);
+    };
+  }, [releases, router]);
   let localIdeas: Idea[] = [];
   let localFailed = rawIdeas === storageUnavailable;
   if (typeof rawIdeas === "string") {
@@ -204,7 +217,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
         <main id="main" className={wide ? "main-content main-content-wide" : "main-content"} tabIndex={-1}>
           <div className="page-heading">
             <div>
-              {section === "today" && <p className="date-line">{today}</p>}
+              {section === "today" && <p className="date-line">{releases ? displayDate(releases.date, { weekday: "long", day: "numeric", month: "long" }) : today}</p>}
               <h1 ref={heading} tabIndex={-1}>{pageTitle ?? sections[section].label}</h1>
               {pageSubtitle && <p className="mt-1 text-sm text-muted-foreground">{pageSubtitle}</p>}
             </div>
@@ -212,31 +225,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
             {pageAction}
           </div>
           {section === "today" && (
-            <div className="today-grid">
-              <div className="today-flow">
-                <section className="work-section" aria-labelledby="to-publish">
-                  <div className="section-heading">
-                    <h2 id="to-publish">Опубликовать</h2>
-                    <Link className="section-link" href="/schedule">График <ArrowUpRight size={15} /></Link>
-                  </div>
-                  {releases === null ? <EmptyRow icon={CircleHelp}>Не удалось загрузить публикации.</EmptyRow>
-                    : releases?.today.length ? <PublicationList entries={releases.today} />
-                      : <EmptyRow icon={CalendarDays}>На сегодня публикаций нет.</EmptyRow>}
-                </section>
-                <section className="work-section" aria-labelledby="to-prepare">
-                  <div className="section-heading">
-                    <h2 id="to-prepare">Подготовить</h2>
-                    <Link className="section-link" href="/studio">Studio <ArrowUpRight size={15} /></Link>
-                  </div>
-                  {drafts === null ? <EmptyRow icon={CircleHelp}>Не удалось загрузить черновики Studio.</EmptyRow>
-                    : drafts?.length ? (
-                      <ul className="studio-list">
-                        {drafts.map((draft) => <li key={draft.id}><Link href={`/studio/${draft.id}`}>
-                          <Clapperboard size={18} /><strong>{draft.title}</strong><ArrowUpRight size={16} />
-                        </Link></li>)}
-                      </ul>
-                    ) : <EmptyRow icon={Clapperboard}>Незавершённых материалов пока нет.</EmptyRow>}
-                </section>
+            <TodayDesk key={releases?.date} userId={cloud?.userId} data={releases} drafts={drafts}>
                 <section className="work-section" aria-labelledby="recent-ideas">
                   <div className="section-heading">
                     <h2 id="recent-ideas">Последние идеи</h2>
@@ -248,22 +237,7 @@ export function Workspace({ section, cloud, children, pageTitle, pageSubtitle, w
                       ? <IdeaList ideas={ideas.slice(0, 3)} />
                       : <EmptyRow icon={Lightbulb}>Здесь появятся ваши заметки.</EmptyRow>}
                 </section>
-              </div>
-              <div className="today-side">
-                <section className="reserve" aria-labelledby="reserve-heading">
-                  <div className="reserve-heading">
-                    <h2 id="reserve-heading">Запас контента</h2><Layers size={20} />
-                  </div>
-                  <p className="reserve-number">{releases === null ? "—" : releases?.reserve ?? 0}</p>
-                  <p className="muted">{releases === null ? "Резерв недоступен." : "Выпусков в резерве"}</p>
-                </section>
-                <section className="work-section" aria-labelledby="up-next">
-                  <div className="section-heading"><h2 id="up-next">Ближайшие публикации</h2></div>
-                  {releases?.upcoming.length ? <PublicationList entries={releases.upcoming} date />
-                    : <p className="up-next-empty">{releases === null ? "График недоступен." : "Будущих публикаций в графике пока нет."}</p>}
-                </section>
-              </div>
-            </div>
+            </TodayDesk>
           )}
           {section === "ideas" && (
             <section className="work-section" aria-label="Сохранённые идеи">

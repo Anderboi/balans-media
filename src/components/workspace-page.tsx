@@ -31,8 +31,8 @@ export async function WorkspacePage({ section, week }: { section: Section; week?
     const [ideaResult, draftResult, publicationResult] = await Promise.allSettled([
       listCloudIdeas(supabase, identity.id, true),
       findWorkspace(supabase, identity.id).then((workspace) => workspace ? listRecentDrafts(supabase, workspace) : []),
-      publicationWorkspace(supabase, identity.id).then(({ id, today }) => id
-        ? readTodayPublications(supabase, id, today) : { today: [], upcoming: [], reserve: 0 }),
+      publicationWorkspace(supabase, identity.id).then(({ id, today, timeZone }) => id
+        ? readTodayPublications(supabase, id, today, timeZone) : undefined),
     ]);
     if (ideaResult.status === "fulfilled") ideas = ideaResult.value;
     else failed = true;

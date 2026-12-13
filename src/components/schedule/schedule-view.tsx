@@ -252,6 +252,19 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
   const confirmCanSubmit = confirmCompatibleSelected.length > 0 && groupSelectionCanSubmit(confirmCompatibleSelected);
 
   useEffect(() => {
+    function openSection() {
+      if (location.hash === "#schedule-missed") {
+        const block = document.querySelector<HTMLDetailsElement>("#schedule-missed");
+        if (block) block.open = true;
+      }
+      if (location.hash === "#schedule-reserve" && !matchMedia("(min-width: 1280px)").matches) setReserveOpen(true);
+    }
+    openSection();
+    window.addEventListener("hashchange", openSection);
+    return () => window.removeEventListener("hashchange", openSection);
+  }, []);
+
+  useEffect(() => {
     if (!jumpTarget) return;
     const frame = requestAnimationFrame(() => {
       const slot = document.getElementById("schedule-slot-" + jumpTarget.slotId);
@@ -829,7 +842,7 @@ export function ScheduleView({ userId, entries, start, today, failed, template, 
         </div>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
           {message && !message.destination && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
-          {!editing && missed.length > 0 && <details className="mt-4 rounded-xl border bg-card p-4">
+          {!editing && missed.length > 0 && <details id="schedule-missed" className="mt-4 rounded-xl border bg-card p-4">
             <summary className="cursor-pointer font-medium">Пропущенные выпуски · {missed.length}</summary>
             <p className="muted my-2 text-sm">Дата прошла, публикация не подтверждена. Подбор работает для готовых выпусков из слотов. Закреплённые выпуски можно перенести вручную.</p>
             <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill("missed")}>Подобрать свободные места</Button>

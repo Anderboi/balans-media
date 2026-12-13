@@ -1,5 +1,7 @@
 import "server-only";
-import { dateInZone, type Publication, type PublicationEntry } from "@/lib/publications";
+import { buildToday, forecastDays, forecastWeeks } from "@/lib/today";
+import { readPlatforms } from "./studio";
+import { shiftDate, dateInZone, type Publication, type PublicationEntry } from "@/lib/publications";
 import { findSlotOccupant, occupiedPublicationStatuses, type SlotOccupant } from "@/lib/schedule-slot-occupancy";
 import { parseScheduleTemplate } from "@/lib/schedule-template";
 import type { createSupabase } from "./server";
@@ -45,7 +47,7 @@ export async function publicationWorkspace(supabase: Client, userId: string) {
   const { data, error } = await supabase.from("workspaces").select("id,time_zone")
     .eq("owner_id", userId).maybeSingle<{ id: string; time_zone: string }>();
   if (error) throw error;
-  return { id: data?.id, today: dateInZone(data?.time_zone ?? "Europe/Moscow") };
+  return { id: data?.id, timeZone: data?.time_zone ?? "Europe/Moscow", today: dateInZone(data?.time_zone ?? "Europe/Moscow") };
 }
 
 export async function readScheduleTemplate(supabase: Client, workspaceId: string, day: string) {
@@ -78,17 +80,19 @@ export async function readMaterialPublications(supabase: Client, workspace: stri
   return { publications: [...list.values()], publishedPlatforms: [...publishedPlatforms] };
 }
 
-type Query = { kind: "schedule"; from: string; to: string; includeEarlier?: boolean } | { kind: "archive" };
+type Query = { kind: "schedule"; from: string; to: string; includeEarlier?: boolean } | { kind: "archive" } | { kind: "today"; from: string; to: string };
 
 export async function readPublicationEntries(supabase: Client, workspace: string, scope: Query) {
   const list: PublicationEntry[] = [];
   let after: string | undefined;
-  let fields = scope.kind === "schedule" ? "is_pinned," + joinedFields : joinedFields;
+  let fields = scope.kind !== "archive" ? "is_pinned," + joinedFields : joinedFields;
   for (;;) {
     const query = supabase.from("publications").select(fields)
       .eq("workspace_id", workspace).order("id").limit(200);
     if (scope.kind === "archive") query.eq("status", "published");
-    else query.or(`status.eq.reserve,and(status.eq.scheduled,${scope.includeEarlier ? "" : `scheduled_on.gte.${scope.from},`}scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.is.null,published_on.gte.${scope.from},published_on.lte.${scope.to})`);
+    else if (scope.kind === "today") {
+      query.or(`status.eq.reserve,status.eq.scheduled,and(status.eq.published,published_on.eq.${scope.from}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to})`);
+    } else query.or(`status.eq.reserve,and(status.eq.scheduled,${scope.includeEarlier ? "" : `scheduled_on.gte.${scope.from},`}scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.gte.${scope.from},scheduled_on.lte.${scope.to}),and(status.eq.published,scheduled_on.is.null,published_on.gte.${scope.from},published_on.lte.${scope.to})`);
     if (after) query.gt("id", after);
     const { data, error } = await query.returns<PublicationEntry[]>();
     if (error) {
@@ -112,16 +116,11 @@ export async function readPublicationEntries(supabase: Client, workspace: string
   });
 }
 
-export async function readTodayPublications(supabase: Client, workspace: string, today: string) {
-  function scheduled() {
-    return supabase.from("publications").select(joinedFields).eq("workspace_id", workspace).eq("status", "scheduled")
-      .order("scheduled_on").order("id");
-  }
-  const [current, upcoming, reserve] = await Promise.all([
-    scheduled().eq("scheduled_on", today).returns<PublicationEntry[]>(),
-    scheduled().gt("scheduled_on", today).limit(3).returns<PublicationEntry[]>(),
-    supabase.from("publications").select("id", { count: "exact", head: true }).eq("workspace_id", workspace).eq("status", "reserve"),
+export async function readTodayPublications(supabase: Client, workspace: string, today: string, timeZone?: string) {
+  const [entries, templates, platforms] = await Promise.all([
+    readPublicationEntries(supabase, workspace, { kind: "today", from: today, to: shiftDate(today, forecastDays - 1) }),
+    Promise.all(forecastWeeks(today).map((week) => readScheduleTemplate(supabase, workspace, week))).catch(() => null),
+    readPlatforms(supabase).catch(() => []),
   ]);
-  if (current.error || upcoming.error || reserve.error) throw current.error ?? upcoming.error ?? reserve.error;
-  return { today: current.data ?? [], upcoming: upcoming.data ?? [], reserve: reserve.count ?? 0 };
+  return buildToday(today, entries, templates?.map(({ slots }) => slots) ?? null, platforms, timeZone);
 }
