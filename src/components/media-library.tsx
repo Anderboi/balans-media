@@ -2,8 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Check, CircleCheck, Film, FolderOpen, ImageOff, Images, Music2, Play, Plus, Search, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, CircleCheck, Film, FolderOpen, ImageOff, Images, Music2, Play, Plus, Search, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import type { SlideSource } from "@/lib/carousel-files";
@@ -42,7 +42,7 @@ function Preview({ item, large = false }: { item: LocalMedia; large?: boolean })
   const Icon = failed ? ImageOff : icons[item.kind];
   return <span ref={ref} className={large ? "media-preview media-large" : "media-preview"} data-kind={item.kind}>
     {failed || !url ? <Icon aria-hidden size={32} /> : item.kind === "image" ?
-      <Image unoptimized src={url} alt="" width={640} height={480} onError={() => setFailed(true)} /> :
+      <Image draggable={false} unoptimized src={url} alt="" width={640} height={480} onError={() => setFailed(true)} /> :
       item.kind === "video" ? <video playsInline muted={!large} preload="metadata" src={url + "#t=0.01"}
         controls={large} onError={() => setFailed(true)} /> :
       <audio controls src={url} onError={() => setFailed(true)} />}
@@ -181,13 +181,61 @@ export function MediaLibrary({ userId, picker }: { userId: string; picker?: Pick
     finally { setBusy(false); }
   }
 
-  return <div className="media-library" onDragOver={(event) => {
-    if (!picker && event.dataTransfer.types.includes("Files")) event.preventDefault();
-  }} onDrop={(event) => {
+  const [dragging, setDragging] = useState(false);
+  const addDroppedFiles = useEffectEvent((files: FileList) => {
+    void add(Array.from(files, (file) => ({ file })));
+  });
+
+  // Cover the entire page, including whitespace below the last row and the sidebar.
+  useEffect(() => {
     if (picker) return;
-    event.preventDefault();
-    void add(Array.from(event.dataTransfer.files, (file) => ({ file })));
-  }}>
+    let expiry: number | undefined;
+    const blocked = busy || loading || Boolean(active);
+    function clear() {
+      window.clearTimeout(expiry);
+      setDragging(false);
+    }
+    function drag(event: DragEvent) {
+      const data = event.dataTransfer;
+      if (!data?.types.includes("Files")) return;
+      event.preventDefault();
+      if (event.type === "drop") {
+        clear();
+        if (!blocked) addDroppedFiles(data.files);
+        return;
+      }
+      // Some external drags are cancelled without a final dragleave or dragend.
+      window.clearTimeout(expiry);
+      expiry = window.setTimeout(clear, 1500);
+      data.dropEffect = blocked ? "none" : "copy";
+      setDragging(!blocked);
+    }
+    function leave(event: DragEvent) {
+      if (!event.relatedTarget) clear();
+    }
+    window.addEventListener("dragenter", drag, true);
+    window.addEventListener("dragover", drag, true);
+    window.addEventListener("drop", drag, true);
+    window.addEventListener("dragleave", leave, true);
+    window.addEventListener("dragend", clear);
+    window.addEventListener("blur", clear);
+    return () => {
+      window.clearTimeout(expiry);
+      window.removeEventListener("dragenter", drag, true);
+      window.removeEventListener("dragover", drag, true);
+      window.removeEventListener("drop", drag, true);
+      window.removeEventListener("dragleave", leave, true);
+      window.removeEventListener("dragend", clear);
+      window.removeEventListener("blur", clear);
+    };
+  }, [picker, active, busy, loading]);
+
+  return <div className="media-library">
+    {dragging && <div className="media-drop-overlay" role="status">
+      <Upload size={40} aria-hidden />
+      <strong>Отпустите файлы в любом месте окна</strong>
+      <span>{filter === "ready" ? "Добавим в «Готовые»" : "Добавим в медиатеку"} и сохраним копию в браузере</span>
+    </div>}
     <div className="media-tools">
       <label><Search size={17} aria-hidden /><input type="search" placeholder="Найти файл" aria-label="Поиск по медиатеке"
         value={search} onChange={(event) => setSearch(event.target.value)}
@@ -211,15 +259,19 @@ export function MediaLibrary({ userId, picker }: { userId: string; picker?: Pick
           {filters[key]} <span>{eligible.filter((item) => libraryMatches(item, key, "", accept)).length}</span>
         </button>)}
     </div>
-    {!picker && <p className="muted text-sm">{filter === "ready" ? "Здесь собраны файлы с отметкой готовности. Новые файлы в этой вкладке сразу получат отметку."
-      : "Файлы остаются на устройстве. Каталог доступен в этом браузере. При перетаскивании сохраняется локальная копия."}</p>}
+    {!picker && <div className="media-drop-hint">
+      <Upload size={20} aria-hidden />
+      <div><strong>Перетащите файлы в любое место окна</strong>
+        <p>Копии сохранятся в этом браузере.{filter === "ready" && " Добавленные файлы получат отметку «Готово»."}</p>
+      </div>
+    </div>}
     {error && <p className="form-error" role="alert">{error}</p>}
     <p className="muted text-sm" role="status">{loading ? "Открываем медиатеку…" : search.trim() ? "Найдено · " + visible.length : notice}</p>
     {!loading && !visible.length && <div className="media-empty">
       <Images size={36} aria-hidden />
       <h3>{search.trim() ? "Ничего не найдено" : "Здесь пока нет файлов"}</h3>
       <p>{search.trim() ? "Попробуйте другое название или фильтр." : picker ? "В медиатеке нет подходящих файлов. Можно выбрать их с устройства."
-        : "Перетащите сюда фото, видео или музыку либо нажмите «Добавить файлы»."}</p>
+        : "Нажмите «Добавить файлы», чтобы выбрать фото, видео или музыку."}</p>
       {!picker && <small>JPG, PNG, WebP · MP4, MOV, WebM, M4V · MP3, WAV, AAC, M4A</small>}
     </div>}
     <div className="media-grid">
