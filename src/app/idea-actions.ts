@@ -43,8 +43,12 @@ export async function changeCloudIdea(userId: string, input: unknown) {
             (request.mediaIds === undefined || JSON.stringify(current.data.media_ids) === JSON.stringify(request.mediaIds)));
       if (!alreadySaved) return { error: "Идея изменилась в другой вкладке. Обновите страницу." };
     }
-    for (const path of ["/", "/ideas", "/studio"]) revalidatePath(path);
-    revalidatePath("/studio/[id]", "page");
+    revalidatePath("/ideas");
+    if (request.kind !== "favorite") {
+      revalidatePath("/");
+      revalidatePath("/studio");
+      revalidatePath("/studio/[id]", "page");
+    }
     return { error: null };
   } catch {
     return { error: saveFailed };
