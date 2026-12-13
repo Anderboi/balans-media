@@ -5,7 +5,8 @@ import { SettingsPanel } from "@/components/settings-panel";
 import { readSettings } from "@/lib/supabase/settings";
 import { zoneLabel } from "@/lib/workspace-settings";
 import { ScheduleZone } from "@/components/schedule/zone";
-import { ArchiveView } from "@/components/publication-views";
+import { ArchiveView } from "@/components/archive-view";
+import { archiveFilters, archiveRequest, type ArchiveParams, type ArchiveResult } from "@/lib/archive";
 import { ScheduleEditingProvider } from "@/components/schedule/schedule-editing";
 import { ScheduleTemplateAction } from "@/components/schedule/schedule-template-action";
 import { ScheduleMonth } from "@/components/schedule/schedule-month";
@@ -23,7 +24,7 @@ import { defaultSchedule } from "@/lib/schedule-template";
 import { calendarDate, dateInZone, shiftDate, weekStart, type PublicationEntry } from "@/lib/publications";
 import { publicationWorkspace, readPublicationEntries, readScheduleTemplate, readTodayPublications } from "@/lib/supabase/publications";
 
-export async function WorkspacePage({ editTemplateOnOpen, section, week, month, platform, format }: { editTemplateOnOpen?: boolean; section: Section; week?: string; month?: string; platform?: string; format?: string }) {
+export async function WorkspacePage({ archiveParams = {}, editTemplateOnOpen, section, week, month, platform, format }: { archiveParams?: ArchiveParams; editTemplateOnOpen?: boolean; section: Section; week?: string; month?: string; platform?: string; format?: string }) {
   const supabase = await createSupabase("read");
   if (!supabase) return <Workspace section={section} />;
 
@@ -65,7 +66,39 @@ export async function WorkspacePage({ editTemplateOnOpen, section, week, month, 
       <SettingsPanel user={identity.id} initial={preferences} platforms={platforms} />
     </Workspace>;
   }
-  if (section === "schedule" || section === "archive") {
+  if (section === "archive") {
+    const filters = archiveFilters(archiveParams);
+    let result: ArchiveResult | null = null;
+    let platforms: Platform[] = [];
+    let covers: Record<string, CoverSource> = {};
+    let needsMigration = false;
+    try {
+      const [workspace, rows, response] = await Promise.all([
+        findWorkspace(supabase, identity.id), readPlatforms(supabase),
+        supabase.rpc("publication_archive", archiveRequest(filters)),
+      ]);
+      platforms = rows;
+      if (response.error) {
+        needsMigration = ["PGRST202", "42883"].includes(response.error.code);
+        throw response.error;
+      }
+      result = response.data as ArchiveResult;
+      if (workspace) covers = await readScheduleCovers(supabase, workspace, result.entries).catch(() => ({}));
+    } catch {
+      if (needsMigration) {
+        const workspace = await findWorkspace(supabase, identity.id).catch(() => undefined);
+        const entries = workspace ? await readPublicationEntries(supabase, workspace, { kind: "archive" }).catch(() => null) : [];
+        if (entries) result = { entries: entries.map((row) => ({ ...row, matched: true, excerpt: "", needsSource: false })),
+          materials: new Set(entries.map((row) => row.item_id)).size, releases: entries.length };
+      }
+    }
+    return <Workspace section={section} cloud={cloud} pageSubtitle="История опубликованных материалов">
+      <ScheduleCovers userId={identity.id} sources={covers}>
+        <ArchiveView userId={identity.id} result={result} filters={filters} platforms={platforms} needsMigration={needsMigration} />
+      </ScheduleCovers>
+    </Workspace>;
+  }
+  if (section === "schedule") {
     let entries: PublicationEntry[] = [];
     let zone = "Europe/Moscow";
     let today = dateInZone(zone);
@@ -75,7 +108,7 @@ export async function WorkspacePage({ editTemplateOnOpen, section, week, month, 
     let editTemplate = template;
     let editFrom = shiftDate(weekStart(today), 7);
     let platforms: Platform[] = [];
-    const monthly = section === "schedule" && typeof month === "string";
+    const monthly = typeof month === "string";
     let monthTemplates: typeof template.slots[] = [];
     let covers: Record<string, CoverSource> = {};
     try {
@@ -83,7 +116,7 @@ export async function WorkspacePage({ editTemplateOnOpen, section, week, month, 
       zone = context.timeZone;
       today = context.today;
       start = weekStart(calendarDate.safeParse(week).data ?? today);
-      if (context.id && section === "schedule") {
+      if (context.id) {
         if (monthly) {
           const range = monthRange(month, today);
           [entries, platforms, monthTemplates] = await Promise.all([
@@ -101,31 +134,26 @@ export async function WorkspacePage({ editTemplateOnOpen, section, week, month, 
           ]);
         }
         covers = await readScheduleCovers(supabase, context.id, entries).catch(() => ({}));
-      } else if (context.id) entries = await readPublicationEntries(supabase, context.id, { kind: "archive" });
+      }
     } catch {
       loadFailed = true;
     }
-    if (section === "schedule") {
-      const filters = scheduleFilters(platforms, platform, format);
-      if (monthly) return <Workspace section="schedule" cloud={cloud} wide pageSubtitle={"Обзор месяца · " + zoneLabel(zone)}>
-        <ScheduleCovers userId={identity.id} sources={covers}>
-          <ScheduleMonth key={[month, filters.platform, filters.format].join(":")} range={monthRange(month, today)} today={today}
-            templates={monthTemplates} entries={entries} platforms={platforms} initialFilters={filters} failed={loadFailed} />
-        </ScheduleCovers>
-      </Workspace>;
-      return <ScheduleZone.Provider value={zone}><ScheduleEditingProvider key={String(editTemplateOnOpen)} initialEditing={editTemplateOnOpen && !loadFailed && Boolean(platforms.length)}>
-        <Workspace key={identity.id} section={section} cloud={cloud} wide pageSubtitle="Еженедельный ритм публикаций"
-          pageAction={<ScheduleTemplateAction startsOn={editFrom} disabled={loadFailed || !platforms.length} />}>
-          <ScheduleCovers userId={identity.id} sources={covers}>
-            <ScheduleView key={[start, filters.platform, filters.format].join(":")} initialFilters={filters} focusDate={calendarDate.safeParse(week).data} userId={identity.id} entries={entries} start={start} today={today}
-              template={template} editFrom={editFrom} editTemplate={editTemplate} platforms={platforms} failed={loadFailed} />
-          </ScheduleCovers>
-        </Workspace>
-      </ScheduleEditingProvider></ScheduleZone.Provider>;
-    }
-    return <Workspace key={identity.id} section={section} cloud={cloud}>
-      <ArchiveView entries={entries} failed={loadFailed} />
+    const filters = scheduleFilters(platforms, platform, format);
+    if (monthly) return <Workspace section="schedule" cloud={cloud} wide pageSubtitle={"Обзор месяца · " + zoneLabel(zone)}>
+      <ScheduleCovers userId={identity.id} sources={covers}>
+        <ScheduleMonth key={[month, filters.platform, filters.format].join(":")} range={monthRange(month, today)} today={today}
+          templates={monthTemplates} entries={entries} platforms={platforms} initialFilters={filters} failed={loadFailed} />
+      </ScheduleCovers>
     </Workspace>;
+    return <ScheduleZone.Provider value={zone}><ScheduleEditingProvider key={String(editTemplateOnOpen)} initialEditing={editTemplateOnOpen && !loadFailed && Boolean(platforms.length)}>
+      <Workspace key={identity.id} section={section} cloud={cloud} wide pageSubtitle="Еженедельный ритм публикаций"
+        pageAction={<ScheduleTemplateAction startsOn={editFrom} disabled={loadFailed || !platforms.length} />}>
+        <ScheduleCovers userId={identity.id} sources={covers}>
+          <ScheduleView key={[start, filters.platform, filters.format].join(":")} initialFilters={filters} focusDate={calendarDate.safeParse(week).data} userId={identity.id} entries={entries} start={start} today={today}
+            template={template} editFrom={editFrom} editTemplate={editTemplate} platforms={platforms} failed={loadFailed} />
+        </ScheduleCovers>
+      </Workspace>
+    </ScheduleEditingProvider></ScheduleZone.Provider>;
   }
   return (
     <Workspace key={identity.id} section={section} drafts={drafts} releases={releases} cloud={cloud}>

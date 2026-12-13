@@ -84,3 +84,26 @@ export async function removeSlideSource(userId: string, itemId: string, sourceId
     });
   } finally { db.close(); }
 }
+
+// Keep local media accessible to the new draft without reading file bytes or requesting permissions.
+export async function copyLocalSources(user: string, original: string, draft: string) {
+  const db = await database();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(storeName, "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+      const store = tx.objectStore(storeName);
+      const request = store.openCursor(IDBKeyRange.bound([user, original], [user, original, []], false, true));
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) return;
+        try {
+          const key = cursor.key as string[];
+          store.add(cursor.value, [user, draft, key[2]]);
+          cursor.continue();
+        } catch { tx.abort(); }
+      };
+    });
+  } finally { db.close(); }
+}

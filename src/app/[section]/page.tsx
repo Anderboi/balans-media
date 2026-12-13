@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: Props) {
 
 export default async function Page({ params, searchParams }: Props) {
   const section = getSection((await params).section);
-  const { edit, week, month, platform, format } = await searchParams;
-  return <WorkspacePage editTemplateOnOpen={edit === "template"} section={section} week={week} month={month} platform={platform} format={format} />;
+  const query = await searchParams;
+  const { edit, week, month, platform, format } = query;
+  return <WorkspacePage archiveParams={section === "archive" ? query : undefined} editTemplateOnOpen={edit === "template"} section={section} week={week} month={month} platform={platform} format={format} />;
 }

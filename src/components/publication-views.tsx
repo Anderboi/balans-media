@@ -31,14 +31,3 @@ export function PublicationList({ entries, zone, date = false, links = false }: 
     </ul>
   );
 }
-
-export function ArchiveView({ entries, failed }: { entries: PublicationEntry[]; failed: boolean }) {
-  return (
-    <section className="work-section" aria-labelledby="archive-published">
-      <div className="section-heading"><h2 id="archive-published">Опубликованные выпуски</h2></div>
-      {failed ? <p className="studio-empty" role="alert">Не удалось загрузить архив. Обновите страницу.</p>
-        : entries.length ? <PublicationList entries={entries} date links />
-          : <p className="studio-empty">Здесь появятся выпуски, которые вы отметите опубликованными в Studio.</p>}
-    </section>
-  );
-}
