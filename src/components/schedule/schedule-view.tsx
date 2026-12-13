@@ -21,6 +21,7 @@ import {
   materialGroup, planGroupAssignment, planGroupSelection, releaseCountLabel, reserveSummary,
   returnableReleaseIds, type GroupTargetOption, type MaterialGroup,
 } from "@/lib/schedule-grouping";
+import { previewSchedule, type SchedulePreview } from "@/lib/schedule-preview";
 import { fitsSlot, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
@@ -121,6 +122,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   const shouldScrollDetails = useRef(false);
   const desktopDetailsRef = useRef<HTMLDivElement>(null);
   const mobileDetailsRef = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<SchedulePreview>();
   const [updates, setUpdates] = useState<Record<string, Publication>>({});
   const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
   const [moving, setMoving] = useState<string>();
@@ -157,8 +159,9 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   const removeHeading = useRef<HTMLHeadingElement>(null);
   const confirmHeading = useRef<HTMLHeadingElement>(null);
   const reserveHeading = useRef<HTMLHeadingElement>(null);
-  const latest = entries.filter(({ id }) => !removed.has(id))
+  const confirmed = entries.filter(({ id }) => !removed.has(id))
     .map((entry) => updates[entry.id]?.revision > entry.revision ? { ...entry, ...updates[entry.id] } : entry);
+  const latest = previewSchedule(confirmed, preview);
   const shown = scoped ? latest.filter((entry) => matchesRelease(entry, scope)) : latest;
   const missed = start === weekStart(today) ? latest.filter((entry) =>
     entry.status === "scheduled" && entry.scheduled_on && entry.scheduled_on < today) : [];
@@ -314,7 +317,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     setMessage(undefined);
     try { await action(); }
     catch { setMessage({ text: "Не удалось сохранить изменения.", error: true }); }
-    finally { pending.current = false; setBusy(false); }
+    finally { setPreview(undefined); pending.current = false; setBusy(false); }
   }
 
   async function performGroup(action: () => Promise<void>, inDialog: boolean) {
@@ -324,11 +327,11 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     setMessage(undefined);
     try { await action(); }
     catch {
-      const text = "Не удалось назначить группу. Проверьте соединение и повторите.";
+      const text = "Не удалось сохранить изменения выпусков. Проверьте соединение и повторите.";
       if (inDialog) setConfirmError(text);
       else setMessage({ text, error: true });
     }
-    finally { pending.current = false; setBusy(false); }
+    finally { setPreview(undefined); pending.current = false; setBusy(false); }
   }
 
   function failGroup(text: string, inDialog: boolean) {
@@ -339,6 +342,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   function move(entry: PublicationEntry, target: ScheduleTarget | null) {
     if (target && !canFill(target, entry)) return;
     void perform(async () => {
+      if (!target) setPreview({ kind: "reserve", releases: [entry] });
       const result = await moveScheduleEntry(userId, {
         id: entry.id, revision: entry.revision, templateRevision: currentTemplate.revision,
         target: target && { date: target.date, slot: target.slot.id },
@@ -376,6 +380,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     const publishedCount = latest.filter((entry) => entry.item_id === itemId && entry.status === "published").length;
     void performGroup(async () => {
       if (inDialog) setConfirmError("");
+      if (!target) setPreview({ kind: "reserve", releases: publications });
       const result = await moveGroup(userId, {
         publications: publications.map(({ id, revision }) => ({ id, revision })),
         target: target ? { date: target.date, slot: target.slot.id } : null,
@@ -658,6 +663,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
       icon: pinned ? Pin : PinOff,
       disabled: busy || editing || Boolean(moving),
       onSelect: () => void perform(async () => {
+        setPreview({ kind: "pin", release, pinned });
         const result = await setPublicationPin(userId, { id: release.id, revision: release.revision, pinned });
         if ("error" in result) {
           setMessage({ text: result.error, error: true });

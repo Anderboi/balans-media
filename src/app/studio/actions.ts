@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { importArticleDocument, validateArticleDocument } from "@/lib/article-document";
 import { folderName } from "@/lib/file-layout";
 import { isPublicationMethodCompatible } from "@/lib/publication-methods";
-import { changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, removeVariantSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
+import { readinessSchema, changePackageSchema, createItemSchema, createPackageSchema, documentFromNote, importMaterialSchema, removeMaterialSchema, removeVariantSchema, saveItemSchema, saveVariantSchema, type CarouselSlide } from "@/lib/studio";
 import { conflictMessage, materialUpdateFields, saveFailureMessage, unexpectedMessage, validationErrorMessage } from "@/lib/studio-save";
 import { ensureWorkspace, findWorkspace } from "@/lib/supabase/ideas";
 import { clientFor } from "@/lib/supabase/server";
@@ -178,6 +178,26 @@ export async function importStudioMaterial(userId: string, input: unknown) {
   } catch {
     return { error: saveError };
   }
+}
+
+export async function setStudioReadiness(userId: string, input: unknown) {
+  const request = readinessSchema.safeParse(input);
+  if (!request.success) return { error: badInput };
+  const { id, status, revision } = request.data;
+  const client = await clientFor(userId);
+  if (!client) return { error: sessionError };
+  try {
+    const workspaceId = await findWorkspace(client, userId);
+    if (!workspaceId) return { error: sessionError };
+    const { data, error } = await client.from("content_items")
+      .update({ status, revision: revision + 1, updated_at: new Date().toISOString() })
+      .eq("workspace_id", workspaceId).eq("id", id).eq("revision", revision)
+      .select("revision").maybeSingle();
+    if (error) return { error: saveFailureMessage(error) };
+    if (!data) return { error: "Готовность не сохранена. Материал изменился. Скопируйте несохранённый текст и обновите страницу." };
+    for (const path of ["/", "/studio", "/studio/" + id, "/schedule"]) revalidatePath(path);
+    return { revision: data.revision as number };
+  } catch { return { error: unexpectedMessage }; }
 }
 
 export async function saveStudioMaterial(userId: string, input: unknown) {

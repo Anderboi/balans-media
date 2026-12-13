@@ -10,12 +10,12 @@ import type { Format } from "@/lib/studio";
 
 type Mode = "plan" | "publish" | "method" | "reserve";
 
-export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange, disabled, savePlatform, publishOnly }: {
+export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange, disabled, onReturning, publishOnly }: {
   userId: string; itemId: string; platform: string; format: Format; today: string; entry?: Publication;
   onChange: (entry: Publication) => void;
   disabled?: boolean;
   publishOnly?: boolean;
-  savePlatform?: () => Promise<string | null>;
+  onReturning?: (returning: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [date, setDate] = useState("");
@@ -56,12 +56,9 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
     saving.current = true;
     setPending(true);
     setError("");
+    const returning = kind === "plan" && !day && active?.status === "scheduled";
+    if (returning) onReturning?.(true);
     try {
-      const platformError = await savePlatform?.();
-      if (platformError) {
-        setError(platformError);
-        return;
-      }
       const identity = { id, itemId, platformKey: platform, revision: active?.revision ?? null };
       const input = kind === "method" ? { ...identity, kind, publicationMethod: method }
         : kind === "plan" || kind === "reserve"
@@ -78,6 +75,7 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
     } catch {
       setError("Не удалось сохранить выпуск. Попробуйте ещё раз.");
     } finally {
+      if (returning) onReturning?.(false);
       saving.current = false;
       setPending(false);
     }

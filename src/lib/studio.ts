@@ -65,6 +65,7 @@ export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema
   return Object.keys(methods).every((key) => value.platforms.includes(key));
 }, { message: "Способ публикации указан для невыбранной площадки." });
 
+export const readinessSchema = z.object({ id, revision, status }).strict();
 const materialFields = z.object({ id, revision, title, status });
 export const saveItemSchema = z.discriminatedUnion("format", [
   materialFields.extend({

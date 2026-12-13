@@ -3,7 +3,8 @@
 import type { JSONContent } from "@tiptap/core";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { removeStudioVariant, saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
+import { inReserve } from "@/lib/schedule-preview";
+import { setStudioReadiness, removeStudioVariant, saveStudioMaterial, saveStudioVariant } from "@/app/studio/actions";
 import { ArticleEditor } from "@/components/studio/article-editor";
 import { SlideList, StoredSlidePreview } from "@/components/studio/carousel-files";
 import { PublicationControl } from "@/components/studio/publication-control";
@@ -19,16 +20,22 @@ import { documentFromNote, formats, type Format, type Platform, type Readiness, 
 import { networkMessage } from "@/lib/studio-save";
 import type { VideoAsset } from "@/lib/video/model";
 
-function VariantEditor({ userId, itemId, platform, format, initial, publication, today, allowEmpty, expanded, hasHistory, onRemove }: {
+type VariantDraft = { text: string; hashtags: string };
+
+function VariantEditor({ userId, itemId, platform, format, initial, publication, today, retryDraft, onTyping, expanded, hasHistory, onRemove }: {
   userId: string; itemId: string; platform: Platform; format: Format; initial?: StudioVariant;
-  publication?: Publication; today: string; allowEmpty: boolean; expanded: boolean;
+  publication?: Publication; today: string; retryDraft?: VariantDraft; onTyping: (draft: VariantDraft) => void; expanded: boolean;
   hasHistory: boolean; onRemove: () => void;
 }) {
-  const [text, setText] = useState(initial?.text_body ?? "");
-  const [hashtags, setHashtags] = useState(initial?.hashtags ?? "");
-  const [revision, setRevision] = useState<number | null>(initial?.revision ?? null);
-  const [createdAt, setCreatedAt] = useState(initial?.created_at);
-  const [entry, setEntry] = useState(publication);
+  const [text, setText] = useState(retryDraft?.text ?? initial?.text_body ?? "");
+  const [hashtags, setHashtags] = useState(retryDraft?.hashtags ?? initial?.hashtags ?? "");
+  // Keep the version the text was based on across unrelated server refreshes.
+  const [original] = useState(initial);
+  const [revision, setRevision] = useState(initial?.revision ?? 0);
+  const createdAt = original?.created_at ?? initial?.created_at;
+  const [confirmed, setEntry] = useState(publication);
+  const [returning, setReturning] = useState(false);
+  const entry = returning && confirmed ? inReserve(confirmed) : confirmed;
   const [pending, setPending] = useState(false);
   const savingVariant = useRef(false);
   const [feedback, setFeedback] = useState<{ text: string; error?: boolean }>();
@@ -42,18 +49,17 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
   const scheduleLabel = entry?.status === "scheduled" && entry.scheduled_on
     ? `В графике · ${displayDate(entry.scheduled_on, { day: "numeric", month: "short" })}`
     : entry?.status === "published" ? "Опубликовано" : entry?.status === "reserve" ? "В резерве"
-      : revision === null ? "Новая" : "Без плана";
+      : !initial ? "Добавляем…" : "Без плана";
 
   async function saveVariant(): Promise<string | null> {
-    if (savingVariant.current) return "Дождитесь окончания сохранения площадки.";
+    if (!initial || savingVariant.current) return "Дождитесь окончания сохранения площадки.";
     savingVariant.current = true;
     setPending(true);
     setFeedback(undefined);
     try {
       const result = await saveStudioVariant(userId, { itemId, platform: platform.key, revision, createdAt, text, hashtags });
       if (result.error) return result.error;
-      setRevision(revision === null ? 0 : revision + 1);
-      if (result.createdAt) setCreatedAt(result.createdAt);
+      setRevision(revision + 1);
       return null;
     } catch {
       return "Не удалось сохранить площадку. Попробуйте ещё раз.";
@@ -69,17 +75,15 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
   }
 
   async function remove() {
-    if (deleting.current || pending || archived) return;
+    if (!initial || deleting.current || pending || archived || returning) return;
     deleting.current = true;
     setRemoving(true);
     setRemoveError("");
     try {
-      if (revision !== null) {
-        const result = await removeStudioVariant(userId, { itemId, platform: platform.key, revision, createdAt, confirmed: true });
-        if (result.error) {
-          setRemoveError(result.error);
-          return;
-        }
+      const result = await removeStudioVariant(userId, { itemId, platform: platform.key, revision, createdAt, confirmed: true });
+      if (result.error) {
+        setRemoveError(result.error);
+        return;
       }
       removeDialog.current?.close();
       onRemove();
@@ -105,9 +109,15 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
       <summary><strong>{label}</strong><span>{scheduleLabel}</span></summary>
       <div className="idea-form variant-form">
         <label htmlFor={`${key}-text`}>Текст публикации</label>
-        <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => setText(event.target.value)} />
+        <textarea id={`${key}-text`} rows={5} maxLength={30_000} value={text} onChange={(event) => {
+          setText(event.target.value);
+          if (!initial) onTyping({ text: event.target.value, hashtags });
+        }} />
         <label htmlFor={`${key}-hashtags`}>Хештеги</label>
-        <input id={`${key}-hashtags`} maxLength={1000} value={hashtags} onChange={(event) => setHashtags(event.target.value)} />
+        <input id={`${key}-hashtags`} maxLength={1000} value={hashtags} onChange={(event) => {
+          setHashtags(event.target.value);
+          if (!initial) onTyping({ text, hashtags: event.target.value });
+        }} />
         {(text || hashtags) && (
           <details className="variant-preview">
             <summary>Предпросмотр</summary>
@@ -116,17 +126,16 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
         )}
         <div className="form-actions">
           <Button variant="ghost" onClick={copy} disabled={!text && !hashtags}>Копировать</Button>
-          <Button onClick={save} disabled={pending || (!allowEmpty && !text.trim() && revision === null)}>{pending ? "Сохраняем…" : revision === null ? "Сохранить площадку" : "Сохранить текст"}</Button>
+          <Button onClick={save} disabled={pending || !initial}>{pending ? "Сохраняем…" : "Сохранить текст"}</Button>
         </div>
-        {revision === null && format !== "video" && <p className="muted">Сохраните площадку, чтобы выбрать дату или добавить в резерв.</p>}
         {feedback && <p className={feedback.error ? "form-error" : "editor-feedback"} role={feedback.error ? "alert" : "status"}>{feedback.text}</p>}
       </div>
-      {(revision !== null || format === "video") && <PublicationControl userId={userId} itemId={itemId}
+      {initial && <PublicationControl userId={userId} itemId={itemId}
         platform={platform.key} format={format} today={today} entry={entry} onChange={setEntry}
-        disabled={pending || removing} savePlatform={revision === null ? saveVariant : undefined} />}
+        disabled={pending || removing} onReturning={setReturning} />}
       {archived ? <p className="mt-2 text-xs text-muted-foreground">У площадки есть опубликованные выпуски в архиве.</p>
         : <div className="mt-2">
-          <Button variant="ghost" className="text-destructive hover:bg-destructive/10" disabled={pending || removing}
+          <Button variant="ghost" className="text-destructive hover:bg-destructive/10" disabled={!initial || pending || removing || returning}
             onClick={() => {
               setRemoveError("");
               removeDialog.current?.showModal();
@@ -138,9 +147,7 @@ function VariantEditor({ userId, itemId, platform, format, initial, publication,
             onCancel={(event) => { if (deleting.current) event.preventDefault(); }}>
             <div className="dialog-heading"><h2 id={`${key}-remove-title`}>Удалить площадку?</h2></div>
             <p id={`${key}-remove-description`}>
-              {revision === null
-                ? `Черновик для «${label}» будет закрыт, введённый текст будет потерян.`
-                : `Версия для «${label}», её текст, хештеги и неопубликованные выпуски будут удалены из материала, резерва и графика.`}
+              {`Версия для «${label}», её текст, хештеги и неопубликованные выпуски будут удалены из материала, резерва и графика.`}
             </p>
             {removeError && <p className="form-error" role="alert">{removeError}</p>}
             <div className="form-actions">
@@ -162,15 +169,21 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   videoOutput?: string; videoPreviewAsset?: VideoAsset;
 }) {
   const [draft, setDraft] = useState(() => ({
-    title: material.title, status: material.status,
+    title: material.title,
     document: material.format === "article" ? material.document : null,
     slides: material.format === "carousel" ? material.document?.slides ?? null : null,
     text: material.text_body, sourceUrl: material.source_url ?? "",
   }));
-  const [saved, setSaved] = useState({ draft, revision: material.revision });
+  const [saved, setSaved] = useState({ draft, revision: material.revision, status: material.status });
+  const [pendingStatus, setPendingStatus] = useState<Readiness>();
+  const [statusError, setStatusError] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [chosenPlatforms, setChosenPlatforms] = useState<string[]>([]);
+  const [added, setAdded] = useState<StudioVariant[]>([]);
+  const [adding, setAdding] = useState("");
+  const [retryDrafts, setRetryDrafts] = useState<Record<string, VariantDraft>>({});
+  const [addError, setAddError] = useState("");
+  const addingPlatform = useRef(false);
   const [platformToAdd, setPlatformToAdd] = useState("");
   const [removedPlatforms, setRemovedPlatforms] = useState<ReadonlySet<string>>(() => new Set());
   const [platformFeedback, setPlatformFeedback] = useState("");
@@ -179,16 +192,48 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
   const dirty = saved.draft !== draft;
   const byPlatform = new Map(variants.filter(({ platform_key }) => !removedPlatforms.has(platform_key))
     .map((variant) => [variant.platform_key, variant]));
+  for (const variant of added) byPlatform.set(variant.platform_key, variant);
   const entriesByPlatform = new Map(publications.filter(({ platform_key }) => !removedPlatforms.has(platform_key))
     .map((entry) => [entry.platform_key, entry]));
-  const visiblePlatforms = platforms.filter(({ key }) => byPlatform.has(key) || chosenPlatforms.includes(key));
-  const availablePlatforms = platforms.filter((row) => offered(row, material.format)).filter(({ key }) => !byPlatform.has(key) && !chosenPlatforms.includes(key)
+  const visiblePlatforms = platforms.filter(({ key }) => byPlatform.has(key) || adding === key);
+  const availablePlatforms = platforms.filter((row) => offered(row, material.format)).filter(({ key }) => !byPlatform.has(key) && adding !== key
     && (material.format !== "video" || publicationMethodsForFormat(key, "video").length > 0));
-  const isLinkedFormat = material.format === "carousel" || material.format === "video" ||
-    (material.format === "article" && Boolean(material.source_url));
-  const isDriveArticle = material.format === "article" && isLinkedFormat;
+  const isDriveArticle = material.format === "article" && Boolean(material.source_url);
+  const isLinkedFormat = material.format === "carousel" || material.format === "video" || isDriveArticle;
   const savedSource = httpsLinkSchema.safeParse(saved.draft.sourceUrl);
   const setDocument = useCallback((document: JSONContent) => setDraft((value) => ({ ...value, document })), []);
+
+  async function addPlatform(key: string) {
+    if (addingPlatform.current || !availablePlatforms.some((row) => row.key === key)) return;
+    addingPlatform.current = true;
+    setAdding(key);
+    setPlatformFeedback("");
+    setAddError("");
+    setPlatformToAdd("");
+    try {
+      const result = await saveStudioVariant(userId, {
+        itemId: material.id, platform: key, revision: null, text: "", hashtags: "",
+      });
+      if (!result.createdAt) {
+        setAddError(result.error || networkMessage);
+        setPlatformToAdd(key);
+        return;
+      }
+      const variant = { platform_key: key, revision: 0, created_at: result.createdAt, text_body: "", hashtags: "" };
+      setAdded((rows) => [...rows, variant]);
+      setRetryDrafts((drafts) => {
+        const next = { ...drafts };
+        delete next[key];
+        return next;
+      });
+    } catch {
+      setAddError(networkMessage);
+      setPlatformToAdd(key);
+    } finally {
+      setAdding("");
+      addingPlatform.current = false;
+    }
+  }
 
   async function writeArticle(markdown: string) {
     const root = await resolveMediaRoot(userId);
@@ -198,10 +243,29 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
       folderName(draft.title, material.id, "statya") + ".md", markdown);
   }
 
+  async function changeReadiness(status: Readiness) {
+    if (busy.current || status === saved.status) return;
+    busy.current = true;
+    setPending(true);
+    setPendingStatus(status);
+    setStatusError("");
+    try {
+      const { revision, error } = await setStudioReadiness(userId, { id: material.id, revision: saved.revision, status });
+      if (revision === undefined) setStatusError(error ?? networkMessage);
+      else setSaved((current) => ({ ...current, status, revision }));
+    } catch {
+      setStatusError(networkMessage);
+    } finally {
+      busy.current = false;
+      setPendingStatus(undefined);
+      setPending(false);
+    }
+  }
+
   const save = useCallback(async () => {
     if (!dirty || busy.current) return;
     const payload = {
-      ...draft, sourceUrl: draft.sourceUrl.trim() || null, id: material.id, format: material.format, revision: saved.revision,
+      ...draft, status: saved.status, sourceUrl: draft.sourceUrl.trim() || null, id: material.id, format: material.format, revision: saved.revision,
     };
     busy.current = true;
     setPending(true);
@@ -209,14 +273,14 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
     try {
       const result = await saveStudioMaterial(userId, payload);
       if (result.error) setError(result.error);
-      else setSaved({ draft, revision: saved.revision + 1 });
+      else setSaved({ draft, status: saved.status, revision: saved.revision + 1 });
     } catch {
       setError(networkMessage);
     } finally {
       busy.current = false;
       setPending(false);
     }
-  }, [dirty, draft, material.format, material.id, saved.revision, userId]);
+  }, [dirty, draft, material.format, material.id, saved.revision, saved.status, userId]);
 
   useEffect(() => {
     if (material.format !== "article" || !dirty || pending || error || !draft.title.trim()) return;
@@ -256,14 +320,12 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
                 setDraft((value) => ({ ...value, title }));
               }} />
             <label htmlFor="edit-readiness">Готовность материала</label>
-            <select id="edit-readiness" value={draft.status}
-              onChange={(event) => {
-                const status = event.target.value as Readiness;
-                setDraft((value) => ({ ...value, status }));
-              }}>
+            <select id="edit-readiness" value={pendingStatus ?? saved.status} disabled={pending}
+              onChange={(event) => void changeReadiness(event.target.value as Readiness)}>
               <option value="draft">Черновик</option>
               <option value="ready">Готов</option>
             </select>
+            {statusError && <p className="form-error" role="alert">{statusError}</p>}
             {material.format === "video" && <p className="muted">Готовый ролик можно запланировать без вложений.</p>}
             {isLinkedFormat && <>
               <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : material.local_video_path ? "Дополнительная HTTPS-ссылка" : "Ссылка на готовый материал"}
@@ -308,7 +370,7 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
           )}
           <div className="material-save">
             <p className={error ? "form-error" : "muted"} role={error ? "alert" : "status"}>
-              {error || (pending ? "Сохраняем…" : dirty ? "Есть несохранённые изменения" : "Изменения сохранены")}
+              {error || (pending ? "Сохраняем…" : dirty ? "Есть несохранённые изменения" : statusError ? "" : "Изменения сохранены")}
             </p>
             <Button onClick={save} disabled={!dirty || !draft.title.trim() || pending}>Сохранить</Button>
           </div>
@@ -320,29 +382,30 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
             : "Подготовьте текст и хештеги для каждой площадки, затем выберите дату в графике. После выхода добавьте ссылку на опубликованный пост."}</p>
           {availablePlatforms.length > 0 && <form className="idea-form publication-add" onSubmit={(event) => {
             event.preventDefault();
-            if (!availablePlatforms.some(({ key }) => key === platformToAdd)) return;
-            setChosenPlatforms((current) => current.includes(platformToAdd) ? current : [...current, platformToAdd]);
-            setPlatformFeedback("");
-            setPlatformToAdd("");
+            void addPlatform(platformToAdd);
           }}>
             <label htmlFor="publication-platform">Площадка</label>
             <div>
-              <select ref={platformPicker} id="publication-platform" value={platformToAdd} onChange={(event) => setPlatformToAdd(event.target.value)}>
+              <select ref={platformPicker} disabled={!!adding} id="publication-platform" value={platformToAdd} onChange={(event) => setPlatformToAdd(event.target.value)}>
                 <option value="">Выберите площадку</option>
                 {availablePlatforms.map((row) => <option value={row.key} key={row.key}>{accountLabel(row)}</option>)}
               </select>
-              <Button type="submit" variant="outline" disabled={!platformToAdd}>Добавить</Button>
+              <Button type="submit" variant="outline" disabled={!!adding || !platformToAdd}>Добавить</Button>
             </div>
           </form>}
+          {addError && <p className="form-error" role="alert">{addError}
+            {retryDrafts[platformToAdd] && " Текст и хештеги восстановятся при повторном добавлении площадки."}</p>}
           {platformFeedback && <p className="muted mt-2" role="status">{platformFeedback}</p>}
           {visiblePlatforms.map((platform) => (
             <VariantEditor key={platform.key} userId={userId} itemId={material.id}
-              platform={platform} format={material.format} initial={byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
-              today={today} allowEmpty={isLinkedFormat} expanded={openPlatform === platform.key || chosenPlatforms.includes(platform.key)}
+              platform={platform} format={material.format} initial={adding === platform.key ? undefined : byPlatform.get(platform.key)} publication={entriesByPlatform.get(platform.key)}
+              today={today} retryDraft={retryDrafts[platform.key]}
+              onTyping={(value) => setRetryDrafts((current) => ({ ...current, [platform.key]: value }))}
+              expanded={openPlatform === platform.key || added.some((row) => row.platform_key === platform.key)}
               hasHistory={publishedPlatforms.includes(platform.key) && !removedPlatforms.has(platform.key)}
               onRemove={() => {
                 setRemovedPlatforms((previous) => new Set([...previous, platform.key]));
-                setChosenPlatforms((previous) => previous.filter((key) => key !== platform.key));
+                setAdded((rows) => rows.filter((row) => row.platform_key !== platform.key));
                 setPlatformFeedback(`Площадка «${platform.label}» удалена.`);
                 requestAnimationFrame(() => platformPicker.current?.focus());
               }} />
