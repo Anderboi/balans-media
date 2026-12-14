@@ -571,32 +571,50 @@ video.montage-player { max-height: 56vh; }
 .week-control { display: inline-flex; min-height: 44px; min-width: 44px; padding-inline: 8px; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: var(--radius); font-size: 0.875rem; }
 .week-control:hover { background: var(--muted); }
 
-.schedule-menu-trigger { color: var(--muted-foreground); }
+.schedule-menu-trigger { color: var(--neutral-foreground); }
+.schedule-menu-trigger:focus-visible { outline-color: var(--signal-foreground); }
 .schedule-menu-trigger:has(+ .schedule-action-menu:popover-open) { background: var(--muted); color: var(--foreground); }
-.schedule-action-menu {
+.schedule-menu-hint, .schedule-action-menu {
   position: fixed;
+  height: max-content;
   inset: auto 12px 12px auto;
   width: max-content;
+  margin: 0;
+}
+.schedule-menu-hint {
+  max-width: min(260px, calc(100vw - 24px));
+  padding: var(--space-4) var(--space-8);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-size: .8125rem;
+  overflow-wrap: anywhere;
+}
+.schedule-action-menu {
   min-width: min(210px, calc(100vw - 24px));
   max-width: min(300px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   overflow: auto;
-  margin: 0;
-  padding: 4px;
+  padding: var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--card-radius);
-  background: var(--card);
-  color: var(--foreground);
+  background: var(--popover);
+  color: var(--popover-foreground);
   box-shadow: 0 8px 24px rgb(25 29 23 / 16%);
 }
 @supports (top: anchor(bottom)) {
-  .schedule-action-menu {
+  .schedule-action-menu, .schedule-menu-hint {
     inset: auto;
     top: anchor(bottom);
     right: anchor(right);
     margin-top: 4px;
-    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline, --schedule-menu-center;
   }
+}
+@position-try --schedule-menu-center {
+  inset: 0;
+  margin: auto;
 }
 .schedule-menu-item {
   display: flex;
@@ -604,16 +622,20 @@ video.montage-player { max-height: 56vh; }
   min-height: 44px;
   align-items: center;
   gap: 8px;
-  padding: 6px 9px;
-  border-radius: var(--card-radius);
+  padding: 6px var(--space-12);
+  border-radius: var(--radius);
   text-align: left;
   font-size: .875rem;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 .schedule-menu-item:hover, .schedule-menu-item:focus-visible { background: var(--muted); }
-.schedule-menu-item:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-.schedule-menu-item[aria-disabled="true"] { opacity: .5; cursor: default; }
+.schedule-menu-item:focus-visible { outline: 2px solid var(--signal-foreground); outline-offset: -2px; box-shadow: none; }
+.schedule-menu-item[aria-disabled="true"] {
+  background: var(--disabled);
+  color: var(--neutral-foreground);
+  cursor: not-allowed;
+}
 .publication-list { margin: 0; padding: 0; list-style: none; }
 .schedule-reserve { align-self: start; position: sticky; top: 16px; }
 .schedule-reserve[data-details-open="true"] { position: static; }
