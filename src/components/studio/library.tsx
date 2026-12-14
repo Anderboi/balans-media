@@ -1,7 +1,10 @@
 "use client";
 
-import { ArrowUpRight, FileText, FolderPlus, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import Link from "next/link";
+import { MaterialSourceInput } from "./material-source-input";
+
+import { FolderPlus, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { StudioMaterialList } from "./studio-material-list";
+import type { LibraryItem } from "@/lib/studio-library";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { changeStudioPackage, createStudioMaterial, createStudioPackage, removeStudioMaterial } from "@/app/studio/actions";
@@ -10,16 +13,17 @@ import { PackageFolderAction } from "@/components/studio/package-folder-action";
 import { Button } from "@/components/ui/button";
 import { folderName } from "@/lib/file-layout";
 import { ensurePackageFolders, resolveMediaRoot } from "@/lib/media-root";
-import { formats, readiness, studioPackageFolder, type Format, type Platform, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
+import { formats, studioPackageFolder, type Format, type Platform, type StudioItemSummary, type StudioPackage } from "@/lib/studio";
 
 type PackageChange = { entry: StudioPackage; kind: "rename" | "delete"; title: string };
 
 export function StudioLibrary({
-  userId, items, packages, idea, platforms, mediaId,
+  userId, items, packages, idea, platforms, mediaId, zone,
 }: {
   mediaId?: string;
   userId: string;
-  items: StudioItemSummary[];
+  items: LibraryItem[];
+  zone: string;
   packages: StudioPackage[];
   platforms: Platform[];
   idea: { id: string; title: string } | null;
@@ -187,9 +191,8 @@ export function StudioLibrary({
             </select>
             {(format === "carousel" || format === "video") && (
               <>
-                <label htmlFor="material-source">Ссылка на готовый материал{format === "video" && <span> · необязательно</span>}</label>
-                <input id="material-source" type="url" placeholder="https://" required={format === "carousel"} maxLength={2048}
-                  value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} />
+                <label htmlFor="material-source">Ссылка или путь к готовому материалу{format === "video" && <span> · необязательно</span>}</label>
+                <MaterialSourceInput id="material-source" required={format === "carousel"} value={sourceUrl} onChange={setSourceUrl} />
                 {format === "video" && !sourceUrl.trim() && <>
                   <label className="import-markdown">
                     <input type="checkbox" checked={videoReady} onChange={(event) => setVideoReady(event.target.checked)}
@@ -213,30 +216,13 @@ export function StudioLibrary({
           </form>
         )}
         {deleteMessage && <p className="muted" role="status">{deleteMessage}</p>}
-        {visibleItems.length ? (
-          <ul className="studio-list">
-            {visibleItems.map((item) => (
-              <li key={item.id}>
-                <Link href={`/studio/${item.id}`}>
-                  <FileText size={18} />
-                  <span>
-                    <strong>{item.title}</strong>
-                    <small>{[formats[item.format], packageNames.get(item.package_id ?? "")].filter(Boolean).join(" · ")}</small>
-                  </span>
-                  <span className={`material-status ${item.status}`}>{readiness[item.status]}</span>
-                  <ArrowUpRight size={16} />
-                </Link>
-                <Button variant="ghost" className="studio-delete" disabled={pending || mode === "import"}
-                  aria-label={`Удалить материал «${item.title}»`} title="Удалить материал" onClick={() => {
-                    setDeleteError("");
-                    setDeleteMessage("");
-                    setRemoving(item);
-                    deleteDialog.current?.showModal();
-                  }}><Trash2 size={17} aria-hidden="true" /></Button>
-              </li>
-            ))}
-          </ul>
-        ) : <p className="studio-empty">Материалов пока нет.</p>}
+        <StudioMaterialList zone={zone} items={visibleItems} packageNames={packageNames} disabled={pending || mode === "import"}
+          onRemove={(item) => {
+            setDeleteError("");
+            setDeleteMessage("");
+            setRemoving(item);
+            deleteDialog.current?.showModal();
+          }} />
       </section>
       <dialog ref={deleteDialog} className="idea-dialog removal-dialog" aria-labelledby="studio-delete-title"
         aria-describedby="studio-delete-description" onCancel={(event) => { if (deleting.current) event.preventDefault(); }}

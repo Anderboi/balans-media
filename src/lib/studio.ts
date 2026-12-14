@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { JSONContent } from "@tiptap/core";
 import { folderName, relativeSegments } from "./file-layout.ts";
 import { publicationMethodKeys } from "./publication-methods.ts";
-import { httpsLinkSchema } from "./publications.ts";
+import { materialSourceSchema } from "./material-source.ts";
 import { driveLinkSchema } from "./drive-link.ts";
 import { isLocalVideoPath } from "./local-video-source.ts";
 
@@ -23,8 +23,8 @@ export const changePackageSchema = z.discriminatedUnion("kind", [
 const createFields = createPackageSchema.extend({ packageId: id.nullable() });
 export const createItemSchema = z.discriminatedUnion("format", [
   createFields.extend({ format: z.enum(["article", "post"]) }),
-  createFields.extend({ format: z.literal("carousel"), sourceUrl: httpsLinkSchema }),
-  createFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema.nullable().optional(), status: status.optional() }),
+  createFields.extend({ format: z.literal("carousel"), sourceUrl: materialSourceSchema }),
+  createFields.extend({ format: z.literal("video"), sourceUrl: materialSourceSchema.nullable().optional(), status: status.optional() }),
 ]);
 
 export const articleDocumentSchema = z.object({
@@ -58,7 +58,7 @@ const driveImportSchema = importFields.extend({
 }).refine(({ platforms }) => platforms.length > 0);
 const videoImportSchema = z.union([
   importFields.extend({ format: z.literal("video"), localVideoPath: z.string().refine(isLocalVideoPath) }).strict(),
-  importFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema }).strict(),
+  importFields.extend({ format: z.literal("video"), sourceUrl: materialSourceSchema }).strict(),
 ]);
 export const importMaterialSchema = z.union([driveImportSchema, fileImportSchema, videoImportSchema]).refine((value) => {
   const methods = value.publicationMethods ?? {};
@@ -73,9 +73,9 @@ export const saveItemSchema = z.discriminatedUnion("format", [
   }),
   materialFields.extend({ format: z.literal("post"), text: z.string().max(maxImportTextLength) }),
   materialFields.extend({
-    format: z.literal("carousel"), slides: carouselSlidesSchema.nullable(), sourceUrl: httpsLinkSchema.nullable().optional(),
+    format: z.literal("carousel"), slides: carouselSlidesSchema.nullable(), sourceUrl: materialSourceSchema.nullable().optional(),
   }).refine((value) => Boolean(value.slides || value.sourceUrl)),
-  materialFields.extend({ format: z.literal("video"), sourceUrl: httpsLinkSchema.nullable() }),
+  materialFields.extend({ format: z.literal("video"), sourceUrl: materialSourceSchema.nullable() }),
 ]);
 
 const variantCreatedAt = z.iso.datetime({ offset: true });

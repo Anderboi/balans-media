@@ -1,12 +1,13 @@
 import { readSettings } from "@/lib/supabase/settings";
-import { defaults, studioPlatforms } from "@/lib/workspace-settings";
+import { defaults, studioPlatforms, zoneLabel } from "@/lib/workspace-settings";
 import type { Metadata } from "next";
 import { StudioNav } from "@/components/studio/studio-nav";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { StudioLibrary } from "@/components/studio/library";
 import { Workspace } from "@/components/workspace";
-import type { StudioItemSummary, StudioPackage } from "@/lib/studio";
+import type { LibraryItem } from "@/lib/studio-library";
+import type { StudioPackage } from "@/lib/studio";
 import { findWorkspace } from "@/lib/supabase/ideas";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
 import { listMaterials, listPackages, readPlatforms, readSourceIdea } from "@/lib/supabase/studio";
@@ -22,7 +23,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
   const query = await searchParams;
   const mediaId = z.uuid().safeParse(query.media).data;
   const source = z.uuid().safeParse(query.idea);
-  const empty: [StudioPackage[], StudioItemSummary[], null] = [[], [], null];
+  const empty: [StudioPackage[], LibraryItem[], null] = [[], [], null];
 
   const studio = findWorkspace(supabase, identity.id).then((workspaceId) =>
     workspaceId ? Promise.all([
@@ -42,7 +43,7 @@ export default async function StudioPage({ searchParams }: { searchParams: Promi
       <StudioNav current="videos" />
       {source.success && !idea && <p className="form-error" role="status">Исходная идея недоступна.</p>}
       <StudioLibrary key={mediaId ?? idea?.id ?? "standalone"} mediaId={mediaId} userId={identity.id}
-        platforms={studioPlatforms(platforms, preferences.settings)}
+        zone={zoneLabel(preferences.settings.zone)} platforms={studioPlatforms(platforms, preferences.settings)}
         packages={[...packages].sort(titles)} items={items.filter((item) => query.format !== "video" || item.format === "video").sort(titles)}
         idea={idea ? { id: idea.id, title: idea.title } : null} />
     </Workspace>

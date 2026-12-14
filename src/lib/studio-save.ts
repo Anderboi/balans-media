@@ -25,7 +25,7 @@ export function materialUpdateFields(material: SaveMaterial) {
 export function validationErrorMessage(error: ZodError) {
   const issue = error.issues[0];
   const path = issue?.path.join(".") ?? "";
-  if (path === "sourceUrl") return "Ссылка должна начинаться с https:// и быть корректным адресом.";
+  if (path === "sourceUrl") return "Укажите корректную HTTPS-ссылку или полный путь на диске.";
   if (path === "title") return "Название должно быть от 1 до 160 символов.";
   if (path === "status") return "Выберите корректный статус готовности.";
   if (path.startsWith("slides")) return "Проверьте состав и порядок слайдов.";

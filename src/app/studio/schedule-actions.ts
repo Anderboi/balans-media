@@ -88,6 +88,7 @@ export async function applyScheduleAutofill(userId: string, input: unknown): Pro
     const saved = data as Publication[];
     revalidatePath("/");
     revalidatePath("/schedule");
+    revalidatePath("/studio");
     for (const itemId of new Set(saved.map(({ item_id }) => item_id))) revalidatePath(`/studio/${itemId}`);
     return { data: saved };
   } catch {
@@ -157,6 +158,7 @@ export async function undoScheduleAutofill(userId: string, input: unknown): Prom
     const saved = data as Publication[];
     revalidatePath("/");
     revalidatePath("/schedule");
+    revalidatePath("/studio");
     for (const itemId of new Set(saved.map(({ item_id }) => item_id))) revalidatePath(`/studio/${itemId}`);
     return { data: saved };
   } catch {
@@ -238,6 +240,7 @@ export async function removeReserveEntry(userId: string, input: unknown): Promis
     revalidatePath("/");
     revalidatePath("/schedule");
     revalidatePath(`/studio/${itemId}`);
+    revalidatePath("/studio");
     return { removed: true };
   } catch { return { error: unavailable }; }
 }
@@ -306,6 +309,7 @@ export async function movePublicationGroup(userId: string, input: unknown): Prom
     }
     revalidatePath("/");
     revalidatePath("/schedule");
+    revalidatePath("/studio");
     for (const itemId of new Set(publications.map((publication) => publication.item_id))) {
       revalidatePath(`/studio/${itemId}`);
     }

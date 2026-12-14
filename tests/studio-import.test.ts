@@ -84,6 +84,7 @@ test("video import requires exactly one usable source and preserves the chosen r
   assert.deepEqual(importMaterialSchema.parse({ ...input, localVideoPath }), { ...input, localVideoPath });
   const sourceUrl = "https://example.org/video.mp4";
   assert.ok(importMaterialSchema.safeParse({ ...input, sourceUrl }).success);
+  assert.ok(importMaterialSchema.safeParse({ ...input, sourceUrl: "D:/Видео/01.mp4" }).success);
   assert.equal(importMaterialSchema.safeParse(input).success, false);
   assert.equal(importMaterialSchema.safeParse({ ...input, sourceUrl, localVideoPath }).success, false);
   for (const value of ["../video.mp4", "C:/video.mp4", "file:///video.mp4", "/video.mp4", "folder\\video.mp4", "folder/video.pdf"]) {

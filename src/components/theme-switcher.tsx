@@ -45,7 +45,9 @@ export function ThemeSwitcher({ showLabels = false }: { showLabels?: boolean }) 
     <fieldset className="theme-switcher">
       <legend className="sr-only">Тема оформления</legend>
       {choices.map(([value, label, Icon]) => (
-        <label key={value} title={showLabels ? undefined : label}>
+        <label key={value}
+         title={showLabels ? undefined : label}
+         >
           <input type="radio" name="appearance" value={value} aria-label={label}
             checked={theme === value} onChange={() => choose(value)} />
           <Icon aria-hidden="true" size={showLabels ? 16 : 18} strokeWidth={1.75} />

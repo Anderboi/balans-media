@@ -1,6 +1,7 @@
 import "server-only";
 
 import { carouselDocumentSchema, type Platform, type StudioItem, type StudioItemSummary, type StudioPackage, type StudioVariant } from "@/lib/studio";
+import { publicationProgress, type StudioRelease } from "@/lib/studio-library";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
@@ -27,8 +28,12 @@ export function listPackages(supabase: Client, workspaceId: string) {
   return listById<StudioPackage>(supabase, "content_packages", "id,title,folder_name", workspaceId);
 }
 
-export function listMaterials(supabase: Client, workspaceId: string) {
-  return listById<StudioItemSummary>(supabase, "content_items", fields, workspaceId);
+export async function listMaterials(supabase: Client, workspaceId: string) {
+  const rows = await listById<StudioItemSummary & { releases: StudioRelease[] }>(
+    supabase, "content_items", fields + ",releases:publications!publications_material_fk(" +
+      "status,published_on,scheduled_on,scheduled_time,platform_key,publication_method,platform:platforms(label))", workspaceId,
+  );
+  return rows.map(({ releases, ...item }) => ({ ...item, ...publicationProgress(releases) }));
 }
 
 export async function listRecentDrafts(supabase: Client, workspaceId: string) {

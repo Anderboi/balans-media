@@ -148,8 +148,8 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
           )}
           {mode === "publish" && (
             <>
-              <label htmlFor={`${prefix}-url`}>Ссылка на опубликованный пост</label>
-              <input id={`${prefix}-url`} type="url" required maxLength={2048} placeholder="https://"
+              <label htmlFor={`${prefix}-url`}>Ссылка на опубликованный пост · необязательно</label>
+              <input id={`${prefix}-url`} type="url" maxLength={2048} placeholder="https://"
                 value={url} disabled={controlsDisabled} onChange={(event) => setUrl(event.target.value)} />
             </>
           )}

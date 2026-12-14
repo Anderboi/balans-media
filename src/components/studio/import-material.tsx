@@ -1,5 +1,7 @@
 "use client";
 
+import { MaterialSourceInput } from "./material-source-input";
+
 import { accountLabel, offered } from "@/lib/workspace-settings";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -20,7 +22,7 @@ import { DrivePicker } from "@/components/studio/drive-picker";
 import { ImportVideoFile, type SelectedVideo } from "./import-video-file";
 import { useWorkspaceFolder } from "./workspace-folder";
 import { isLocalVideoPath, localVideoExtension } from "@/lib/local-video-source";
-import { httpsLinkSchema } from "@/lib/publications";
+import { materialSourceSchema } from "@/lib/material-source";
 
 type PreparedSlide = CarouselSlide & { source: SlideSource };
 type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
@@ -139,8 +141,8 @@ export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onC
       setError("Вставьте ссылку Google Диска на файл или папку.");
       return;
     }
-    if (fromVideoLink && !httpsLinkSchema.safeParse(videoUrl).success) {
-      setError("Вставьте HTTPS-ссылку на готовое видео.");
+    if (fromVideoLink && !materialSourceSchema.safeParse(videoUrl).success) {
+      setError("Укажите HTTPS-ссылку или полный путь к видео.");
       return;
     }
     const meta = { title, format, status, packageId: packageId || null, ideaId: idea?.id ?? null, platforms: selectedPlatforms,
@@ -258,7 +260,7 @@ export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onC
             setError("");
           }}>
             <option value="local">С устройства</option>
-            <option value="drive">{format === "video" ? "По HTTPS-ссылке" : "Google Диск"}</option>
+            <option value="drive">{format === "video" ? "По ссылке или пути" : "Google Диск"}</option>
           </select>
         </>}
         <label htmlFor="import-title">Название</label>
@@ -274,9 +276,8 @@ export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onC
           <option value="draft">Черновик</option>
         </select>
         {format === "video" ? (fromVideoLink ? <>
-          <label htmlFor="import-video-url">HTTPS-ссылка на видео</label>
-          <input id="import-video-url" type="url" placeholder="https://…" required maxLength={2048}
-            value={videoUrl} onChange={(event) => setVideoUrl(event.target.value)} />
+          <label htmlFor="import-video-url">Ссылка или путь к видео</label>
+          <MaterialSourceInput id="import-video-url" required value={videoUrl} onChange={setVideoUrl} />
         </> : <ImportVideoFile userId={userId} folder={videoFolder} video={video} onError={setError} onSelect={(selection) => {
           setVideo(selection);
           setTitle((current) => current.trim() ? current : selection.file.name.replace(/\.[^.]+$/, "").slice(0, 160));

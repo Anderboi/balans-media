@@ -27,11 +27,28 @@ test("a ready video with an empty external link passes the card schema", () => {
   assert.equal(saveItemSchema.safeParse({ ...video, status: "draft" }).success, true);
 });
 
+test("Windows paths are saved as references without changing the montage", () => {
+  const path = "D:\\Готовые видео\\Миракс 01.mp4";
+  for (const format of ["video", "carousel"]) {
+    const sourceUrl = '"' + path + '"';
+    const item = createItemSchema.parse({ id, title: "Миракс", format, ideaId: null, packageId: null, sourceUrl });
+    assert.equal("sourceUrl" in item && item.sourceUrl, path);
+    const edit = saveItemSchema.parse({ ...video, format, slides: null, sourceUrl });
+    assert.equal(materialUpdateFields(edit).source_url, path);
+  }
+  for (const sourceUrl of ["D:/Видео/01.mp4", "E:\\Фото\\"]) {
+    assert.ok(saveItemSchema.safeParse({ ...video, sourceUrl }).success);
+  }
+  for (const sourceUrl of ["C:relative", "D:/../x", "D:\\a|b", "D:/a\nb", "javascript:alert(1)", "http://example.org"]) {
+    assert.equal(saveItemSchema.safeParse({ ...video, sourceUrl }).success, false);
+  }
+});
+
 test("an invalid external link still fails validation", () => {
   const parsed = saveItemSchema.safeParse({ ...video, sourceUrl: "not-a-link" });
   assert.equal(parsed.success, false);
   if (!parsed.success) assert.equal(validationErrorMessage(parsed.error),
-    "Ссылка должна начинаться с https:// и быть корректным адресом.");
+    "Укажите корректную HTTPS-ссылку или полный путь на диске.");
 });
 
 test("card updates never include the montage or its output", () => {

@@ -148,6 +148,7 @@ export function ScheduleGroupCard({
             </li>;
           })}
         </ul>
+        {primaryAction && <div className="mt-2">{primaryAction}</div>}
         {individuals && <div className="mt-1 space-y-1.5">{individuals}</div>}
       </div>
       {menu && <ScheduleActionMenu label={`Действия материала «${group.title}»`} actions={menu} />}

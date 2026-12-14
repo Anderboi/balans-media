@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { isPastPublicationDate, publicationRequest, type Publication } from "@/lib/publications";
+import { isPastPublicationDate, publicationRequest, scheduledPublicationRequest, type Publication } from "@/lib/publications";
 import { isPublicationMethodCompatible, publicationMethodDefinition } from "@/lib/publication-methods";
 import { occupiedSlotMessage } from "@/lib/schedule-slot-occupancy";
 import { fitsSlot, slotTargets } from "@/lib/schedule-template";
@@ -12,9 +12,39 @@ import type { Format } from "@/lib/studio";
 const conflict = "Выпуск изменился в другой вкладке. Обновите страницу и повторите.";
 const unavailable = "Не удалось сохранить выпуск. Проверьте, что версия площадки сохранена.";
 
+export async function markScheduledPublished(userId: string, input: unknown): Promise<{ data: Publication[] } | { error: string }> {
+  const parsed = scheduledPublicationRequest.safeParse(input);
+  if (!parsed.success) return { error: "Проверьте дату, выбранные площадки и формат ссылок HTTPS." };
+  const supabase = await clientFor(userId);
+  if (!supabase) return { error: "Сеанс изменился. Войдите снова." };
+  const { itemId, planned, slot, date, releases } = parsed.data;
+  try {
+    const { id, today } = await publicationWorkspace(supabase, userId);
+    if (!id) return { error: unavailable };
+    if (date > today) return { error: "Фактическая дата ещё не наступила." };
+    const { data, error } = await supabase.rpc("mark_scheduled_published", {
+      target_workspace: id, target_item: itemId, plan_day: planned, slot_key: slot, actual_day: date, releases,
+    }).select(publicationFields + ",is_pinned").returns<Publication[]>();
+    if (error?.code === "P0001") return { error: conflict };
+    if (error || data?.length !== releases.length) return { error: "Не удалось подтвердить публикацию. Обновите график и проверьте статусы." };
+    revalidatePublications(itemId);
+    return { data };
+  } catch {
+    return { error: "Не удалось подтвердить публикацию. Обновите график и проверьте статусы." };
+  }
+}
+
+function revalidatePublications(itemId: string) {
+  revalidatePath("/");
+  revalidatePath("/schedule");
+  revalidatePath("/archive");
+  revalidatePath("/studio");
+  revalidatePath(`/studio/${itemId}`);
+}
+
 export async function savePublication(userId: string, input: unknown): Promise<{ data: Publication } | { error: string }> {
   const parsed = publicationRequest.safeParse(input);
-  if (!parsed.success) return { error: "Проверьте дату и HTTPS-ссылку на опубликованный пост." };
+  if (!parsed.success) return { error: "Проверьте дату. Если указана ссылка, она должна начинаться с https://." };
   const supabase = await clientFor(userId);
   if (!supabase) return { error: "Сеанс изменился. Войдите снова." };
 
@@ -65,6 +95,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
         if (!updated.data) return { error: conflict };
         revalidatePath("/");
         revalidatePath("/schedule");
+        revalidatePath("/studio");
         revalidatePath(`/studio/${request.itemId}`);
         return { data: updated.data };
       }
@@ -109,10 +140,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
       ? saved.scheduled_on !== request.date || (method !== undefined && (saved.publication_method ?? null) !== method)
       : saved.published_on !== request.date || saved.published_url !== request.url)) return { error: conflict };
 
-    revalidatePath("/");
-    revalidatePath("/schedule");
-    revalidatePath("/archive");
-    revalidatePath(`/studio/${request.itemId}`);
+    revalidatePublications(request.itemId);
     return { data: saved };
   } catch {
     return { error: unavailable };

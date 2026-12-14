@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dateInZone, httpsLinkSchema, isPastPublicationDate, publicationRequest, shiftDate, weekStart } from "../src/lib/publications.ts";
+import { dateInZone, httpsLinkSchema, isPastPublicationDate, publicationRequest, scheduledPublicationRequest, shiftDate, weekStart } from "../src/lib/publications.ts";
 import { createItemSchema, saveItemSchema } from "../src/lib/studio.ts";
 
 const id = "abf842e5-b835-44a7-b3d1-c146e2b37b30";
@@ -25,10 +25,25 @@ test("у выпуска есть независимый план и фактич
   assert.equal(publicationRequest.safeParse({ ...key, kind: "plan", date: null }).success, true);
   assert.equal(publicationRequest.safeParse({ ...key, kind: "plan", date: "2026-02-29" }).success, false);
   assert.equal(publicationRequest.safeParse({ ...key, kind: "plan", date: "2026-12-06" }).success, true);
-  assert.equal(publicationRequest.safeParse({ ...key, kind: "publish", date: "2026-12-04" }).success, false);
+  for (const url of [undefined, null, "", "  "]) {
+    const result = publicationRequest.parse({ ...key, kind: "publish", date: "2026-12-04", url });
+    assert.ok(result.kind === "publish" && result.url === null);
+  }
+  assert.equal(publicationRequest.safeParse({ ...key, kind: "publish", date: "2026-12-04", url: "http://test.ru" }).success, false);
   assert.equal(publicationRequest.safeParse({
     ...key, kind: "publish", date: "2026-12-04", url: "https://t.me/example/12",
   }).success, true);
+});
+
+test("отметка блока сохраняет выбор площадок с необязательными ссылками", () => {
+  const input = { itemId, planned: "2026-12-14", slot: "mon-video", date: "2026-12-13" };
+  const releases = [id, itemId, "11111111-1111-4111-8111-111111111111"].map((id) => ({ id, revision: 0 }));
+  const parsed = scheduledPublicationRequest.parse({ ...input, releases });
+  assert.deepEqual(parsed.releases.map((row) => row.url), [null, null, null]);
+  assert.ok(scheduledPublicationRequest.safeParse({ ...input, releases: [{ ...releases[0], url: "https://example.org" }] }).success);
+  for (const rows of [[], [releases[0], releases[0]], [{ ...releases[0], url: "invalid" }], [{ id, revision: -1 }]]) {
+    assert.equal(scheduledPublicationRequest.safeParse({ ...input, releases: rows }).success, false);
+  }
 });
 
 test("график считает дни в часовом поясе рабочей области и недели с понедельника", () => {

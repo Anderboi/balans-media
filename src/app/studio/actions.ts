@@ -90,7 +90,7 @@ export async function changeStudioPackage(userId: string, input: unknown) {
 
 export async function createStudioMaterial(userId: string, input: unknown) {
   const parsed = createItemSchema.safeParse(input);
-  if (!parsed.success) return { error: "Проверьте название и HTTPS-ссылку на материал." };
+  if (!parsed.success) return { error: "Проверьте название и ссылку или путь к материалу." };
   const supabase = await clientFor(userId);
   if (!supabase) return { error: sessionError };
   const { id, title, format, ideaId, packageId } = parsed.data;

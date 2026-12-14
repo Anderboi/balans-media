@@ -1,5 +1,7 @@
 "use client";
 
+import { MaterialSourceInput } from "./material-source-input";
+
 import type { JSONContent } from "@tiptap/core";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -342,14 +344,14 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
             {statusError && <p className="form-error" role="alert">{statusError}</p>}
             {material.format === "video" && <p className="muted">Готовый ролик можно запланировать без вложений.</p>}
             {isLinkedFormat && <>
-              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : material.local_video_path ? "Дополнительная HTTPS-ссылка" : "Ссылка на готовый материал"}
+              <label htmlFor="edit-source">{isDriveArticle ? "Ссылка на Google Диск" : material.local_video_path ? "Дополнительная ссылка или путь" : "Ссылка или путь к готовому материалу"}
                 {material.format === "video" && <span> · необязательно</span>}</label>
-              <input id="edit-source" type="url" placeholder="https://" value={draft.sourceUrl} maxLength={2048}
-                onChange={(event) => {
-                  const sourceUrl = event.target.value;
-                  setDraft((value) => ({ ...value, sourceUrl }));
-                }} />
-              {savedSource.success && <a className="section-link" href={savedSource.data} target="_blank" rel="noreferrer">
+              {isDriveArticle
+                ? <input id="edit-source" type="url" placeholder="https://" value={draft.sourceUrl} maxLength={2048}
+                    onChange={(event) => setDraft({ ...draft, sourceUrl: event.target.value })} />
+                : <MaterialSourceInput id="edit-source" value={draft.sourceUrl}
+                    onChange={(sourceUrl) => setDraft((value) => ({ ...value, sourceUrl }))} />}
+              {savedSource.success && draft.sourceUrl === saved.draft.sourceUrl && <a className="section-link" href={savedSource.data} target="_blank" rel="noreferrer">
                 {isDriveArticle ? "Открыть на Google Диске" : "Открыть материал"}
               </a>}
             </>}

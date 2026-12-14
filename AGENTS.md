@@ -1,6 +1,57 @@
-# Balans Media
+# AGENTS.md
 
-Русскоязычная редакционная система для автора контента бренда Balans. Рабочая папка проекта — `E:\repositories\balans-media`. Контрольный коммит архитектуры — `a0ba400`; текущее состояние — после Task 2B.02f.1 (читаемость метаданных обложки Interior Showcase).
+## 21·11 Design System
+
+This project is part of the 21·11 ecosystem and must follow the approved Architectural Organic design system.
+
+Before creating, modifying or reviewing any UI, visual component, layout, styling, document, graphic or animation, use the design system skill located at:
+
+`.agents/skills/21-11-design-system/SKILL.md`
+
+### Sources of truth
+
+All paths below are relative to `.agents/skills/21-11-design-system/`:
+
+- `BRAND.md` — brand identity, graphic language and art direction.
+- `DESIGN_SYSTEM.md` — UI components, layouts, typography and interaction rules.
+- `tokens.json` — authoritative design token values.
+- `globals.css` — CSS token integration reference.
+- `motion.css` — animation tokens.
+- `CONTRAST.md` — verified color combinations.
+- `brand-book.html` — visual reference.
+- `logos/`, `diagrams/`, `patterns/` — original brand assets.
+
+### Mandatory rules
+
+- Use Onest as the primary typeface.
+- Use JetBrains Mono for technical typography and selected metrics.
+- Use Montserrat only for approved brand identity elements.
+- Use semantic design tokens instead of arbitrary hardcoded colors.
+- Support Light and Dark themes.
+- Use monochrome Primary buttons and Signal only for special accents.
+- Use Soft semantic statuses and Outlined form controls.
+- Follow the approved spacing, typography and radius scales.
+- Use Recursive Layout with the 21:11 proportion where appropriate.
+- Use Lucide icons with strokeWidth 1.75 on a 24-unit base.
+- Preserve approved SVG logos and illustrations without unauthorized modifications.
+- Prefer existing shared components over new implementations.
+
+### Implementation workflow
+
+1. Read the relevant design system instructions.
+2. Inspect the existing project architecture, dependencies and components.
+3. Reuse existing primitives and semantic tokens.
+4. Preserve business logic and existing functionality.
+5. Validate responsive behavior, accessibility and both color themes.
+6. Run the relevant project checks.
+
+Do not overwrite existing globals.css blindly. Integrate design tokens into the existing styling architecture.
+
+Do not modify the imported design system files without explicit approval. If a design system change is required, propose it separately.
+
+If the design system files are missing or inaccessible, report the problem before inventing alternative styling.
+
+Русскоязычная редакционная система для автора контента бренда 21·11. Рабочая папка проекта — `E:\repositories\balans-media`. Контрольный коммит архитектуры — `a0ba400`; текущее состояние — после Task 2B.02f.1 (читаемость метаданных обложки Interior Showcase).
 
 ## С чего начинать
 
@@ -9,7 +60,7 @@
 3. [docs/ROADMAP.md](docs/ROADMAP.md) — текущий этап и очередь Layout.
 4. [docs/TESTING.md](docs/TESTING.md) — обязательные проверки и Definition of Done.
 
-Держи правила редакционного домена отдельно от Next.js, React и адаптеров хранения. Используй токены Balans, доступную навигацию и короткие подписи на русском.
+Держи правила редакционного домена отдельно от Next.js, React и адаптеров хранения. Используй токены 21·11, доступную навигацию и короткие подписи на русском.
 
 ## Текущее состояние
 
@@ -51,20 +102,20 @@
 
 ## Документация
 
-| Документ | Назначение |
-| --- | --- |
-| [docs/PROGRESS.md](docs/PROGRESS.md) | Хронология этапов и результаты проверок |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Слои, маршруты, Universal Scene Engine, хранение |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | Этапы, Phase 2A/2B и очередь Layout |
-| [docs/TESTING.md](docs/TESTING.md) | Команды, тесты, визуальный QA |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | Принятые решения |
-| [docs/VIDEO_ENGINE.md](docs/VIDEO_ENGINE.md) | Монтаж, Player и Renderer |
-| [docs/MOTION_TEMPLATES.md](docs/MOTION_TEMPLATES.md) | Системные шаблоны и MotionTemplate |
-| [docs/DATA_MODEL.md](docs/DATA_MODEL.md) | Таблицы, RLS и хранение |
-| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) | Токены и типографика |
-| [docs/PRD.md](docs/PRD.md) | Требования к продукту |
-| [docs/USER_FLOWS.md](docs/USER_FLOWS.md) | Пользовательские сценарии |
-| [docs/SCHEDULING.md](docs/SCHEDULING.md) | Целевой планировщик |
+| Документ                                             | Назначение                                       |
+| ---------------------------------------------------- | ------------------------------------------------ |
+| [docs/PROGRESS.md](docs/PROGRESS.md)                 | Хронология этапов и результаты проверок          |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)         | Слои, маршруты, Universal Scene Engine, хранение |
+| [docs/ROADMAP.md](docs/ROADMAP.md)                   | Этапы, Phase 2A/2B и очередь Layout              |
+| [docs/TESTING.md](docs/TESTING.md)                   | Команды, тесты, визуальный QA                    |
+| [docs/DECISIONS.md](docs/DECISIONS.md)               | Принятые решения                                 |
+| [docs/VIDEO_ENGINE.md](docs/VIDEO_ENGINE.md)         | Монтаж, Player и Renderer                        |
+| [docs/MOTION_TEMPLATES.md](docs/MOTION_TEMPLATES.md) | Системные шаблоны и MotionTemplate               |
+| [docs/DATA_MODEL.md](docs/DATA_MODEL.md)             | Таблицы, RLS и хранение                          |
+| [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md)       | Токены и типографика                             |
+| [docs/PRD.md](docs/PRD.md)                           | Требования к продукту                            |
+| [docs/USER_FLOWS.md](docs/USER_FLOWS.md)             | Пользовательские сценарии                        |
+| [docs/SCHEDULING.md](docs/SCHEDULING.md)             | Целевой планировщик                              |
 
 `README.md` содержит инструкции запуска и работы с приложением; не дублируй их здесь.
 
@@ -85,4 +136,3 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
-

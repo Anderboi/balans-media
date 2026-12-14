@@ -25,12 +25,24 @@ const publicationFields = z.object({
   revision: publicationRevision.nullable(),
 });
 
+const optionalPostUrl = z.preprocess(
+  (value) => typeof value === "string" && !value.trim() ? null : value ?? null,
+  httpsLinkSchema.nullable(),
+);
+
+export const scheduledPublicationRequest = z.object({
+  itemId: z.uuid(), planned: calendarDate, slot: z.string().regex(/^[a-z0-9-]{1,64}$/).nullable(),
+  date: calendarDate,
+  releases: z.array(z.object({ id: z.uuid(), revision: publicationRevision, url: optionalPostUrl }))
+    .min(1).max(20).refine((rows) => new Set(rows.map(({ id }) => id)).size === rows.length),
+});
+
 export const publicationRequest = z.discriminatedUnion("kind", [
   publicationFields.extend({
     kind: z.literal("plan"), date: calendarDate.nullable(),
     publicationMethod: z.enum(publicationMethodKeys).nullable().optional(),
   }),
-  publicationFields.extend({ kind: z.literal("publish"), date: calendarDate, url: httpsLinkSchema }),
+  publicationFields.extend({ kind: z.literal("publish"), date: calendarDate, url: optionalPostUrl }),
   publicationFields.extend({
     kind: z.literal("method"), revision: publicationRevision, publicationMethod: z.enum(publicationMethodKeys),
   }),

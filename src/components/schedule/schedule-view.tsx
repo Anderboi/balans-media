@@ -34,6 +34,7 @@ import { ScheduleHistoryDialog } from "./schedule-history-dialog";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
+import { MarkPublishedDialog } from "./mark-published-dialog";
 import { ScheduleGroupCard } from "./schedule-group-card";
 import { SchedulePlanningDialog } from "./schedule-planning-dialog";
 import { SchedulePublicationCard } from "./schedule-publication-card";
@@ -143,6 +144,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   const [filter, setFilter] = useState<ScheduleFilter>("all");
   const filterBeforeDrag = useRef<ScheduleFilter | undefined>(undefined);
   const [dragFilterNote, setDragFilterNote] = useState(false);
+  const [publishing, setPublishing] = useState<PublicationEntry[]>();
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -727,6 +729,12 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     const isExpanded = expanded.has(dragId);
     const scheduledIds = group.scheduled.map((release) => release.id);
     return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="nested" disabled={disabled} pinAction={pinAction}
+      primaryAction={group.scheduled.length > 0 && <Button variant="outline" disabled={disabled || Boolean(moving)}
+        className="max-w-full whitespace-normal px-2 text-xs" aria-haspopup="dialog"
+        onClick={() => setPublishing(group.scheduled)}>
+        <Check size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+        Отметить опубликованным
+      </Button>}
       menu={group.allPublished ? undefined : [
         { label: "Открыть материал", icon: FileText, href: `/studio/${group.itemId}` },
         { label: "Выбрать другой слот", icon: CalendarDays, disabled: disabled || !group.movable.length, opensDialog: true,
@@ -745,6 +753,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     const platform = encodeURIComponent(entry.platform_key);
     return <DraggableCard key={entry.id} entry={entry} disabled={disabled}
       actions={entry.status === "published" ? undefined : [
+        { label: "Отметить опубликованным", icon: Check, disabled, opensDialog: true, onSelect: () => setPublishing([entry]) },
         { label: "Уточнить способ", icon: Pencil, href: `/studio/${entry.item_id}?platform=${platform}#publication-${platform}` },
         { label: "Выбрать слот", icon: CalendarDays, disabled, opensDialog: true,
           onSelect: (trigger) => openPicker(entry.item_id, [entry.id], trigger) },
@@ -1200,6 +1209,12 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
         applyFilter("all");
         reportPlacement("Ролик назначен на " + placementTime(readyVideo),
           readyVideo.platforms.filter(({ key }) => platformKeys.includes(key)).map(({ label }) => label), readyVideo);
+        router.refresh();
+      }} />}
+    {publishing && <MarkPublishedDialog userId={userId} entries={publishing} today={today}
+      onClose={() => setPublishing(undefined)} onSaved={(saved) => {
+        setUpdates((current) => ({ ...current, ...Object.fromEntries(saved.map((row) => [row.id, row])) }));
+        setMessage({ text: `В архиве сохранено · ${releaseCountLabel(saved.length)}` });
         router.refresh();
       }} />}
     {registration && <SchedulePublicationDialog userId={userId} today={today} platforms={platforms}
