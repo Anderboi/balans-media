@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 
 import Link from "next/link";
+import { StudioSidebarMenu } from "./studio-sidebar-menu";
+import type { StudioSection } from "@/lib/studio-navigation";
 
 import {
   Sidebar,
@@ -69,9 +71,14 @@ const navigationGroups = [
 interface AppSidebarProps {
   section: Section;
   signedIn: boolean;
+  studioSection?: StudioSection;
 }
 
-export function AppSidebar({ section, signedIn }: AppSidebarProps) {
+export function AppSidebar({
+  section,
+  signedIn,
+  studioSection,
+}: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar();
 
   function closeMobile() {
@@ -81,6 +88,19 @@ export function AppSidebar({ section, signedIn }: AppSidebarProps) {
   }
 
   function renderLink(key: Section) {
+    if (key === "studio") {
+      const current =
+        section === "studio" ? (studioSection ?? "all") : undefined;
+
+      return (
+        <StudioSidebarMenu
+          key={current ?? "studio-inactive"}
+          current={current}
+          onNavigate={closeMobile}
+        />
+      );
+    }
+
     const Icon = sectionIcons[key];
     const active = section === key;
 

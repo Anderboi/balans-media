@@ -1,7 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 import { Workspace } from "@/components/workspace";
-import { StudioNav } from "@/components/studio/studio-nav";
 import { TemplateLibrary } from "@/components/studio/template-library";
 import { SceneWorkshop } from "@/components/studio/scene-workshop";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
@@ -17,8 +16,10 @@ const systemTitles: Record<string, string> = {
 };
 
 export default async function TemplatesPage({ searchParams }: {
+  
   searchParams: Promise<{ edit?: string; copy?: string }>;
 }) {
+  
   const client = await createSupabase("read");
   const user = client ? await getIdentity(client) : null;
   if (client && !user) redirect("/login");
@@ -47,8 +48,14 @@ export default async function TemplatesPage({ searchParams }: {
   }
   const screen = await content().catch(() => <p role="alert">Не удалось загрузить шаблоны. Обновите страницу.</p>);
   if (!screen) notFound();
-  return <Workspace section="studio" pageTitle={edit || copy ? "Редактор шаблона" : "Шаблоны"} cloud={cloud}>
-    <StudioNav current="templates" />
-    {screen}
-  </Workspace>;
+  return (
+    <Workspace
+      section="studio"
+      studioSection="templates"
+      pageTitle={edit || copy ? "Редактор шаблона" : "Шаблоны"}
+      cloud={cloud}
+    >
+      {screen}
+    </Workspace>
+  );
 }

@@ -5,7 +5,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { AppSidebar } from "./app-sidebar";
 
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
-
+import { studioNavigation, type StudioSection } from "@/lib/studio-navigation";
 import { sections, type Section } from "@/lib/sections";
 
 const SIDEBAR_COOKIE = "sidebar_state";
@@ -48,6 +48,7 @@ interface WorkspaceShellProps {
   section: Section;
   signedIn: boolean;
   wide?: boolean;
+  studioSection?: StudioSection;
   children: ReactNode;
 }
 
@@ -55,6 +56,7 @@ export function WorkspaceShell({
   section,
   signedIn,
   wide = false,
+  studioSection,
   children,
 }: WorkspaceShellProps) {
   const open = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
@@ -69,7 +71,11 @@ export function WorkspaceShell({
         К содержанию
       </a>
 
-      <AppSidebar section={section} signedIn={signedIn} />
+      <AppSidebar
+        section={section}
+        signedIn={signedIn}
+        studioSection={studioSection}
+      />
 
       <div className="workspace-body">
         <header className="workspace-bar">
@@ -88,6 +94,15 @@ export function WorkspaceShell({
             </span>
 
             <span>{sections[section].label}</span>
+            {section === "studio" && studioSection && (
+              <>
+                <span className="crumb-divider" aria-hidden="true">
+                  /
+                </span>
+
+                <span>{studioNavigation[studioSection].label}</span>
+              </>
+            )}
           </div>
         </header>
 

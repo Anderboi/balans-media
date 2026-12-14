@@ -36,6 +36,7 @@ import type { TodayData } from "@/lib/today";
 import { dateInZone, displayDate } from "@/lib/publications";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { sectionIcons } from "@/components/layout/app-sidebar";
+import type { StudioSection } from "@/lib/studio-navigation";
 
 const dateFormatter = (timeZone: string) =>
   new Intl.DateTimeFormat("ru-RU", {
@@ -138,6 +139,7 @@ type CloudWorkspace = {
 
 export function Workspace({
   section,
+  studioSection,
   cloud,
   children,
   pageTitle,
@@ -148,6 +150,7 @@ export function Workspace({
   releases,
 }: {
   section: Section;
+  studioSection?: StudioSection;
   cloud?: CloudWorkspace;
   children?: ReactNode;
   pageTitle?: string;
@@ -262,7 +265,12 @@ export function Workspace({
       : null;
 
   return (
-    <WorkspaceShell section={section} signedIn={Boolean(cloud)} wide={wide}>
+    <WorkspaceShell
+      section={section}
+      signedIn={Boolean(cloud)}
+      wide={wide}
+      studioSection={studioSection}
+    >
       <div className="page-heading">
         <div>
           {section === "today" && (

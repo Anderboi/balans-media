@@ -4363,3 +4363,160 @@ span.settings-chip {
   color: var(--primary-foreground);
   font-weight: 500;
 }
+
+
+/* ==========================================
+   UX-04C.3 — Studio Navigation
+   21·11 Architectural Organic
+   ========================================== */
+
+/* Studio parent */
+
+.media-studio-trigger[data-studio-active="true"] {
+  background: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.media-sidebar-item > .media-studio-chevron {
+  width: 16px !important;
+  height: 16px !important;
+  margin-inline-start: auto;
+  color: var(--muted-foreground);
+
+  transition:
+    transform var(--motion-fast)
+    var(--ease-standard);
+}
+
+.media-studio-trigger[data-state="open"]
+.media-studio-chevron {
+  transform: rotate(180deg);
+}
+
+/* Nested links */
+
+.media-studio-sub {
+  margin-block: var(--space-4);
+  margin-inline-start: var(--space-20);
+  margin-inline-end: 0;
+
+  padding-inline-start: var(--space-12);
+  padding-inline-end: 0;
+
+  border-color: var(--border);
+  transform: none;
+}
+
+.media-studio-sub-item {
+  min-height: 40px;
+  height: auto;
+  padding: var(--space-8) var(--space-12);
+
+  border-radius: var(--radius-md);
+  transform: none;
+
+  font-size: 0.875rem;
+  font-weight: 400;
+  color: var(--foreground);
+
+  transition:
+    background-color var(--motion-fast)
+    var(--ease-standard);
+}
+
+.media-studio-sub-item:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.media-studio-sub-item[data-active="true"],
+.media-studio-sub-item[data-active="true"]:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+/* Compact Studio Popover */
+
+.media-studio-popover {
+  z-index: 60;
+
+  width: 224px;
+  max-width: calc(100vw - 24px);
+
+  padding: var(--space-8);
+
+  background: var(--popover);
+  color: var(--popover-foreground);
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+
+  box-shadow: none;
+}
+
+.media-studio-popover-title {
+  padding: var(--space-8) var(--space-12);
+
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-weight: 500;
+
+  color: var(--muted-foreground);
+}
+
+.media-studio-popover nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.media-studio-popover-item {
+  display: flex;
+  align-items: center;
+
+  min-height: 44px;
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+
+  border-radius: var(--radius-md);
+
+  color: var(--foreground);
+  font-size: 0.875rem;
+
+  transition:
+    background-color var(--motion-fast)
+    var(--ease-standard);
+}
+
+.media-studio-popover-item:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.media-studio-popover-item[data-active="true"],
+.media-studio-popover-item[data-active="true"]:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+/* Mobile and touch */
+
+@media (width < 768px), (pointer: coarse) {
+  .media-studio-sub-item {
+    min-height: 44px;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .media-studio-chevron,
+  .media-studio-sub-item,
+  .media-studio-popover-item {
+    transition: none;
+  }
+}
+
