@@ -1,10 +1,13 @@
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { EmptyState } from "@/components/ui/empty-state";
+import { statusToneClass } from "@/components/ui/status";
 import { Surface } from "@/components/ui/surface";
 import { displayDate } from "@/lib/publications";
 import { dayVisualState, type DayCompletion } from "@/lib/schedule-completion";
 import { cn } from "@/lib/utils";
+
+const neutralStatusClass = cn("rounded-status", statusToneClass.neutral);
 
 type ScheduleDayProps = {
   date: string;
@@ -26,9 +29,9 @@ export function ScheduleDay({
   const visual = dayVisualState(completion, isToday, isPast);
   const borderClass = visual.tone === "accent" ? "border-2 border-accent-foreground shadow-current-day"
     : visual.tone === "success" ? "border-success" : "border-border";
-  const statusClass = visual.status === "complete" ? "bg-success/10 text-success"
-    : visual.status === "partial" ? "bg-warning/10 text-warning"
-      : "bg-muted text-muted-foreground";
+  const statusClass = visual.status === "complete" ? "rounded-control bg-success/10 text-success"
+    : visual.status === "partial" ? "rounded-control bg-warning/10 text-warning"
+      : neutralStatusClass;
   const numberClass = isToday ? "text-accent-foreground" : isPast ? "text-muted-foreground" : "text-foreground";
   return <li id={"schedule-day-" + date}>
     <Surface variant="panel" className={cn("overflow-hidden", borderClass, isPast && "bg-muted/20")}>
@@ -50,12 +53,12 @@ export function ScheduleDay({
           {isPast && !isToday && <span className="text-xs text-muted-foreground">Прошедший день</span>}
         </div>
         <div className="ms-auto flex flex-wrap items-center justify-end gap-1">
-          <span className={cn("inline-flex min-h-6 shrink-0 items-center gap-1 rounded-control px-2 py-0.5 text-xs font-medium", statusClass)}>
+          <span className={cn("inline-flex min-h-6 shrink-0 items-center gap-1 px-2 py-0.5 text-xs font-medium", statusClass)}>
             {visual.status === "complete" && <Check size={13} aria-hidden="true" />}
             {visual.label}
           </span>
-          {completion.partialSlots > 0 && <span className={cn("inline-flex min-h-6 items-center rounded-control px-2 py-0.5 text-xs font-medium",
-            visual.warning ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground")}>
+          {completion.partialSlots > 0 && <span className={cn("inline-flex min-h-6 items-center px-2 py-0.5 text-xs font-medium",
+            visual.warning ? "rounded-control bg-warning/10 text-warning" : neutralStatusClass)}>
             {completion.partialSlots} частично
           </span>}
         </div>

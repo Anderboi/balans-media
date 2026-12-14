@@ -496,12 +496,18 @@ body:has(.schedule-planning-dialog[open]) { overflow: hidden; }
 }
 .theme-switcher label:hover { color: var(--foreground); }
 .theme-switcher label:has(:checked) { background: var(--primary); color: var(--primary-foreground); }
-.theme-switcher label:has(:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
+.theme-switcher label:has(:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--signal-foreground);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--background);
+}
 @media (max-width: 767px), (pointer: coarse) {
   .theme-switcher label { height: 44px; }
 }
 @media (forced-colors: active) {
   .theme-switcher label:has(:checked) { outline: 2px solid Highlight; }
+  .theme-switcher label:has(:focus-visible) { outline: 2px dashed CanvasText; outline-offset: 2px; }
 }
 .login-panel h1 { margin-bottom: 8px; font: 500 2rem/1.2 var(--font-core); }
 .login-panel > p { font-size: 0.875rem; }
