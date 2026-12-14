@@ -905,7 +905,19 @@ video.montage-player { max-height: 56vh; }
 .settings-channel details[open] summary > svg { transform: rotate(90deg); }
 .settings-channel small { display: block; }
 .settings-channel fieldset { display: grid; min-width: 0; margin: 14px 0 8px 26px; gap: 12px; font-size: 14px; }
-.settings-input { border: 1px solid var(--border); border-radius: var(--radius); background: var(--background); min-width: 0; width: 100%; padding: 10px 12px; font-size: 16px; }
+.settings-input { border: 1px solid var(--input); border-radius: var(--radius); background: var(--card); color: var(--card-foreground); min-width: 0; width: 100%; padding: 10px 12px; font-size: 16px; }
+.settings-input:enabled:hover, .idea-tools select:hover, .idea-tools .schedule-search:hover,
+.idea-editor .idea-form > :is(input, textarea):hover:not([aria-invalid="true"]) { border-color: var(--muted-foreground); }
+.settings-input::placeholder, .idea-tools input::placeholder, .idea-editor .idea-form > :is(input, textarea)::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.settings-input:disabled {
+  background: var(--disabled);
+  color: var(--neutral-foreground);
+  border-color: var(--muted-foreground);
+}
+.settings-input:disabled::placeholder { color: inherit; }
 .settings-channel label input { display: block; margin-top: 6px; }
 .settings-chip { background: var(--muted); overflow-wrap: anywhere; }
 .settings-chip[aria-pressed=true] { background: var(--content-video); color: var(--content-video-foreground); }
@@ -913,9 +925,13 @@ span.settings-chip { padding-block: 0; padding-right: 0; }
 .settings-switch { position: absolute; right: 0; top: 17px; width: 48px; height: 44px; }
 .settings-switch::before, .settings-switch::after { content: ""; position: absolute; border-radius: var(--card-radius); }
 .settings-switch::before { inset: 8px 0; background: var(--input); }
-.settings-switch::after { width: 22px; height: 22px; top: 11px; left: 3px; background: white; }
-.settings-switch[aria-checked=true]::before { background: var(--content-video-foreground); }
-.settings-switch[aria-checked=true]::after { left: 23px; }
+.settings-switch::after { width: 22px; height: 22px; top: 11px; left: 3px; background: var(--card); }
+.settings-switch[aria-checked=true]::before { background: var(--primary); }
+.settings-switch[aria-checked=true]::after { left: 23px; background: var(--primary-foreground); }
+.settings-switch:enabled:hover::before { background: var(--muted-foreground); }
+.settings-switch[aria-checked=true]:enabled:hover::before { background: var(--primary-hover); }
+.settings-switch:disabled::before { background: var(--disabled); border: 1px solid var(--neutral-foreground); }
+.settings-switch:disabled::after { background: var(--neutral-foreground); }
 .settings-panel footer { position: sticky; z-index: 3; bottom: 12px; display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-radius: var(--card-radius); border: 1px solid var(--border); background: var(--card); box-shadow: 0 6px 24px #191d1716; }
 .settings-panel footer span { font-size: 14px; margin-right: auto; }
 @media (max-width: 600px) {
@@ -973,8 +989,9 @@ span.settings-chip { padding-block: 0; padding-right: 0; }
 /* Idea board */
 .idea-board { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; margin-top: 16px; }
 .idea-tools, .idea-count, .idea-tile-top, .idea-tags, .idea-tile footer { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.idea-tools .schedule-search { flex: 1 1 260px; background: var(--card); min-width: 0; }
-.idea-tools select { max-width: 100%; min-width: 0; flex: 0 1 200px; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; min-height: 44px; }
+.idea-tools .schedule-search { flex: 1 1 260px; background: var(--card); border-color: var(--input); min-width: 0; }
+.idea-tools .schedule-search:focus-within { outline-offset: 2px; }
+.idea-tools select { max-width: 100%; min-width: 0; flex: 0 1 200px; background: var(--card); color: var(--card-foreground); border: 1px solid var(--input); border-radius: var(--radius); padding: 8px 12px; min-height: 44px; }
 .idea-tools button { border-radius: var(--radius); border-color: var(--border); min-height: 44px; }
 .idea-tools button[aria-pressed=true], .idea-tags button[aria-pressed=true] { color: var(--primary-foreground); background: var(--primary); }
 .idea-count { color: var(--muted-foreground); font-size: 14px; gap: 6px 16px; }
