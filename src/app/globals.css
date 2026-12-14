@@ -2,6 +2,8 @@
 @import "../../.agents/skills/21-11-design-system/globals.css";
 @import "../../.agents/skills/21-11-design-system/motion.css";
 
+@custom-variant dark (&:is(.dark *));
+
 /* Match the OS before first paint. An explicit root theme takes precedence. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]):not(.light) {
@@ -99,6 +101,14 @@
     var(--warning-foreground),
     var(--error-foreground)
   );
+  --sidebar: hsl(0 0% 98%);
+  --sidebar-foreground: hsl(240 5.3% 26.1%);
+  --sidebar-primary: hsl(240 5.9% 10%);
+  --sidebar-primary-foreground: hsl(0 0% 98%);
+  --sidebar-accent: hsl(240 4.8% 95.9%);
+  --sidebar-accent-foreground: hsl(240 5.9% 10%);
+  --sidebar-border: hsl(220 13% 91%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
 @theme inline {
@@ -165,6 +175,14 @@
   --font-sans: var(--font-core);
   --font-serif: var(--font-core);
   --font-mono: var(--font-technical);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
 }
 
 body {
@@ -3956,4 +3974,392 @@ span.settings-chip {
   .appearance-chevron {
     transition: none;
   }
+}
+
+.dark {
+  --sidebar: hsl(240 5.9% 10%);
+  --sidebar-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-primary: hsl(224.3 76.3% 48%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(240 3.7% 15.9%);
+  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
+  --sidebar-border: hsl(240 3.7% 15.9%);
+  --sidebar-ring: hsl(217.2 91.2% 59.8%);
+}
+
+/* 21·11 — shadcn Sidebar integration */
+
+:root,
+.light,
+.dark,
+[data-theme="light"],
+[data-theme="dark"] {
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+}
+
+/* ==========================================
+   UX-04C.2 — Shadcn Sidebar
+   21·11 Architectural Organic
+   ========================================== */
+
+.media-workspace {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--background);
+}
+
+.media-workspace > .workspace-body {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Workspace header */
+
+.media-workspace .workspace-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 64px;
+  padding-inline: var(--space-24);
+}
+
+.workspace-header-divider {
+  flex-shrink: 0;
+  width: 1px;
+  height: 24px;
+  background: var(--border);
+}
+
+.workspace-breadcrumbs {
+  min-width: 0;
+  flex-wrap: wrap;
+}
+
+/* Sidebar header */
+
+.media-sidebar-header {
+  flex-shrink: 0;
+  padding: var(--space-16) var(--space-12);
+}
+
+.media-sidebar-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.media-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 44px;
+  padding-inline: var(--space-4);
+  text-decoration: none;
+  color: var(--foreground);
+}
+
+.media-sidebar-brand .brand-mark {
+  flex-shrink: 0;
+}
+
+.media-brand-name {
+  font-size: 1.125rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* Navigation */
+
+.media-sidebar-content {
+  min-height: 0;
+  padding: var(--space-12);
+  overflow-y: auto !important;
+  overflow-x: hidden;
+}
+
+.media-sidebar-content nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+}
+
+.media-sidebar-group {
+  padding: 0;
+}
+
+.media-sidebar-group-label {
+  min-height: 24px;
+  padding-inline: var(--space-12);
+  margin-bottom: var(--space-4);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+/* Navigation items */
+
+.media-sidebar-item {
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-8) var(--space-12);
+  gap: var(--space-12);
+  color: var(--foreground);
+  border-radius: var(--radius-md);
+  font-size: 0.875rem;
+  font-weight: 400;
+  transition:
+    color var(--motion-fast) var(--ease-standard),
+    background-color var(--motion-fast) var(--ease-standard);
+}
+
+.media-sidebar-item > svg {
+  width: 20px !important;
+  height: 20px !important;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+}
+
+.media-sidebar-item:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.media-sidebar-item[data-active="true"],
+.media-sidebar-item[data-active="true"]:hover,
+.media-sidebar-item[aria-current="page"],
+.media-sidebar-item[aria-current="page"]:hover {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
+}
+
+.media-sidebar-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Footer */
+
+.media-sidebar-footer {
+  flex-shrink: 0;
+  max-height: 48dvh;
+  overflow-y: auto;
+  padding: var(--space-12);
+  border-top: 1px solid var(--border);
+  gap: var(--space-8);
+}
+
+.media-sidebar-account {
+  padding-top: var(--space-12);
+  border-top: 1px solid var(--border);
+}
+
+.media-account-info {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-height: 48px;
+  padding-inline: var(--space-8);
+}
+
+.media-account-info .workspace-avatar {
+  flex-shrink: 0;
+  background: var(--muted);
+}
+
+.media-account-info strong {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.media-account-info small {
+  display: block;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+/* Appearance */
+
+.media-sidebar-item > .media-appearance-chevron {
+  width: 16px !important;
+  height: 16px !important;
+  margin-left: auto;
+  color: var(--muted-foreground);
+  transition: transform var(--motion-fast) var(--ease-standard);
+}
+
+.media-appearance-chevron[data-open="true"] {
+  transform: rotate(180deg);
+}
+
+.media-theme-options {
+  padding: var(--space-4);
+}
+
+.media-theme-options[hidden] {
+  display: none;
+}
+
+.media-theme-options .theme-switcher {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.media-theme-options .theme-switcher label {
+  flex: 1 0 auto;
+  width: auto;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: var(--space-4);
+  gap: var(--space-4);
+  font-size: 0.75rem;
+}
+
+/* Compact sidebar */
+
+@media (min-width: 768px) {
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-label,
+  [data-state="collapsed"][data-collapsible="icon"] .media-brand-name,
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-group-label,
+  [data-state="collapsed"][data-collapsible="icon"] .media-appearance-chevron {
+    display: none;
+  }
+
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-header,
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-content,
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-footer {
+    padding-inline: var(--space-8);
+  }
+
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-item {
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px;
+    padding: 0 !important;
+    margin-inline: auto;
+    justify-content: center;
+  }
+
+  [data-state="collapsed"][data-collapsible="icon"] .media-sidebar-brand {
+    justify-content: center;
+    width: 100%;
+    padding: 0;
+  }
+
+  [data-state="collapsed"][data-collapsible="icon"] .media-account-info {
+    justify-content: center;
+    padding: 0;
+  }
+}
+
+/* Sidebar animation */
+
+.media-workspace [data-slot="sidebar-gap"],
+.media-workspace [data-slot="sidebar-container"] {
+  transition-duration: var(--motion-normal);
+  transition-timing-function: var(--ease-standard);
+}
+
+/* Mobile */
+
+@media (width < 768px) {
+  .media-workspace .workspace-bar {
+    min-height: 56px;
+    gap: var(--space-8);
+    padding-inline: var(--space-12);
+  }
+
+  .workspace-breadcrumbs {
+    font-size: 0.8125rem;
+  }
+}
+
+/* Reduced motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .media-workspace [data-slot="sidebar-gap"],
+  .media-workspace [data-slot="sidebar-container"],
+  .media-sidebar-item,
+  .media-appearance-chevron {
+    transition: none;
+  }
+}
+
+/* 21·11 — Appearance Popover */
+
+.media-appearance-popover {
+  z-index: 60;
+  width: 216px;
+  max-width: calc(100vw - 24px);
+
+  padding: var(--space-8);
+
+  background: var(--popover);
+  color: var(--popover-foreground);
+
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+
+  box-shadow: none;
+}
+
+.media-appearance-title {
+  padding: var(--space-8) var(--space-12);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.media-appearance-popover .theme-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  padding: 0;
+  background: transparent;
+}
+
+.media-appearance-popover .theme-switcher label {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+
+  gap: var(--space-12);
+  padding: var(--space-8) var(--space-12);
+
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+
+  border-radius: var(--radius-md);
+
+  font-size: 0.875rem;
+  font-weight: 400;
+
+  color: var(--foreground);
+}
+
+.media-appearance-popover .theme-switcher label:hover {
+  background: var(--accent);
+  color: var(--accent-foreground);
+}
+
+.media-appearance-popover .theme-switcher label:has(:checked) {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  font-weight: 500;
 }

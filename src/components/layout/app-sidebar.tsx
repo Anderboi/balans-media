@@ -3,8 +3,6 @@
 import {
   Archive,
   CalendarDays,
-  ChevronDown,
-  ChevronUp,
   Clapperboard,
   Images,
   Lightbulb,
@@ -15,9 +13,27 @@ import {
 } from "lucide-react";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarTrigger,
+  useSidebar,
+} from "@/components/ui/sidebar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import { signOut } from "@/app/auth/actions";
 import { sections, type Section } from "@/lib/sections";
@@ -56,162 +72,150 @@ interface AppSidebarProps {
 }
 
 export function AppSidebar({ section, signedIn }: AppSidebarProps) {
-  const [expanded, setExpanded] = useState(false);
+  const { isMobile, setOpenMobile } = useSidebar();
 
-  const toggle = useRef<HTMLButtonElement>(null);
-  const appearance = useRef<HTMLDetailsElement>(null);
-
-  const Chevron = expanded ? ChevronUp : ChevronDown;
-
-  useEffect(() => {
-    const mobile = window.matchMedia("(width < 768px)");
-
-    const collapse = () => {
-      setExpanded(false);
-    };
-
-    mobile.addEventListener("change", collapse);
-
-    return () => {
-      mobile.removeEventListener("change", collapse);
-    };
-  }, []);
-
-  function closeMenu() {
-    if (appearance.current) {
-      appearance.current.open = false;
+  function closeMobile() {
+    if (isMobile) {
+      setOpenMobile(false);
     }
-
-    if (!expanded) return;
-
-    setExpanded(false);
-    toggle.current?.focus();
   }
 
   function renderLink(key: Section) {
     const Icon = sectionIcons[key];
+    const active = section === key;
 
     return (
-      <Link
-        key={key}
-        href={sections[key].href}
-        onNavigate={closeMenu}
-        aria-current={section === key ? "page" : undefined}
-      >
-        <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+      <SidebarMenuItem key={key}>
+        <SidebarMenuButton
+          asChild
+          isActive={active}
+          tooltip={sections[key].label}
+          className="media-sidebar-item"
+        >
+          <Link
+            href={sections[key].href}
+            aria-label={sections[key].label}
+            aria-current={active ? "page" : undefined}
+            onNavigate={closeMobile}
+          >
+            <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
 
-        <span>{sections[key].label}</span>
-      </Link>
+            <span className="media-sidebar-label">{sections[key].label}</span>
+          </Link>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
     );
   }
 
   return (
-    <aside
-      className="sidebar"
-      onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+    <Sidebar collapsible="icon" variant="sidebar" className="media-sidebar">
+      <SidebarHeader className="media-sidebar-header">
+        <div className="media-sidebar-brand-row">
+          <Link
+            href="/"
+            className="media-sidebar-brand"
+            aria-label="Balans Media — главная"
+            onNavigate={closeMobile}
+          >
+            <span className="brand-mark" aria-hidden="true">
+              B
+            </span>
 
-        if (appearance.current?.open) {
-          appearance.current.open = false;
-          appearance.current.querySelector("summary")?.focus();
+            <span className="media-brand-name">
+              Balans <span className="brand-media">Media</span>
+            </span>
+          </Link>
 
-          event.stopPropagation();
-          return;
-        }
+          {isMobile && (
+            <SidebarTrigger aria-label="Закрыть меню" title="Закрыть меню" />
+          )}
+        </div>
+      </SidebarHeader>
 
-        closeMenu();
-      }}
-    >
-      <div className="brand-row">
-        <Link className="brand" href="/" onNavigate={closeMenu}>
-          <span className="brand-mark" aria-hidden="true">
-            B
-          </span>
-
-          <span>
-            Balans <span className="brand-media">Media</span>
-          </span>
-        </Link>
-
-        <Button
-          ref={toggle}
-          className="sidebar-toggle"
-          variant="ghost"
-          aria-expanded={expanded}
-          aria-controls="workspace-menu"
-          onClick={() => setExpanded(!expanded)}
-        >
-          Меню
-          <Chevron aria-hidden="true" size={16} strokeWidth={1.75} />
-        </Button>
-      </div>
-
-      <div id="workspace-menu" className="sidebar-panel">
-        <nav
-          className="navigation sidebar-navigation"
-          aria-label="Основная навигация"
-        >
+      <SidebarContent className="media-sidebar-content">
+        <nav aria-label="Основная навигация">
           {navigationGroups.map((group) => (
-            <div className="sidebar-group" key={group.label}>
-              <p className="sidebar-group-label">{group.label}</p>
+            <SidebarGroup key={group.label} className="media-sidebar-group">
+              <SidebarGroupLabel className="media-sidebar-group-label">
+                {group.label}
+              </SidebarGroupLabel>
 
-              <div className="sidebar-group-items">
-                {group.items.map(renderLink)}
-              </div>
-            </div>
+              <SidebarGroupContent>
+                <SidebarMenu>{group.items.map(renderLink)}</SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
           ))}
         </nav>
+      </SidebarContent>
 
-        <div className="sidebar-bottom">
-          <nav
-            className="navigation sidebar-utilities"
-            aria-label="Настройки приложения"
-          >
+      <SidebarFooter className="media-sidebar-footer">
+        <nav aria-label="Настройки приложения">
+          <SidebarMenu>
             {renderLink("settings")}
-          </nav>
 
-          <details className="sidebar-appearance" ref={appearance}>
-            <summary>
-              <Sun aria-hidden="true" size={20} strokeWidth={1.75} />
+            <SidebarMenuItem>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <SidebarMenuButton
+                    tooltip="Оформление"
+                    aria-label="Оформление"
+                    className="media-sidebar-item"
+                  >
+                    <Sun aria-hidden="true" size={20} strokeWidth={1.75} />
 
-              <span>Оформление</span>
+                    <span className="media-sidebar-label">Оформление</span>
+                  </SidebarMenuButton>
+                </PopoverTrigger>
 
-              <ChevronDown
-                className="appearance-chevron"
-                aria-hidden="true"
-                size={16}
-                strokeWidth={1.75}
-              />
-            </summary>
+                <PopoverContent
+                  side={isMobile ? "top" : "right"}
+                  align="end"
+                  sideOffset={12}
+                  collisionPadding={12}
+                  aria-label="Оформление"
+                  className="media-appearance-popover"
+                >
+                  <p className="media-appearance-title">Оформление</p>
 
-            <div className="sidebar-theme-options">
-              <ThemeSwitcher showLabels />
+                  <ThemeSwitcher showLabels />
+                </PopoverContent>
+              </Popover>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </nav>
+
+        <div className="media-sidebar-account">
+          <div className="media-account-info">
+            <span className="workspace-avatar" aria-hidden="true">
+              B
+            </span>
+
+            <div className="media-sidebar-label">
+              <strong>Balans</strong>
+              <small>Личное пространство</small>
             </div>
-          </details>
-
-          <div className="sidebar-footer">
-            <div className="sidebar-account">
-              <span className="workspace-avatar" aria-hidden="true">
-                B
-              </span>
-
-              <div>
-                <strong>Balans</strong>
-                <span>Личное пространство</span>
-              </div>
-            </div>
-
-            {signedIn && (
-              <form className="sign-out" action={signOut}>
-                <Button variant="ghost" type="submit">
-                  <LogOut aria-hidden="true" size={20} strokeWidth={1.75} />
-                  Выйти
-                </Button>
-              </form>
-            )}
           </div>
+
+          {signedIn && (
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <form action={signOut}>
+                  <SidebarMenuButton
+                    type="submit"
+                    tooltip="Выйти"
+                    aria-label="Выйти"
+                    className="media-sidebar-item"
+                  >
+                    <LogOut aria-hidden="true" size={20} strokeWidth={1.75} />
+
+                    <span className="media-sidebar-label">Выйти</span>
+                  </SidebarMenuButton>
+                </form>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          )}
         </div>
-      </div>
-    </aside>
+      </SidebarFooter>
+    </Sidebar>
   );
 }
