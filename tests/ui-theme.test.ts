@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { parseTheme, themeKey, themeScript } from "../src/lib/theme.ts";
 
 const read = (path: string) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
 const reference = ".agents/skills/21-11-design-system/";
@@ -20,4 +22,25 @@ test("интерфейс подключает базовую палитру и �
   }
   assert.match(read(reference + "motion.css"), /prefers-reduced-motion: reduce/);
   assert.match(app, /--default-transition-duration: var\(--motion-fast\)/);
+});
+
+test("выбор до первого кадра совпадает с состоянием переключателя", () => {
+  for (const value of ["light", "dark", "system", "unknown", null]) {
+    const dataset: { theme?: string } = {};
+    runInNewContext(themeScript, {
+      document: { documentElement: { dataset } },
+      localStorage: { getItem(key: string) { assert.equal(key, themeKey); return value; } },
+    });
+    assert.equal(dataset.theme ?? "system", parseTheme(value));
+    assert.equal(dataset.theme, value === "light" || value === "dark" ? value : undefined);
+  }
+});
+
+test("запрет локального хранилища оставляет системную тему", () => {
+  const dataset = {};
+  runInNewContext(themeScript, {
+    document: { documentElement: { dataset } },
+    localStorage: { getItem() { throw new Error("Storage unavailable"); } },
+  });
+  assert.deepEqual(dataset, {});
 });

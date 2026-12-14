@@ -12,6 +12,7 @@ import { IdeaDialog } from "@/components/idea-dialog";
 import { ImportIdeas } from "@/components/import-ideas";
 import { TodayDesk } from "@/components/today-desk";
 import { Button } from "@/components/ui/button";
+import { ThemeSwitcher } from "@/components/theme-switcher";
 import { signOut } from "@/app/auth/actions";
 import { changeCloudIdea } from "@/app/idea-actions";
 import { changeLocalIdea, snapshotIdeas, storageUnavailable, subscribeIdeas } from "@/lib/idea-storage";
@@ -41,10 +42,13 @@ function subscribeDate(onChange: () => void) {
 function Sidebar({ section, signedIn }: { section: Section; signedIn: boolean }) {
   return (
     <aside className="sidebar">
-      <Link className="brand" href="/">
-        <span className="brand-mark" aria-hidden="true">B</span>
-        <span>Balans <span className="brand-media">Media</span></span>
-      </Link>
+      <div className="brand-row">
+        <Link className="brand" href="/">
+          <span className="brand-mark" aria-hidden="true">B</span>
+          <span>Balans <span className="brand-media">Media</span></span>
+        </Link>
+        <ThemeSwitcher />
+      </div>
       <nav aria-label="Разделы Balans Media" className="navigation">
         {(Object.keys(sections) as Section[]).map((key) => {
           const Icon = icons[key];

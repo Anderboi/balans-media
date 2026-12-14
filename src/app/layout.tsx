@@ -8,6 +8,7 @@ import "@fontsource/pt-serif/cyrillic-400.css";
 import "@fontsource/pt-serif/latin-400.css";
 import "@fontsource/ibm-plex-mono/cyrillic-400.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
+import { themeScript } from "@/lib/theme";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,7 +17,11 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  // Browser extensions (for example ColorZilla adds cz-shortcut-listen) can modify
-  // <body> before React hydrates. Suppress only this element's attribute mismatch.
-  return <html lang="ru"><body suppressHydrationWarning>{children}</body></html>;
+  // Theme is applied before hydration. Browser extensions can also modify body.
+  return (
+    <html lang="ru" suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <body suppressHydrationWarning>{children}</body>
+    </html>
+  );
 }
