@@ -37,6 +37,7 @@ import { dateInZone, displayDate } from "@/lib/publications";
 import { WorkspaceShell } from "@/components/layout/workspace-shell";
 import { sectionIcons } from "@/components/layout/app-sidebar";
 import type { StudioSection } from "@/lib/studio-navigation";
+import { QuickCreateReceiver } from "@/components/layout/quick-create-receiver";
 
 const dateFormatter = (timeZone: string) =>
   new Intl.DateTimeFormat("ru-RU", {
@@ -379,6 +380,18 @@ export function Workspace({
         </section>
       )}
       <p className="sr-only" ref={announcement} role="status" />
+
+      {section === "ideas" && (
+        <QuickCreateReceiver
+          scope="ideas"
+          onCreate={() => {
+            if (!dialogRef.current?.open) {
+              openIdea();
+            }
+          }}
+        />
+      )}
+
       {canAddIdea && (
         <IdeaDialog
           categories={cloud?.settings?.categories}

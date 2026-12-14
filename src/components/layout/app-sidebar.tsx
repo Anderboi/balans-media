@@ -15,7 +15,7 @@ import {
 import Link from "next/link";
 import { StudioSidebarMenu } from "./studio-sidebar-menu";
 import type { StudioSection } from "@/lib/studio-navigation";
-
+import { QuickCreateMenu } from "./quick-create-menu";
 import {
   Sidebar,
   SidebarContent,
@@ -150,6 +150,7 @@ export function AppSidebar({
             <SidebarTrigger aria-label="Закрыть меню" title="Закрыть меню" />
           )}
         </div>
+        <QuickCreateMenu signedIn={signedIn} />
       </SidebarHeader>
 
       <SidebarContent className="media-sidebar-content">
