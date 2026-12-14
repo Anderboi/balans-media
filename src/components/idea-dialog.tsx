@@ -9,6 +9,7 @@ import { makeLocalMedia, mediaAccept, saveLocalMedia, type LocalMedia } from "@/
 import { IdeaReferences } from "./idea-references";
 import { MediaPicker } from "./media-library";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { changeLocalIdea, saveIdea } from "@/lib/idea-storage";
 import { ideaFormSchema, type Idea, type IdeaInput } from "@/lib/ideas";
 import { changeCloudIdea, createCloudIdea } from "@/app/idea-actions";
@@ -128,9 +129,7 @@ export function IdeaDialog({
     >
       <div className="dialog-heading">
         <h2 id="idea-dialog-title">{editing ? "Редактировать идею" : "Новая идея"}</h2>
-        <Button variant="ghost" aria-label="Закрыть" disabled={isSubmitting} onClick={() => dialogRef.current?.close()}>
-          <X size={20} />
-        </Button>
+        <IconButton icon={X} variant="ghost" label="Закрыть" disabled={isSubmitting} onClick={() => dialogRef.current?.close()} />
       </div>
       <form className="idea-form" onSubmit={(event) => { void handleSubmit(submit)(event); }} noValidate>
         <label htmlFor="idea-title">Название</label>
@@ -181,7 +180,7 @@ export function IdeaDialog({
         {errors.root && <p className="form-error" role="alert">{errors.root.message}</p>}
         <div className="form-actions">
           <Button variant="ghost" disabled={isSubmitting} onClick={() => dialogRef.current?.close()}>Отмена</Button>
-          <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Сохраняем…" : "Сохранить идею"}</Button>
+          <Button type="submit" busy={isSubmitting}>{isSubmitting ? "Сохраняем…" : "Сохранить идею"}</Button>
         </div>
       </form>
     </dialog>
