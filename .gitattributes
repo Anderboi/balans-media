@@ -1,0 +1,2 @@
+# Preserve the original 21-11 reference files and SVG checksums on Windows.
+.agents/skills/21-11-design-system/** -text

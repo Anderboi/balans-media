@@ -1,0 +1,251 @@
+<!doctype html><html lang="ru" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>21·11 — Brand Book v1.0.1</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"><style>/* 21·11 v1.0.1 — token starter; merge with existing project globals. */
+:root {
+  --background: #EAECE3;
+  --foreground: #22261F;
+  --card: #F7F8F3;
+  --card-foreground: #22261F;
+  --popover: #F7F8F3;
+  --popover-foreground: #22261F;
+  --muted: #DFE2D7;
+  --muted-foreground: #646B5F;
+  --secondary: #DFE2D7;
+  --secondary-foreground: #22261F;
+  --primary: #22261F;
+  --primary-foreground: #EAECE3;
+  --primary-hover: #363C32;
+  --primary-pressed: #191D17;
+  --accent: #DFE2D7;
+  --accent-foreground: #22261F;
+  --border: #C5CABE;
+  --input: #737C6E;
+  --border-interactive: #737C6E;
+  --ring: #D65B38;
+  --brand-signal: #D65B38;
+  --signal-foreground: #B04429;
+  --signal-action: #ED7955;
+  --signal-action-foreground: #191D17;
+  --destructive: #963D3B;
+  --destructive-foreground: #FFFFFF;
+  --sage: #B5BAA8;
+  --disabled: #D6DACE;
+  --disabled-foreground: #858C7D;
+  --neutral-surface: #DFE2D7;
+  --neutral-foreground: #565E52;
+  --success-surface: #DDE8D7;
+  --success-foreground: #365B40;
+  --warning-surface: #F2E5CB;
+  --warning-foreground: #76521C;
+  --error-surface: #F2DEDB;
+  --error-foreground: #963D3B;
+  --info-surface: #DDE7EA;
+  --info-foreground: #38596E;
+  --font-core: "Onest", system-ui, sans-serif;
+  --font-technical: "JetBrains Mono", ui-monospace, monospace;
+  --font-identity: "Montserrat", sans-serif;
+  --radius: 6px;
+  --radius-none: 0px;
+  --radius-xs: 2px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+  --radius-full: 9999px;
+  --space-4: 4px;
+  --space-8: 8px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-48: 48px;
+  --space-64: 64px;
+  --space-80: 80px;
+  --space-96: 96px;
+  --space-128: 128px;
+  --brand-ratio: 21 / 11;
+  --brand-split: 65.625%;
+  --brand-split-secondary: 34.375%;
+  --brand-angle: 27.645975deg;
+  --icon-stroke: 1.75;
+  color-scheme: light;
+}
+.dark, [data-theme="dark"] {
+  --background: #191D17;
+  --foreground: #EAECE3;
+  --card: #22261F;
+  --card-foreground: #EAECE3;
+  --popover: #22261F;
+  --popover-foreground: #EAECE3;
+  --muted: #2D332A;
+  --muted-foreground: #A4AC9C;
+  --secondary: #2D332A;
+  --secondary-foreground: #EAECE3;
+  --primary: #EAECE3;
+  --primary-foreground: #191D17;
+  --primary-hover: #D8DCCF;
+  --primary-pressed: #C4C9BA;
+  --accent: #2D332A;
+  --accent-foreground: #EAECE3;
+  --border: #42493E;
+  --input: #737C6E;
+  --border-interactive: #737C6E;
+  --ring: #ED7955;
+  --brand-signal: #ED7955;
+  --signal-foreground: #ED7955;
+  --signal-action: #ED7955;
+  --signal-action-foreground: #191D17;
+  --destructive: #F0ACA5;
+  --destructive-foreground: #492D2B;
+  --sage: #B5BAA8;
+  --disabled: #2D332A;
+  --disabled-foreground: #858C7D;
+  --neutral-surface: #2D332A;
+  --neutral-foreground: #A4AC9C;
+  --success-surface: #304234;
+  --success-foreground: #B6D4AE;
+  --warning-surface: #483B27;
+  --warning-foreground: #E7C58A;
+  --error-surface: #492D2B;
+  --error-foreground: #F0ACA5;
+  --info-surface: #2B3B45;
+  --info-foreground: #A9CDDF;
+  color-scheme: dark;
+}
+
+/* Tailwind v4 example (uncomment in your Tailwind build, not plain CSS):
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-border-interactive: var(--border-interactive);
+  --color-ring: var(--ring);
+  --color-brand-signal: var(--brand-signal);
+  --color-signal-foreground: var(--signal-foreground);
+  --color-signal-action: var(--signal-action);
+  --color-signal-action-foreground: var(--signal-action-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-sage: var(--sage);
+  --color-disabled: var(--disabled);
+  --color-disabled-foreground: var(--disabled-foreground);
+  --color-neutral-surface: var(--neutral-surface);
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-success-surface: var(--success-surface);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning-surface: var(--warning-surface);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-error-surface: var(--error-surface);
+  --color-error-foreground: var(--error-foreground);
+  --color-info-surface: var(--info-surface);
+  --color-info-foreground: var(--info-foreground);
+  --font-sans: var(--font-core);
+  --font-mono: var(--font-technical);
+}
+*/
+
+.ds-numeric { font-variant-numeric: tabular-nums; }
+.ds-mono { font-family: var(--font-technical); font-variant-numeric: tabular-nums; }
+.ds-recursive { display: grid; grid-template-columns: minmax(0,21fr) minmax(0,11fr); gap: var(--space-16); }
+@media (max-width: 640px) { .ds-recursive { grid-template-columns: minmax(0,1fr); } }
+.ds-focus:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; box-shadow: 0 0 0 2px var(--background); }
+
+:root {
+  --motion-instant: 0ms;
+  --motion-micro: 100ms;
+  --motion-fast: 160ms;
+  --motion-normal: 240ms;
+  --motion-medium: 320ms;
+  --motion-slow: 480ms;
+  --motion-editorial: 800ms;
+  --motion-cinematic: 1200ms;
+  --ease-standard: cubic-bezier(0.2,0,0,1);
+  --ease-enter: cubic-bezier(0,0,0.2,1);
+  --ease-exit: cubic-bezier(0.4,0,1,1);
+  --ease-editorial: cubic-bezier(0.75,0,0.25,1);
+  --ease-linear: linear;
+  --motion-distance-xs: 4px;
+  --motion-distance-sm: 8px;
+  --motion-distance-md: 16px;
+  --motion-distance-lg: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: 0ms;
+    --motion-fast: 0ms;
+    --motion-normal: 0ms;
+    --motion-medium: 0ms;
+    --motion-slow: 0ms;
+    --motion-editorial: 0ms;
+    --motion-cinematic: 0ms;
+  }
+}
+
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--background);color:var(--foreground);font-family:var(--font-core);font-size:14px;line-height:1.5}header{border-bottom:1px solid var(--border);padding:16px 4vw;display:flex;align-items:center;gap:16px;justify-content:space-between;flex-wrap:wrap}main{max-width:1180px;margin:auto;padding:32px 24px 80px}section{padding:36px 0;border-top:1px solid var(--border)}h1,h2,h3,p{margin:0 0 12px}h1{font-size:clamp(38px,7vw,86px);line-height:1.05;letter-spacing:-.05em;font-weight:300}h2{font-size:32px;line-height:1.15;font-weight:500;letter-spacing:-.03em}h3{font-size:18px;font-weight:500}.meta,small{color:var(--muted-foreground);font-size:12px}.meta{letter-spacing:.08em}.mono,code{font-family:var(--font-technical);font-variant-numeric:tabular-nums}nav{display:flex;flex-wrap:wrap;gap:14px}a{color:var(--foreground);text-decoration:none}a:hover{text-decoration:underline}button,select,input{font:inherit;color:var(--foreground);background:var(--card);border:1px solid var(--input);border-radius:6px;padding:9px 14px;min-height:40px}button{cursor:pointer;font-weight:500}button:hover{background:var(--muted)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ring);outline-offset:3px}button.primary{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}button.primary:hover{background:var(--primary-hover)}button.signal{background:var(--signal-action);color:var(--signal-action-foreground)}button.danger{background:var(--error-surface);color:var(--error-foreground);border-color:transparent}button:disabled{opacity:.55;cursor:default}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:12px}.swatch,.tile,.card{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px;min-width:0}.swatch div{height:72px;border:1px solid var(--border);margin-bottom:8px}.swatch b,.swatch code{display:block}.tile svg{display:block;width:100%;height:auto;margin-bottom:10px}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.status{font-size:12px;padding:4px 8px;border-radius:4px;white-space:nowrap}.metric{background:#22261F;color:#EAECE3;padding:24px;border-radius:8px;border:1px solid var(--border)}.metric .mono{font-size:clamp(24px,5vw,42px);letter-spacing:-.05em}.metric small{color:#B5BAA8}.sage{background:#B5BAA8;color:#22261F;padding:24px;border-radius:8px}.ticks{display:flex;gap:4px;margin:16px 0;align-items:end;height:27px}.ticks i{width:2px;height:19px;background:#646B5F;flex:1}.ticks i:nth-child(5n){height:27px}.ticks i.active{background:#ED7955}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:left}th,td{padding:12px;border-bottom:1px solid var(--border);white-space:nowrap}th{color:var(--muted-foreground);font-weight:500;font-size:12px}td:last-child,th:last-child{text-align:right}.compact td{padding:5px 12px;height:40px}td{height:64px}.demoform{display:grid;gap:6px;max-width:400px}.demoform label{font-size:13px;font-weight:500}.demoform input{font-size:16px}.pattern-area{width:100%;display:block;max-height:380px;border:1px solid var(--border);background:var(--card)}.pattern-area rect{cursor:pointer}.selected{stroke:#D65B38!important;stroke-width:2!important}.sheet{background:white;color:#22261F;aspect-ratio:210/297;padding:7.62%;font-size:clamp(5px,1.1vw,11px);max-width:420px;overflow:hidden;border:1px solid #C5CABE}.sheet h3{font-size:1.8em;margin:1.2em 0 .5em}.sheet p{margin:0 0 .8em}.sheet table th,.sheet table td{font-size:.9em;white-space:normal;padding:.5em;height:auto;color:#22261F;border-color:#C5CABE}.sheet .meta{font-size:.8em;color:#646B5F}.template{background:#EAECE3;color:#22261F;aspect-ratio:9/16;position:relative;max-width:310px;overflow:hidden;padding:var(--postpad,7.78%);display:flex;flex-direction:column;justify-content:space-between;gap:12px}.template h3{font-weight:300;font-size:clamp(19px,4vw,34px);line-height:1.1}.template .meta{font-size:10px;color:#646B5F}.template hr{width:100%;border:0;border-top:1px solid #22261F}.photo-slot{width:100%;aspect-ratio:21/11;background:#B5BAA8;display:grid;place-items:center;color:#22261F;font-size:12px}.photo-slot+ .photo-slot{margin-top:2.5%;background:#646B5F;color:#EAECE3}.signal-square{width:12%;aspect-ratio:1;background:#D65B38;align-self:flex-end}.logo{background:#EAECE3;padding:8px;display:inline-flex}.logo svg{display:block;max-width:100%;height:auto}.hero{display:grid;grid-template-columns:21fr 11fr;gap:16px;align-items:end;margin:0 0 36px}.hero svg{width:100%;display:block}.notice{border-left:2px solid var(--brand-signal);padding:8px 14px;color:var(--muted-foreground)}.controls{margin:12px 0}.frame{border:1px solid var(--border);padding:16px;background:var(--card)}.motion-demo{display:block;width:100%;max-height:220px}pre{overflow:auto;background:var(--card);border:1px solid var(--border);padding:12px;font-size:12px}.step{min-width:0;flex:1;text-align:center;padding:8px;background:var(--muted);border-radius:4px}.step.done{background:#B5BAA8;color:#22261F}.step.current{background:var(--primary);color:var(--primary-foreground);border-bottom:2px solid var(--brand-signal)}@media(max-width:640px){main{padding:24px 16px}.hero{grid-template-columns:1fr}header{padding:12px 16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sheet{font-size:8px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}.diagram-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.diagram-item{margin:0;min-width:0}.diagram-plate{background:#EAECE3;padding:4%;}.diagram-plate svg{display:block;width:100%;height:auto}.diagram-item figcaption{padding:12px 0}.diagram-item h3{margin:6px 0;font-size:18px;font-weight:500}@media(max-width:640px){.diagram-grid{grid-template-columns:1fr}}</style></head><body><header><div class="logo"><svg width="150" height="79" viewBox="0 0 422 222" fill="none" xmlns="http://www.w3.org/2000/svg">
+<path d="M54.164 182.5V148.9H78.74V151.924H57.668V162.916H68.66C72.628 162.916 75.636 163.732 77.684 165.364C79.764 166.964 80.804 169.332 80.804 172.468C80.804 175.7 79.684 178.18 77.444 179.908C75.236 181.636 72.052 182.5 67.892 182.5H54.164ZM57.668 179.668H67.844C70.948 179.668 73.284 179.076 74.852 177.892C76.452 176.676 77.252 174.916 77.252 172.612C77.252 168.036 74.116 165.748 67.844 165.748H57.668V179.668ZM169.392 182.788C166.992 182.788 164.768 182.372 162.72 181.54C160.704 180.676 158.928 179.476 157.392 177.94C155.888 176.404 154.72 174.596 153.888 172.516C153.056 170.436 152.64 168.164 152.64 165.7C152.64 163.236 153.056 160.964 153.888 158.884C154.72 156.804 155.888 154.996 157.392 153.46C158.928 151.924 160.704 150.74 162.72 149.908C164.768 149.044 166.992 148.612 169.392 148.612C171.792 148.612 174.016 149.044 176.064 149.908C178.112 150.74 179.888 151.924 181.392 153.46C182.896 154.996 184.064 156.804 184.896 158.884C185.76 160.964 186.192 163.236 186.192 165.7C186.192 168.164 185.76 170.436 184.896 172.516C184.064 174.596 182.896 176.404 181.392 177.94C179.888 179.476 178.112 180.676 176.064 181.54C174.016 182.372 171.792 182.788 169.392 182.788ZM142.272 182.5V148.9H145.776V163.828H154.464V167.044H145.776V182.5H142.272ZM169.392 179.62C171.28 179.62 173.024 179.284 174.624 178.612C176.256 177.908 177.664 176.932 178.848 175.684C180.032 174.436 180.96 172.98 181.632 171.316C182.304 169.62 182.64 167.748 182.64 165.7C182.64 163.652 182.304 161.796 181.632 160.132C180.96 158.436 180.032 156.964 178.848 155.716C177.664 154.468 176.256 153.508 174.624 152.836C173.024 152.132 171.28 151.78 169.392 151.78C167.536 151.78 165.792 152.132 164.16 152.836C162.56 153.508 161.168 154.468 159.984 155.716C158.8 156.964 157.872 158.436 157.2 160.132C156.528 161.796 156.192 163.652 156.192 165.7C156.192 167.748 156.528 169.62 157.2 171.316C157.872 172.98 158.8 174.436 159.984 175.684C161.168 176.932 162.56 177.908 164.16 178.612C165.792 179.284 167.536 179.62 169.392 179.62ZM247.958 182.5V148.9H260.534C263.382 148.9 265.83 149.364 267.878 150.292C269.926 151.188 271.494 152.5 272.582 154.228C273.702 155.924 274.262 157.988 274.262 160.42C274.262 162.788 273.702 164.836 272.582 166.564C271.494 168.26 269.926 169.572 267.878 170.5C265.83 171.428 263.382 171.892 260.534 171.892H249.926L251.51 170.212V182.5H247.958ZM251.51 170.5L249.926 168.772H260.438C263.798 168.772 266.342 168.052 268.07 166.612C269.83 165.14 270.71 163.076 270.71 160.42C270.71 157.732 269.83 155.652 268.07 154.18C266.342 152.708 263.798 151.972 260.438 151.972H249.926L251.51 150.292V170.5ZM350.006 182.788C347.478 182.788 345.126 182.372 342.95 181.54C340.806 180.676 338.934 179.476 337.334 177.94C335.766 176.372 334.534 174.564 333.638 172.516C332.774 170.436 332.342 168.164 332.342 165.7C332.342 163.236 332.774 160.98 333.638 158.932C334.534 156.852 335.766 155.044 337.334 153.508C338.934 151.94 340.806 150.74 342.95 149.908C345.094 149.044 347.446 148.612 350.006 148.612C352.534 148.612 354.87 149.044 357.014 149.908C359.158 150.74 361.014 151.924 362.582 153.46C364.182 154.996 365.414 156.804 366.278 158.884C367.174 160.964 367.622 163.236 367.622 165.7C367.622 168.164 367.174 170.436 366.278 172.516C365.414 174.596 364.182 176.404 362.582 177.94C361.014 179.476 359.158 180.676 357.014 181.54C354.87 182.372 352.534 182.788 350.006 182.788ZM350.006 179.62C352.022 179.62 353.878 179.284 355.574 178.612C357.302 177.908 358.79 176.932 360.038 175.684C361.318 174.404 362.31 172.932 363.014 171.268C363.718 169.572 364.07 167.716 364.07 165.7C364.07 163.684 363.718 161.844 363.014 160.18C362.31 158.484 361.318 157.012 360.038 155.764C358.79 154.484 357.302 153.508 355.574 152.836C353.878 152.132 352.022 151.78 350.006 151.78C347.99 151.78 346.118 152.132 344.39 152.836C342.662 153.508 341.158 154.484 339.878 155.764C338.63 157.012 337.638 158.484 336.902 160.18C336.198 161.844 335.846 163.684 335.846 165.7C335.846 167.684 336.198 169.524 336.902 171.22C337.638 172.916 338.63 174.404 339.878 175.684C341.158 176.932 342.662 177.908 344.39 178.612C346.118 179.284 347.99 179.62 350.006 179.62Z" fill="black"/>
+<rect x="1.5" y="1.5" width="419" height="219" stroke-width="3" stroke="black"/>
+<rect x="1.5" y="1.5" width="209" height="110" stroke-width="3" stroke="black"/>
+<rect x="210.5" y="1.5" width="210" height="110" stroke-width="3" stroke="black"/>
+<path d="M53.5 39.5C53.5 11.5 111.5 11.5 111.5 39.5C111.5 56.5 87.5 70.5 53.5 91.5H113.5" stroke-width="3.6" stroke-linecap="square" stroke="black"/>
+<path d="M124.5 35.31L158.5 17.5V91.5" stroke-width="3.6" stroke-linecap="square" stroke="black"/>
+<path d="M269.5 37.31L303.5 19.5V93.5" stroke-width="3.6" stroke-linecap="square" stroke="black"/>
+<path d="M327.5 37.31L361.5 19.5V93.5" stroke-width="3.6" stroke-linecap="square" stroke="black"/>
+</svg>
+</div><nav aria-label="Разделы"><a href="#colors">Цвет</a><a href="#type">Шрифты</a><a href="#patterns">Паттерны</a><a href="#diagrams">Иллюстрации</a><a href="#ui">UI</a><a href="#motion">Motion</a><a href="#templates">Носители</a></nav><button id="theme" aria-pressed="false">Dark</button></header><main><div class="meta">21·11 / DESIGN SYSTEM / V1.0.1</div><div class="hero"><div><h1>Architectural<br>Organic.</h1><p>Пространство. Логика. Система.</p></div><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320"><rect x="0.00000" y="0.00000" width="210.00000" height="320.00000" fill="#DFE2D7" stroke="#EAECE3" stroke-width="0.7"/><rect x="210.00000" y="0.00000" width="110.00000" height="210.00000" fill="#B5BAA8" stroke="#EAECE3" stroke-width="0.7"/><rect x="210.00000" y="210.00000" width="72.18750" height="110.00000" fill="#22261F" stroke="#EAECE3" stroke-width="0.7"/><rect x="282.18750" y="210.00000" width="37.81250" height="72.18750" fill="#646B5F" stroke="#EAECE3" stroke-width="0.7"/><rect x="282.18750" y="282.18750" width="24.81445" height="37.81250" fill="#EAECE3" stroke="#EAECE3" stroke-width="0.7"/><rect x="307.00195" y="282.18750" width="12.99805" height="37.81250" fill="#D65B38" stroke="#EAECE3" stroke-width="0.7"/></svg></div><p class="notice">Согласованная базовая система. Четыре авторские SVG-иллюстрации включены без изменения исходников. Все примеры данных демонстрационные. Шрифты загружаются при наличии доступа к Google Fonts, иначе используются fallback.</p><section id="colors"><div class="meta">01 / FOUNDATION</div><h2>Цветовая система.</h2><div class="grid"><div class="swatch"><div style="background:#EAECE3"></div><b>chalk</b><code>#EAECE3</code></div><div class="swatch"><div style="background:#22261F"></div><b>carbon</b><code>#22261F</code></div><div class="swatch"><div style="background:#B5BAA8"></div><b>sage</b><code>#B5BAA8</code></div><div class="swatch"><div style="background:#D65B38"></div><b>signal</b><code>#D65B38</code></div><div class="swatch"><div style="background:#646B5F"></div><b>mineral</b><code>#646B5F</code></div><div class="swatch"><div style="background:#F7F8F3"></div><b>paper</b><code>#F7F8F3</code></div><div class="swatch"><div style="background:#191D17"></div><b>obsidian</b><code>#191D17</code></div><div class="swatch"><div style="background:#2D332A"></div><b>basalt</b><code>#2D332A</code></div><div class="swatch"><div style="background:#42493E"></div><b>slate</b><code>#42493E</code></div><div class="swatch"><div style="background:#A4AC9C"></div><b>mineral-light</b><code>#A4AC9C</code></div><div class="swatch"><div style="background:#ED7955"></div><b>signal-light</b><code>#ED7955</code></div></div><h3 style="margin-top:24px">Семантика / Soft</h3><div class="row"><span class="status" style="background:var(--neutral-surface);color:var(--neutral-foreground)">Черновик</span><span class="status" style="background:var(--success-surface);color:var(--success-foreground)">Согласовано</span><span class="status" style="background:var(--warning-surface);color:var(--warning-foreground)">На согласовании</span><span class="status" style="background:var(--error-surface);color:var(--error-foreground)">Просрочено</span><span class="status" style="background:var(--info-surface);color:var(--info-foreground)">В работе</span></div><p class="meta" style="margin-top:10px">Signal — фирменный акцент, не цвет ошибки.</p><button id="copy">Копировать токены текущей темы</button><small id="copy-result" role="status"></small></section><section id="type"><div class="meta">02 / TYPOGRAPHY</div><h2>Типографика.</h2><p>Montserrat — знак. Onest — основной. JetBrains Mono — технический.</p><div class="card"><div style="font-size:clamp(30px,6vw,60px);font-weight:300;line-height:1.1">Пространство для жизни.</div><p>Проектируем с вниманием к функции, материалам и деталям.</p><div class="mono" style="font-size:clamp(24px,5vw,42px)">1 480 000 ₽</div><div class="mono">124,80 м² / 21:11 / 27,65°</div></div></section><section id="patterns"><div class="meta">03 / ARCHITECTURAL SYNTAX</div><h2>Паттерны.</h2><div class="grid"><article class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320"><rect x="0.00000" y="0.00000" width="320.00000" height="320.00000" fill="#EAECE3"/><path d="M0 0L320 -167.61905" stroke="#22261F" stroke-width="0.9"/><path d="M0 38L320 -129.61905" stroke="#22261F" stroke-width="0.9"/><path d="M0 76L320 -91.61905" stroke="#22261F" stroke-width="0.9"/><path d="M0 114L320 -53.61905" stroke="#22261F" stroke-width="0.9"/><path d="M0 152L320 -15.61905" stroke="#22261F" stroke-width="0.9"/><path d="M0 190L320 22.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 228L320 60.38095" stroke="#D65B38" stroke-width="2"/><path d="M0 266L320 98.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 304L320 136.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 342L320 174.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 380L320 212.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 418L320 250.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 456L320 288.38095" stroke="#22261F" stroke-width="0.9"/><path d="M0 494L320 326.38095" stroke="#22261F" stroke-width="0.9"/></svg><b>P01 / section</b></article><article class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320"><rect x="0.00000" y="0.00000" width="320.00000" height="320.00000" fill="#22261F"/><rect x="0.00000" y="0.00000" width="80.00000" height="41.90476" fill="#646B5F" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="41.90476" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="83.80952" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="125.71429" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="167.61905" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="209.52381" width="80.00000" height="41.90476" fill="#646B5F" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="251.42857" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="0.00000" y="293.33333" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="0.00000" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="41.90476" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="83.80952" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="125.71429" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="167.61905" width="80.00000" height="41.90476" fill="#646B5F" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="209.52381" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="251.42857" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="80.00000" y="293.33333" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="0.00000" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="41.90476" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="83.80952" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="125.71429" width="80.00000" height="41.90476" fill="#ED7955" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="167.61905" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="209.52381" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="251.42857" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="160.00000" y="293.33333" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="0.00000" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="41.90476" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="83.80952" width="80.00000" height="41.90476" fill="#646B5F" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="125.71429" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="167.61905" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="209.52381" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="251.42857" width="80.00000" height="41.90476" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><rect x="240.00000" y="293.33333" width="80.00000" height="41.90476" fill="#646B5F" stroke="#B5BAA8" stroke-width="0.7"/></svg><b>P02 / modular</b></article><article class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320"><rect x="0.00000" y="0.00000" width="320.00000" height="320.00000" fill="#B5BAA8"/><rect x="0.00000" y="0.00000" width="168.00000" height="88.00000" fill="#22261F"/><rect x="168.00000" y="0.00000" width="152.00000" height="88.00000" fill="#646B5F"/><rect x="0.00000" y="88.00000" width="168.00000" height="88.00000" fill="#EAECE3"/><rect x="168.00000" y="88.00000" width="152.00000" height="176.00000" fill="#22261F"/><rect x="0.00000" y="176.00000" width="84.00000" height="88.00000" fill="#646B5F"/><rect x="84.00000" y="176.00000" width="84.00000" height="88.00000" fill="#D65B38"/></svg><b>P03 / composition</b></article><article class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320"><rect x="0.00000" y="0.00000" width="320.00000" height="320.00000" fill="#22261F"/><rect x="0.00000" y="0.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M0 41.90476L80 0V80H0Z" fill="#B5BAA8" stroke="#B5BAA8" stroke-width=".7"/><rect x="0.00000" y="80.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M0 121.90476L80 80V160H0Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="0.00000" y="160.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M0 201.90476L80 160V240H0Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="0.00000" y="240.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M0 281.90476L80 240V320H0Z" fill="#B5BAA8" stroke="#B5BAA8" stroke-width=".7"/><rect x="80.00000" y="0.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M80 41.90476L160 0V80H80Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="80.00000" y="80.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M80 121.90476L160 80V160H80Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="80.00000" y="160.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M80 201.90476L160 160V240H80Z" fill="#B5BAA8" stroke="#B5BAA8" stroke-width=".7"/><rect x="80.00000" y="240.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M80 281.90476L160 240V320H80Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="160.00000" y="0.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M160 41.90476L240 0V80H160Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="160.00000" y="80.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M160 121.90476L240 80V160H160Z" fill="#ED7955" stroke="#B5BAA8" stroke-width=".7"/><rect x="160.00000" y="160.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M160 201.90476L240 160V240H160Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="160.00000" y="240.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M160 281.90476L240 240V320H160Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="240.00000" y="0.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M240 41.90476L320 0V80H240Z" fill="#B5BAA8" stroke="#B5BAA8" stroke-width=".7"/><rect x="240.00000" y="80.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M240 121.90476L320 80V160H240Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="240.00000" y="160.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M240 201.90476L320 160V240H240Z" fill="none" stroke="#B5BAA8" stroke-width=".7"/><rect x="240.00000" y="240.00000" width="80.00000" height="80.00000" fill="none" stroke="#B5BAA8" stroke-width="0.7"/><path d="M240 281.90476L320 240V320H240Z" fill="#B5BAA8" stroke="#B5BAA8" stroke-width=".7"/></svg><b>P04 / tessellation</b></article><article class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320"><rect x="0.00000" y="0.00000" width="210.00000" height="320.00000" fill="#DFE2D7" stroke="#EAECE3" stroke-width="0.7"/><rect x="210.00000" y="0.00000" width="110.00000" height="210.00000" fill="#B5BAA8" stroke="#EAECE3" stroke-width="0.7"/><rect x="210.00000" y="210.00000" width="72.18750" height="110.00000" fill="#22261F" stroke="#EAECE3" stroke-width="0.7"/><rect x="282.18750" y="210.00000" width="37.81250" height="72.18750" fill="#646B5F" stroke="#EAECE3" stroke-width="0.7"/><rect x="282.18750" y="282.18750" width="24.81445" height="37.81250" fill="#EAECE3" stroke="#EAECE3" stroke-width="0.7"/><rect x="307.00195" y="282.18750" width="12.99805" height="37.81250" fill="#D65B38" stroke="#EAECE3" stroke-width="0.7"/></svg><b>P05 / recursive</b></article></div><h3 style="margin-top:24px">Recursive / интерактивный генератор</h3><p>Выберите модуль и разделите его в отношении 21:11. Сохраняется сумма площадей.</p><svg id="recursive" class="pattern-area" viewBox="0 0 420 220" role="img" aria-label="Генератор рекурсивного паттерна"></svg><div class="row controls"><label for="cell">Модуль</label><select id="cell"></select><label for="axis">Ось</label><select id="axis"><option value="auto">Авто</option><option value="x">Вертикальный разрез</option><option value="y">Горизонтальный разрез</option></select><button id="split" class="primary">Разделить 21:11</button><button id="reset">Сбросить</button><button id="save-svg">SVG</button></div><small id="count"></small></section><section id="diagrams"><div class="meta">03B / ARCHITECTURAL DIAGRAMS</div><h2>Архитектурные иллюстрации.</h2><p>Четыре авторских оригинала. Предлагаемая привязка к услугам. В обеих темах сохраняем светлую подложку Chalk и исходные цвета.</p><div class="diagram-grid"><figure class="diagram-item"><div class="diagram-plate"><svg width="748" height="397" viewBox="0 0 748 397" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="5" y="5" width="738" height="387" stroke-width="10" stroke="#22261F"/>
+<rect x="662" y="263" width="81" height="129" fill="#D65B38" stroke-width="9" stroke="#22261F"/>
+<rect x="4.99999" y="263" width="492" height="129" fill="#B5BAA8" stroke-width="9" stroke="#22261F"/>
+<rect x="497" y="4.99999" width="246" height="258" fill="#22261F" stroke-width="9" stroke="#22261F"/>
+<rect x="4.99999" y="4.99998" width="492" height="258" fill="#B5BAA8" stroke-width="9" stroke="#22261F"/>
+</svg>
+</div><figcaption><span class="meta">D01 / Модульная композиция</span><h3>Дизайн интерьера</h3></figcaption></figure><figure class="diagram-item"><div class="diagram-plate"><svg width="747" height="396" viewBox="0 0 747 396" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="5" y="5" width="491" height="257" stroke-width="10" stroke="#22261F"/>
+<rect x="251" y="134" width="491" height="257" stroke-width="10" stroke="#22261F"/>
+<rect x="251" y="134" width="245" height="128" fill="#D65B38" stroke-width="10" stroke="#22261F"/>
+<line x1="8.94473" y1="255.997" x2="493.945" y2="6.99676" stroke-width="9" stroke="#22261F"/>
+<line x1="254.916" y1="390.012" x2="740.916" y2="136.012" stroke-width="9" stroke="#22261F"/>
+</svg>
+</div><figcaption><span class="meta">D02 / Пересечение двух перспектив</span><h3>Второе мнение</h3></figcaption></figure><figure class="diagram-item"><div class="diagram-plate"><svg width="748" height="397" viewBox="0 0 748 397" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="5" y="5" width="738" height="387" stroke-width="10" stroke="#22261F"/>
+<rect x="500" y="135" width="243" height="257" fill="#B5BAA8" stroke-width="9" stroke="#22261F"/>
+<line x1="7.00057" y1="258.5" x2="500.001" y2="258.563" stroke-width="9" stroke="#22261F"/>
+<line x1="499.5" y1="5.00001" x2="499.5" y2="138.063" stroke-width="9" stroke="#22261F"/>
+<line x1="8.92237" y1="388.008" x2="740.922" y2="7.00837" stroke-width="9" stroke="#D65B38"/>
+</svg>
+</div><figcaption><span class="meta">D03 / Сечение и пространственное деление</span><h3>Разбор планировки</h3></figcaption></figure><figure class="diagram-item"><div class="diagram-plate"><svg width="748" height="397" viewBox="0 0 748 397" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect x="5" y="5" width="738" height="387" stroke-width="10" stroke="#22261F"/>
+<rect x="497" y="263" width="246" height="129" fill="#D65B38" stroke-width="9" stroke="#22261F"/>
+<rect x="251" y="263" width="246" height="129" fill="#B5BAA8" stroke-width="9" stroke="#22261F"/>
+<rect x="4.99999" y="263" width="246" height="129" fill="#EAECE3" stroke-width="9" stroke="#22261F"/>
+<rect x="497" y="134" width="246" height="129" fill="#B5BAA8" stroke-width="9" stroke="#22261F"/>
+<rect x="251" y="134" width="246" height="129" fill="#EAECE3" stroke-width="9" stroke="#22261F"/>
+<rect x="4.99999" y="134" width="246" height="129" fill="#EAECE3" stroke-width="9" stroke="#22261F"/>
+<rect x="497" y="4.99975" width="246" height="129" fill="#EAECE3" stroke-width="9" stroke="#22261F"/>
+<rect x="251" y="4.99999" width="246" height="129" fill="#EAECE3" stroke-width="9" stroke="#22261F"/>
+<rect x="4.99999" y="4.99999" width="246" height="129" fill="#22261F" stroke-width="9" stroke="#22261F"/>
+</svg>
+</div><figcaption><span class="meta">D04 / Модульная сетка</span><h3>Комплектация</h3></figcaption></figure></div></section><section id="ui"><div class="meta">04 / ARCHITECTURAL INTERFACE</div><h2>Интерфейс.</h2><div class="ds-recursive"><article class="metric"><small>01 / БЮДЖЕТ</small><div class="mono">1 480 000 ₽</div><div class="ticks"><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i class="active"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><small>67% согласовано</small></article><article class="sage"><small style="color:#22261F">02 / ПОЗИЦИИ</small><div class="mono" style="font-size:40px">48</div>8 категорий</article></div><h3 style="margin-top:20px">Stage Sequence</h3><div class="row"><div class="step done">01</div><div class="step done">02</div><div class="step done">03</div><div class="step current">04</div><div class="step ">05</div><div class="step ">06</div><div class="step ">07</div></div><h3 style="margin-top:24px">Примитивы</h3><div class="row"><button class="primary" type="button" data-example>Primary</button><button data-example>Outline</button><button class="signal" data-example>Signal</button><button class="danger" data-example>Destructive</button><button disabled>Disabled</button></div><small id="example-message" role="status"></small><div class="demoform" style="margin-top:16px"><label for="name">Название проекта</label><input id="name" value="Садовые кварталы"><small>Outlined / 16 px</small></div><h3 style="margin-top:24px">Спецификация</h3><div class="row controls"><label for="density">Плотность</label><select id="density"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div><div class="card table-wrap"><table id="spec"><thead><tr><th>Материал</th><th>Статус</th><th>Стоимость</th></tr></thead><tbody><tr><td>Инженерная доска</td><td><span class="status" style="background:var(--success-surface);color:var(--success-foreground)">Согласовано</span></td><td>148 000 ₽</td></tr><tr><td>Керамогранит</td><td><span class="status" style="background:var(--warning-surface);color:var(--warning-foreground)">На согласовании</span></td><td>86 400 ₽</td></tr><tr><td>Штукатурка</td><td><span class="status" style="background:var(--info-surface);color:var(--info-foreground)">В работе</span></td><td>54 200 ₽</td></tr></tbody></table></div><h3 style="margin-top:24px">Фирменные иллюстрации</h3><p class="notice">Последние авторские изображения не заменены прежними эскизами. Раздел ожидает исходных SVG/PNG.</p></section><section id="motion"><div class="meta">05 / ARCHITECTURAL MOTION</div><h2>Движение.</h2><div class="row controls"><label for="motion-kind">Приём</label><select id="motion-kind"><option value="recursive">Recursive Split</option><option value="section">Section Reveal</option><option value="editorial">Editorial Reveal</option><option value="modular">Modular Assembly</option><option value="measure">Measure</option></select><button id="play" class="primary">Воспроизвести</button></div><div class="frame"><svg id="motion-preview" class="motion-demo" viewBox="0 0 420 220" role="img" aria-label="Превью анимации"></svg><label for="progress">Кадр</label> <input id="progress" type="range" min="0" max="100" value="100" style="width:65%"></div><p class="meta">Превью геометрических принципов, не Remotion-рендер.</p></section><section id="templates"><div class="meta">06 / BRAND APPLICATIONS</div><h2>Носители.</h2><div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(230px,1fr));align-items:start"><article><h3>T02 / Double Perspective</h3><div class="row controls"><label for="postpad">Поля</label><select id="postpad"><option value="84">84 px</option><option value="60">60 px</option></select></div><div class="template" id="post"><div><div class="meta">21·11 / PROJECT 014</div><hr><h3>Два взгляда.</h3></div><div><div class="photo-slot">Кадр 01 / 21:11</div><div class="photo-slot">Кадр 02 / 21:11</div></div><div class="meta">124,80 м² / МОСКВА</div><div class="signal-square"></div></div><small id="postdims"></small></article><article><h3>TD01 / A4</h3><div class="sheet"><div class="meta">21·11 БЮРО / PROJECT 014</div><hr><h3>Спецификация материалов</h3><p>14.12.2026 / Редакция 02</p><table><thead><tr><th>Материал</th><th>Кол-во</th><th>Сумма</th></tr></thead><tbody><tr><td>Инженерная доска</td><td>40 м²</td><td>148 000</td></tr><tr><td>Керамогранит</td><td>24 м²</td><td>86 400</td></tr><tr><td>Штукатурка</td><td>20 м²</td><td>54 200</td></tr></tbody></table><p style="margin-top:12px"><b>Итого: 288 600 ₽</b></p><p>Стоимость подлежит уточнению при заказе.</p></div><small>Пропорциональный эскиз; не печатный PDF.</small></article></div><p style="margin-top:20px">CP01 Editorial • S01 Editorial Signature • W01 Architectural Journal • Editorial Project • Material Statement • Material as Architecture • Editorial Portrait.</p></section><footer class="meta">21·11 / V1.0.1 / 14.12.2026</footer></main><script>const themeTokens={"light": {"background": "#EAECE3", "foreground": "#22261F", "card": "#F7F8F3", "card-foreground": "#22261F", "popover": "#F7F8F3", "popover-foreground": "#22261F", "muted": "#DFE2D7", "muted-foreground": "#646B5F", "secondary": "#DFE2D7", "secondary-foreground": "#22261F", "primary": "#22261F", "primary-foreground": "#EAECE3", "primary-hover": "#363C32", "primary-pressed": "#191D17", "accent": "#DFE2D7", "accent-foreground": "#22261F", "border": "#C5CABE", "input": "#737C6E", "border-interactive": "#737C6E", "ring": "#D65B38", "brand-signal": "#D65B38", "signal-foreground": "#B04429", "signal-action": "#ED7955", "signal-action-foreground": "#191D17", "destructive": "#963D3B", "destructive-foreground": "#FFFFFF", "sage": "#B5BAA8", "disabled": "#D6DACE", "disabled-foreground": "#858C7D", "neutral-surface": "#DFE2D7", "neutral-foreground": "#565E52", "success-surface": "#DDE8D7", "success-foreground": "#365B40", "warning-surface": "#F2E5CB", "warning-foreground": "#76521C", "error-surface": "#F2DEDB", "error-foreground": "#963D3B", "info-surface": "#DDE7EA", "info-foreground": "#38596E"}, "dark": {"background": "#191D17", "foreground": "#EAECE3", "card": "#22261F", "card-foreground": "#EAECE3", "popover": "#22261F", "popover-foreground": "#EAECE3", "muted": "#2D332A", "muted-foreground": "#A4AC9C", "secondary": "#2D332A", "secondary-foreground": "#EAECE3", "primary": "#EAECE3", "primary-foreground": "#191D17", "primary-hover": "#D8DCCF", "primary-pressed": "#C4C9BA", "accent": "#2D332A", "accent-foreground": "#EAECE3", "border": "#42493E", "input": "#737C6E", "border-interactive": "#737C6E", "ring": "#ED7955", "brand-signal": "#ED7955", "signal-foreground": "#ED7955", "signal-action": "#ED7955", "signal-action-foreground": "#191D17", "destructive": "#F0ACA5", "destructive-foreground": "#492D2B", "sage": "#B5BAA8", "disabled": "#2D332A", "disabled-foreground": "#858C7D", "neutral-surface": "#2D332A", "neutral-foreground": "#A4AC9C", "success-surface": "#304234", "success-foreground": "#B6D4AE", "warning-surface": "#483B27", "warning-foreground": "#E7C58A", "error-surface": "#492D2B", "error-foreground": "#F0ACA5", "info-surface": "#2B3B45", "info-foreground": "#A9CDDF"}};</script><script>
+const $=id=>document.getElementById(id);const root=document.documentElement;let mode='light';$('theme').onclick=()=>{mode=mode==='light'?'dark':'light';root.dataset.theme=mode;$('theme').textContent=mode==='light'?'Dark':'Light';$('theme').setAttribute('aria-pressed',String(mode==='dark'));drawMotion(+ $('progress').value/100)};
+$('copy').onclick=async()=>{const text=Object.entries(themeTokens[mode]).map(([k,v])=>`--${k}: ${v};`).join('\n');try{await navigator.clipboard.writeText(text);$('copy-result').textContent='Скопировано';}catch{const ta=document.createElement('textarea');ta.value=text;document.body.append(ta);ta.select();let ok=false;try{ok=document.execCommand('copy')}catch{}if(ok){ta.remove();$('copy-result').textContent='Скопировано'}else{$('copy-result').textContent='Выделите и скопируйте токены вручную.'}}};
+document.querySelectorAll('[data-example]').forEach(b=>b.onclick=()=>$('example-message').textContent='Демонстрация кнопки: '+b.textContent);$('density').onchange=e=>$('spec').classList.toggle('compact',e.target.value==='compact');
+const q=21/32, pal=['#22261F','#C7CBBD','#646B5F','#D65B38','#B5BAA8','#EAECE3'];let cells=[],sel='2';function reset(){cells=[{id:'1',x:0,y:0,w:420*q,h:220,c:'#DFE2D7'},{id:'2',x:420*q,y:0,w:420*(1-q),h:220,c:'#B5BAA8'}];sel='2';render()};function render(){const s=$('recursive');s.innerHTML=cells.map(c=>`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="${c.c}" stroke="#EAECE3" stroke-width=".7" data-id="${c.id}" ${c.id===sel?'class="selected"':''}/>`).join('');s.querySelectorAll('rect').forEach(r=>r.onclick=()=>{sel=r.dataset.id;render()});$('cell').innerHTML=cells.map(c=>`<option value="${c.id}">${c.id}</option>`).join('');$('cell').value=sel;$('count').textContent=`Модулей: ${cells.length}`;let c=cells.find(c=>c.id===sel);let x=$('axis').value==='auto'?c.w>=c.h:$('axis').value==='x';$('split').disabled=cells.length>=36||(x?c.w:c.h)*(1-q)<4}
+$('cell').onchange=e=>{sel=e.target.value;render()};$('axis').onchange=render;$('reset').onclick=reset;$('split').onclick=()=>{let c=cells.find(c=>c.id===sel);let x=$('axis').value==='auto'?c.w>=c.h:$('axis').value==='x';let a={...c,id:c.id+'a',w:x?c.w*q:c.w,h:x?c.h:c.h*q},b={...c,id:c.id+'b',x:x?c.x+c.w*q:c.x,y:x?c.y:c.y+c.h*q,w:x?c.w*(1-q):c.w,h:x?c.h:c.h*(1-q),c:pal[(cells.length-2)%pal.length]};cells=cells.flatMap(t=>t.id===sel?[a,b]:[t]);sel=b.id;render()};$('save-svg').onclick=()=>{const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 220">${cells.map(c=>`<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" fill="${c.c}" stroke="#EAECE3" stroke-width=".7"/>`).join('')}</svg>`;const u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),a=document.createElement('a');a.href=u;a.download='21-11-recursive.svg';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};reset();
+let raf=0;const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};function drawMotion(t){const a=ease(t*1.7),b=ease((t-.25)*1.75),c=ease((t-.5)*2),p=themeTokens[mode],k=$('motion-kind').value;let s=`<rect width="420" height="220" fill="${p.background}"/>`;const R=(x,y,w,h,f)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`;if(k==='recursive'){s+=R(0,0,420,220,p.muted)+R(420-420*(1-q)*a,0,420*(1-q)*a,220,'#B5BAA8')+R(420-420*(1-q)*a,220-220*(1-q)*b,420*(1-q)*a,220*(1-q)*b,p.foreground)+R(420-420*(1-q)*(1-q)*c,220-220*(1-q)*b,420*(1-q)*(1-q)*c,220*(1-q)*b,p['brand-signal'])}else if(k==='section'){s+=`<path d="M0 220L${420*a} ${220-220*a}V220Z" fill="${p.foreground}"/><path d="M0 220L${420*a} ${220-220*a}" stroke="${p['brand-signal']}" stroke-width="3"/>`}else if(k==='editorial'){s+=`<path d="M20 30H${20+380*a}" stroke="${p.foreground}"/><text x="20" y="${90+8*(1-b)}" font-size="40" fill="${p.foreground}" opacity="${b}">Меньше.</text><text x="20" y="${140+8*(1-c)}" font-size="40" fill="${p.foreground}" opacity="${c}">Точнее.</text>`+R(370,170,30*c,30,p['brand-signal'])}else if(k==='modular'){for(let i=0;i<12;i++)s+=`<rect x="${(i%4)*105}" y="${Math.floor(i/4)*73.33}" width="103" height="71" fill="${i===10?p['brand-signal']:i%3===0?p.foreground:i%3===1?'#B5BAA8':p.muted}" opacity="${ease((t-i*.035)*2.6)}"/>`}else{s+=`<text x="20" y="100" font-size="64" fill="${p.foreground}" font-family="JetBrains Mono, monospace">${Math.round(ease(t)*67)}%</text>`;for(let i=0;i<50;i++)s+=R(20+i*7.6,125+(i%5?8:0),2,i%5?30:38,i<Math.round(ease(t)*33.5)?p['brand-signal']:p.border)}$('motion-preview').innerHTML=s}
+$('progress').oninput=e=>{cancelAnimationFrame(raf);drawMotion(+e.target.value/100)};$('motion-kind').onchange=()=>{cancelAnimationFrame(raf);$('progress').value=100;drawMotion(1)};$('play').onclick=()=>{cancelAnimationFrame(raf);if(matchMedia('(prefers-reduced-motion: reduce)').matches){$('progress').value=100;drawMotion(1);return}let start=performance.now();function frame(now){let t=Math.min(1,(now-start)/1200);$('progress').value=Math.round(t*100);drawMotion(t);if(t<1)raf=requestAnimationFrame(frame)}raf=requestAnimationFrame(frame)};drawMotion(1);
+function post(){let m=+$('postpad').value;let w=1080-2*m;$('post').style.setProperty('--postpad',($('post').clientWidth*m/1080)+'px');$('postdims').textContent=`Кадр: ${w} × ${(w*11/21).toFixed(2)} px. Холст 1080 × 1920.`}$('postpad').onchange=post;new ResizeObserver(post).observe($('post'));post();
+</script></body></html>

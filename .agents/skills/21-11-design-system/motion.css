@@ -1,0 +1,30 @@
+:root {
+  --motion-instant: 0ms;
+  --motion-micro: 100ms;
+  --motion-fast: 160ms;
+  --motion-normal: 240ms;
+  --motion-medium: 320ms;
+  --motion-slow: 480ms;
+  --motion-editorial: 800ms;
+  --motion-cinematic: 1200ms;
+  --ease-standard: cubic-bezier(0.2,0,0,1);
+  --ease-enter: cubic-bezier(0,0,0.2,1);
+  --ease-exit: cubic-bezier(0.4,0,1,1);
+  --ease-editorial: cubic-bezier(0.75,0,0.25,1);
+  --ease-linear: linear;
+  --motion-distance-xs: 4px;
+  --motion-distance-sm: 8px;
+  --motion-distance-md: 16px;
+  --motion-distance-lg: 24px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-micro: 0ms;
+    --motion-fast: 0ms;
+    --motion-normal: 0ms;
+    --motion-medium: 0ms;
+    --motion-slow: 0ms;
+    --motion-editorial: 0ms;
+    --motion-cinematic: 0ms;
+  }
+}

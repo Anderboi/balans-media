@@ -1,0 +1,34 @@
+[
+  {
+    "id": "D01",
+    "file": "diagrams/D01-interior-design.svg",
+    "source": "Group 23 (3).svg",
+    "title": "Дизайн интерьера",
+    "viewBox": "0 0 748 397",
+    "sha256": "7cda70af42714b23758683922f9957e6b1d2d2c615d2bfd0b49fbe607bea53f9"
+  },
+  {
+    "id": "D02",
+    "file": "diagrams/D02-design-review.svg",
+    "source": "Group 23.svg",
+    "title": "Второе мнение",
+    "viewBox": "0 0 747 396",
+    "sha256": "d22f8faf40139912ee923d4f888f3d3c5300fcab76bd437e3a756dd139e04f36"
+  },
+  {
+    "id": "D03",
+    "file": "diagrams/D03-spatial-analysis.svg",
+    "source": "Group 23 (1).svg",
+    "title": "Разбор планировки",
+    "viewBox": "0 0 748 397",
+    "sha256": "de7d065b2cc78a586d220c7fe17e020445a6e93ab1d3b2521bf68c272c9126cc"
+  },
+  {
+    "id": "D04",
+    "file": "diagrams/D04-procurement.svg",
+    "source": "Group 23 (2).svg",
+    "title": "Комплектация",
+    "viewBox": "0 0 748 397",
+    "sha256": "2e317d156e36ced51bc9af23c6e96b370b50d612cd2cf5b5bc1714260bc1c520"
+  }
+]
