@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MontageThumbnail } from "./montage-thumbnail";
 import { Button } from "@/components/ui/button";
+import { videoAccept } from "@/lib/video/browser-assets";
 import { storeSlideSources } from "@/lib/carousel-files";
 import { chooseSourceFolder, scanSources } from "@/lib/video/scan-sources";
 import { problemLabels, type SourceProblem } from "@/lib/video/source-recovery";
@@ -28,7 +29,22 @@ type Props = {
   issues: Record<string, SourceProblem>; disabled: boolean;
   onRestore: (files: Record<string, File>, message: string) => void;
   onRetry: () => void;
+  onReplace: (asset: VideoAsset, file: File) => void;
 };
+
+export function ReselectSource({ asset, disabled, onReplace }: Pick<Props, "disabled" | "onReplace"> & { asset: VideoAsset }) {
+  const input = useRef<HTMLInputElement>(null);
+  return <>
+    <Button variant="outline" disabled={disabled} aria-label={"Выбрать заново " + asset.name}
+      onClick={() => input.current?.click()}>Выбрать файл заново</Button>
+    <input type="file" hidden ref={input} accept={videoAccept(asset.kind === "audio" ? "music" : asset.kind === "image" ? "images" : "scenes")}
+      onChange={(event) => {
+        const file = event.target.files?.[0];
+        event.target.value = "";
+        if (file) onReplace(asset, file);
+      }} />
+  </>;
+}
 
 export function SourceRecovery(props: Props) {
   const absent = new Set(props.sources.map(({ id }) => id));
@@ -37,7 +53,7 @@ export function SourceRecovery(props: Props) {
   return <FolderSearch key={JSON.stringify(missing)} {...props} assets={missing} />;
 }
 
-function FolderSearch({ userId, itemId, assets, sources, issues, disabled, onRestore, onRetry }: Props) {
+function FolderSearch({ userId, itemId, assets, sources, issues, disabled, onRestore, onRetry, onReplace }: Props) {
   const [scan, setScan] = useState<Scan>();
   const [phase, setPhase] = useState<"search" | "save">();
   const [error, setError] = useState("");
@@ -126,6 +142,7 @@ function FolderSearch({ userId, itemId, assets, sources, issues, disabled, onRes
               {row?.selected && <MatchPreview file={row.selected.file} kind={asset.kind} />}
               <span className="min-w-0 flex-1"><strong>{source?.references.join(", ") || "Исходник"}</strong> · {asset.relativePath ?? asset.name}</span>
             </div>
+            <ReselectSource asset={asset} disabled={busy} onReplace={onReplace} />
             {!row ? <p className="muted">{issue ? problemLabels[issue] : "Файл недоступен на этом устройстве"}</p>
               : !row.choices.length ? <p className="form-error">{row.reason}</p>
               : <select className="block w-full max-w-full rounded-lg border p-2" disabled={busy}

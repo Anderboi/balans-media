@@ -1,4 +1,5 @@
 import type { CanRenderIssue, CanRenderMediaOnWebResult } from "@remotion/web-renderer";
+import type { AssetCheck } from "./export-assets.ts";
 import type { EditPlan } from "../lib/video/edit-plan.ts";
 import { editorialTemplate, interiorTemplate } from "../lib/video/model.ts";
 
@@ -34,6 +35,7 @@ export type ExportDiagnostics = {
   summary: string;
   checks: ExportDiagnosticCheck[];
   technical: string;
+  failedAssetId?: string;
 };
 
 export type ExportDiagnosticsInput = {
@@ -44,6 +46,9 @@ export type ExportDiagnosticsInput = {
   bitrate: ExportBitrate;
   error?: unknown;
   now?: string;
+  assets?: AssetCheck[];
+  stage?: string;
+  remotionVersion?: string;
 };
 
 const videoAudioTemplates = new Set<string>([editorialTemplate, interiorTemplate]);
@@ -81,9 +86,8 @@ function firstIssue(check: CanRenderCheck | undefined, type: CanRenderIssue["typ
 }
 
 function errorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "string") return error;
-  return "неизвестная ошибка";
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "неизвестная ошибка";
+  return message.replace(/(?:blob:|data:|file:|https?:\/\/|[a-z]:\\)\S+/gi, "[скрыто]").slice(0, 600);
 }
 
 function errorCheck(check: ExportDiagnosticCheck) {
@@ -95,7 +99,7 @@ function push(checks: ExportDiagnosticCheck[], check: ExportDiagnosticCheck) {
 }
 
 export function diagnoseExport({
-  plan, hasAudio, environment, check, bitrate, error, now,
+  plan, hasAudio, environment, check, bitrate, error, now, assets = [], stage, remotionVersion,
 }: ExportDiagnosticsInput): ExportDiagnostics {
   const checks: ExportDiagnosticCheck[] = [];
   const audio = planAudioSummary(plan);
@@ -232,7 +236,7 @@ export function diagnoseExport({
     label: "Рендер",
     status: error ? "error" : check && !check.canRender ? "error" : "ok",
     detail: error
-      ? `Рендер завершился ошибкой: ${errorMessage(error)}.`
+      ? `${stage ?? "Рендер"}: ${errorMessage(error)}.`
       : check && !check.canRender
         ? "Предварительная проверка MP4 не пройдена."
         : "Предварительная проверка не нашла блокирующих ошибок.",
@@ -249,7 +253,7 @@ export function diagnoseExport({
       id: "remotion-issues",
       label: "Дополнительные ограничения",
       status: "error",
-      detail: unhandled.map((issue) => issue.message).join(" "),
+      detail: unhandled.map((issue) => errorMessage(issue.message)).join(" "),
     });
   }
 
@@ -264,8 +268,17 @@ export function diagnoseExport({
         ? "Проверка совместимости пройдена."
         : `MP4 не создан. ${summaryErrors.map((entry) => entry.detail).join(" ")}`.trim();
 
+  const failed = assets.find((asset) => asset.failed);
   const technical = [
     "Balans Media · MP4 export diagnostics",
+    `Remotion: ${remotionVersion ?? "unknown"}`,
+    `Stage: ${stage ?? "compatibility"}`,
+    ...assets.map((asset) => "Asset: " + JSON.stringify({
+      assetId: asset.assetId, name: errorMessage(asset.name), kind: asset.kind,
+      mime: asset.mime, source: asset.source, availability: asset.availability, decode: asset.decode,
+      scenes: asset.scenes.map(({ id, name }) => ({ id, name: errorMessage(name) })),
+      failed: !!asset.failed,
+    })),
     `Time: ${now ?? new Date().toISOString()}`,
     `User agent: ${environment.userAgent ?? "unknown"}`,
     `Secure context: ${environment.secureContext}`,
@@ -286,13 +299,13 @@ export function diagnoseExport({
     `canRenderMediaOnWeb: ${check ? check.canRender : "not run"}`,
     `Resolved output target: ${check?.resolvedOutputTarget ?? "not checked"}`,
     "Remotion issues:",
-    ...(check?.issues.length ? check.issues.map((issue) => `- [${issue.severity}] ${issue.type}: ${issue.message}`) : ["- none"]),
+    ...(check?.issues.length ? check.issues.map((issue) => `- [${issue.severity}] ${issue.type}: ${errorMessage(issue.message)}`) : ["- none"]),
     ...(error ? [`Render error: ${errorMessage(error)}`] : []),
     "Checks:",
     ...checks.map((entry) => `- [${entry.status}] ${entry.id}: ${entry.detail}`),
   ].join("\n");
 
-  return { ok, summary, checks, technical };
+  return { ok, summary, checks, technical, failedAssetId: failed?.assetId };
 }
 
 export class ExportDiagnosticError extends Error {

@@ -95,10 +95,12 @@ export function MotionLab({ userId, approvals = {} }: { userId: string; approval
   const [slots, setSlots] = useState(false);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState("");
   const [progress, setProgress] = useState<number>();
   const [download, setDownload] = useState<{ source: EditPlan; url: string }>();
   const [prepared, setPrepared] = useState<{ source: EditPlan; plan: EditPlan }>();
   const controller = useRef<AbortController | null>(null);
+  const sources = useRef<Record<string, File>>({});
   const localUrls = useRef(new Set<string>());
   const outputUrl = useRef<string | undefined>(undefined);
   const compiled = useMemo(() => compileSceneTimeline(scenes, assets), [scenes, assets]);
@@ -161,6 +163,7 @@ export function MotionLab({ userId, approvals = {} }: { userId: string; approval
     try {
       const asset = await inspectVideoAsset(file, "scenes");
       const url = URL.createObjectURL(file);
+      sources.current[asset.id] = file;
       localUrls.current.add(url);
       setUrls((previous) => ({ ...previous, [asset.id]: url }));
       setAssets((previous) => [...previous, asset]);
@@ -177,7 +180,8 @@ export function MotionLab({ userId, approvals = {} }: { userId: string; approval
     setProgress(0);
     setMessage("");
     try {
-      const blob = await browserRenderProvider.render({ plan, urls }, abort.signal, setProgress);
+      const blob = await browserRenderProvider.render({ plan, files: sources.current, assets, examples: demoUrls },
+        abort.signal, setProgress, setStage);
       abort.signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
       if (outputUrl.current) URL.revokeObjectURL(outputUrl.current);
@@ -235,6 +239,9 @@ export function MotionLab({ userId, approvals = {} }: { userId: string; approval
           </>}
           {download?.source === compiled && <a className={buttonVariants({ variant: "outline" })} href={download.url} download="balans-motion-lab.mp4">Скачать MP4</a>}
         </div>
+        {!message && (progress !== undefined || download?.source === compiled) &&
+          <p role="status" className={"rounded-status px-2 py-1 text-xs font-medium " + (progress === undefined
+            ? "bg-success-surface text-success-foreground" : "bg-info-surface text-info-foreground")}>{stage}</p>}
         {message && <p className="form-error" role="status">{message}</p>}
         {plan?.issues.length ? <ul className={styles.issues}>
           {plan.issues.map(({ level, message }, i) => <li key={i} className={level === "error" ? "form-error" : "muted"}>{message}</li>)}

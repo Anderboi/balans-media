@@ -11,11 +11,12 @@ import { EditorSaveStatus } from "@/components/studio/editor-save-status";
 import { LocalDraftBanner } from "@/components/studio/local-draft-banner";
 import { WorkspaceFolderControl, useWorkspaceFolder } from "@/components/studio/workspace-folder";
 import { useEditorAutosave } from "@/components/studio/use-editor-autosave";
-import { importVideoAssets, inspectVideoAsset, restoreVideoAssets, videoAccept } from "@/lib/video/browser-assets";
+import { importVideoAssets, inspectVideoAsset, replaceVideoAsset, restoreVideoAssets, videoAccept } from "@/lib/video/browser-assets";
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { demoAssets, demoScene, demoUrls } from "@/lib/video/scene-demo";
 import { describeMissingSources, missingAssets, type EditPlan } from "@/lib/video/edit-plan";
-import { SourceRecovery } from "./source-recovery";
+import { ExportDiagnosticError } from "@/video/export-diagnostics";
+import { ReselectSource, SourceRecovery } from "./source-recovery";
 import type { SourceProblem } from "@/lib/video/source-recovery";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
@@ -66,6 +67,9 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [download, setDownload] = useState<{ plan: EditPlan; url: string }>();
+  const sources = useRef<Record<string, File>>({});
+  const [failedId, setFailedId] = useState<string>();
+  const failedAsset = assets.find(({ id }) => id === failedId);
   const ownedUrls = useRef(new Set<string>());
   const [draftId] = useState(() => template?.record?.id ?? newTemplateDraftId());
   const renderController = useRef<AbortController | null>(null);
@@ -128,6 +132,7 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     const owned = ownedUrls.current;
     void restoreVideoAssets(userId, video.itemId, video.project.assets, (issues) => { if (active) setSourceIssues(issues); }).then((files) => {
       if (!active) return;
+      sources.current = { ...files, ...sources.current };
       const restored = Object.fromEntries(Object.entries(files).map(([id, file]) => {
         const url = URL.createObjectURL(file);
         owned.add(url);
@@ -191,7 +196,10 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     setBusy(true);
     setFeedback("");
     try { await action(); }
-    catch (error) { setFeedback(error instanceof Error ? error.message : "Не удалось выполнить операцию."); }
+    catch (error) {
+      if (error instanceof ExportDiagnosticError) setFailedId(error.diagnostics.failedAssetId);
+      setFeedback(error instanceof Error ? error.message : "Не удалось выполнить операцию.");
+    }
     finally { setBusy(false); }
   }
   async function upload(slot: string, file: File, handle?: FileSystemFileHandle) {
@@ -204,6 +212,7 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     }
     const url = URL.createObjectURL(file);
     ownedUrls.current.add(url);
+    sources.current[asset.id] = file;
     setAssets((previous) => [...previous, asset]);
     setUrls((previous) => ({ ...previous, [asset.id]: url }));
     changeMedia(slot, { assetId: asset.id, trimInFrames: 0 });
@@ -268,17 +277,36 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     const controller = new AbortController();
     renderController.current = controller;
     try {
-      const blob = await browserRenderProvider.render({ plan, urls }, controller.signal, (progress) =>
-        setFeedback(`Экспорт · ${Math.round(progress * 100)}%`));
+      setFailedId(undefined);
+      const blob = await browserRenderProvider.render({ plan, files: sources.current, assets }, controller.signal,
+        (progress) => setFeedback(`Рендеринг видео · ${Math.round(progress * 100)}%`), setFeedback);
+      controller.signal.throwIfAborted();
       const url = URL.createObjectURL(blob);
       ownedUrls.current.add(url);
       if (download) { URL.revokeObjectURL(download.url); ownedUrls.current.delete(download.url); }
       setDownload({ plan: raw, url });
-      setFeedback("MP4 готов.");
+      setFeedback("Экспорт завершён. MP4 готов к скачиванию.");
     } finally { renderController.current = null; }
   }
 
+  function replaceSource(asset: VideoAsset, file: File) {
+    if (!video) return;
+    void perform(async () => {
+      const next = await replaceVideoAsset(userId, video.itemId, asset, file);
+      const previous = urls[asset.id];
+      if (previous && ownedUrls.current.delete(previous)) URL.revokeObjectURL(previous);
+      sources.current[asset.id] = file;
+      const url = URL.createObjectURL(file);
+      ownedUrls.current.add(url);
+      setUrls((current) => ({ ...current, [asset.id]: url }));
+      setAssets((current) => current.map((entry) => entry.id === next.id ? next : entry));
+      setFailedId(undefined);
+      setFeedback("Файл заменён. Настройки сцен сохранены.");
+    });
+  }
+
   function acceptSources(found: Record<string, File>, message: string) {
+    sources.current = { ...found, ...sources.current };
     const restored = Object.fromEntries(Object.entries(found).map(([id, file]) => {
       const url = URL.createObjectURL(file);
       ownedUrls.current.add(url);
@@ -294,7 +322,7 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     {video && <WorkspaceFolderControl folder={folder} />}
     {recoveryMessage && <p role="status" className="my-2 text-sm">{recoveryMessage}</p>}
     {video && !restoring && <SourceRecovery userId={userId} itemId={video.itemId} assets={assets}
-      sources={missingDetails} issues={sourceIssues} disabled={busy || !!draftCandidate} onRestore={acceptSources}
+      sources={missingDetails} onReplace={replaceSource} issues={sourceIssues} disabled={busy || !!draftCandidate} onRestore={acceptSources}
       onRetry={async () => {
         setRestoring(true);
         try {
@@ -347,7 +375,9 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
           {video && <Button variant="outline" disabled={!ready || busy} onClick={() => void perform(render)}>Экспортировать MP4</Button>}
           {ready && download?.plan === raw && <a className={buttonVariants({ variant: "outline" })} href={download.url} download="balans-video.mp4">Скачать MP4</a>}
         </div>
-        {feedback && <p role="status">{feedback}</p>}
+        {feedback && <p role={failedAsset ? "alert" : "status"}
+          className={failedAsset ? "rounded-status bg-error-surface px-2 py-1 text-xs text-error-foreground" : undefined}>{feedback}</p>}
+        {failedAsset && <ReselectSource asset={failedAsset} disabled={busy} onReplace={replaceSource} />}
       </section>
       <section className="work-section" aria-label="Параметры сцены">
         <h2>{scene ? layouts[scene.layoutId].title : "Параметры сцены"}</h2>

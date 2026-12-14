@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
 import { EditorialBrandingInputs, EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
 import { InteriorInputs, type InteriorSlot } from "@/components/studio/interior-inputs";
-import { SourceRecovery } from "./source-recovery";
+import { ReselectSource, SourceRecovery } from "./source-recovery";
 import type { SourceProblem } from "@/lib/video/source-recovery";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
@@ -25,7 +25,7 @@ import { MediaDialog } from "@/components/media-library";
 import { makeLocalMedia, saveLocalMedia } from "@/lib/media-library";
 import { ensurePackageFolders, openRootHandle, openRootFile, resolveMediaRoot, saveRootFile } from "@/lib/media-root";
 import { changeSlideOrder } from "@/lib/studio-import";
-import { hasVideoPicker, importVideoAssets, pickVideoSources, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
+import { hasVideoPicker, importVideoAssets, pickVideoSources, replaceVideoAsset, restoreVideoAssets, videoAccept, type AssetRole } from "@/lib/video/browser-assets";
 import { missingAssets, describeMissingSources, type EditPlan } from "@/lib/video/edit-plan";
 import { defaultMaterialsFonts, videoFonts, type VideoFont } from "@/lib/video/fonts";
 import { defaultEditorialRhythm, defaultMaterialsV2, editorialBeatCounts, editorialTemplate, editorialV2Template, exportPresets, interiorTemplate, legacyEditorialBranding, materialCaption, materialsV2Bpm, materialsV2Template, minEditorialSceneMs, newEditorialSettings, newInteriorScene, newInteriorSettings, maxInteriorScenes as maxInteriorSceneCount, newMaterialsSettings, sceneFromAsset, videoProjectSchema, type EditorialBeatCount, type EditorialRhythm, type EditorialSettings, type InteriorMedia, type InteriorSettings, type MaterialsSettings, type ProjectScene, type VideoAsset, type VideoProject } from "@/lib/video/model";
@@ -125,6 +125,9 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const [notice, setNotice] = useState<{ text: string; error?: boolean; details?: string }>();
   const [detailsCopied, setDetailsCopied] = useState(false);
   const [working, setWorking] = useState(false);
+  const [failedId, setFailedId] = useState<string>();
+  const failedAsset = draft.assets.find(({ id }) => id === failedId);
+  const [stage, setStage] = useState("");
   const [progress, setProgress] = useState<number>();
   const [finished, setFinished] = useState<{ blob: Blob; project: VideoProject }>();
   const [resultPreview, setResultPreview] = useState<string>();
@@ -283,6 +286,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
       await task();
     } catch (error) {
       if (error instanceof ExportDiagnosticError) {
+        setFailedId(error.diagnostics.failedAssetId);
         report(`${error.message} Монтаж и настройки не изменены.`, true, error.diagnostics.technical);
       } else {
         report(error instanceof Error ? error.message : "Операция не завершилась.", true);
@@ -508,16 +512,35 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     report("Готовый MP4 сохранён и привязан к материалу.");
   }
 
+  function replaceSource(asset: VideoAsset, file: File) {
+    void perform(async () => {
+      const next = await replaceVideoAsset(userId, itemId, asset, file);
+      setFiles((current) => ({ ...current, [asset.id]: file }));
+      setDraft((current) => ({ ...current, assets: current.assets.map((entry) => entry.id === next.id ? next : entry) }));
+      setFailedId(undefined);
+      setAssembly(undefined);
+      setFinished(undefined);
+      report("Файл заменён. Соберите видео повторно. Настройки сцен сохранены.");
+    });
+  }
+
   async function render() {
     if (!preview || !urls || assembly?.project !== draft) return;
     const controller = new AbortController();
     abort.current = controller;
     setProgress(0);
+    setFailedId(undefined);
+    setFinished(undefined);
+    let diagnostics: string | undefined;
     try {
-      const blob = await browserRenderProvider.render({ plan: preview, urls }, controller.signal, setProgress);
+      const blob = await browserRenderProvider.render({ plan: preview, assets: draft.assets, files },
+        controller.signal, setProgress, (name, details) => {
+          setStage(name);
+          diagnostics = details;
+        });
       if (controller.signal.aborted) { report("Рендер отменён."); return; }
       setFinished({ blob, project: draft });
-      report("MP4 готов. Скачайте файл или сохраните его в рабочую папку.", false);
+      report("Экспорт завершён. Скачайте MP4 или сохраните его в рабочую папку.", false, diagnostics);
     } catch (error) {
       if (controller.signal.aborted) report("Рендер отменён.");
       else throw error;
@@ -549,7 +572,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
       serverRevision={storedRevision} busy={working} onRestore={restoreDraft} onDiscard={discardDraft} />}
     {recoveryMessage && <p role="status" className="my-2 text-sm">{recoveryMessage}</p>}
     {!restoring && <SourceRecovery userId={userId} itemId={itemId} assets={draft.assets}
-      sources={recoveryAssets} issues={sourceIssues} disabled={working || !!draftCandidate}
+      sources={recoveryAssets} onReplace={replaceSource} issues={sourceIssues} disabled={working || !!draftCandidate}
       onRetry={() => void perform(async () => {
         setRecoveryMessage("");
         const absent = draft.assets.filter(({ id }) => !files[id]);
@@ -635,9 +658,16 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
           <Button variant="outline" disabled={working || !preview || assembly?.project !== draft} onClick={() => perform(render)}>Экспортировать MP4</Button>
           {progress !== undefined && <Button variant="ghost" onClick={() => abort.current?.abort()}>Отменить рендер</Button>}
         </div>
-        {progress !== undefined && <progress aria-label="Ход рендеринга" value={progress} max={1} />}
+        {progress !== undefined && <>
+          <p role="status" className="rounded-status bg-info-surface px-2 py-1 text-xs font-medium text-info-foreground">{stage}</p>
+          <progress aria-label={stage} value={progress} max={1} />
+        </>}
         {notice && <div>
-          <p className={notice.error ? "form-error" : "muted"} role={notice.error ? "alert" : "status"}>{notice.text}</p>
+          <p className={notice.details
+            ? "rounded-status px-2 py-1 text-xs font-medium break-words " + (notice.error
+              ? "bg-error-surface text-error-foreground" : "bg-success-surface text-success-foreground")
+            : notice.error ? "form-error" : "muted"} role={notice.error ? "alert" : "status"}>{notice.text}</p>
+          {failedAsset && notice.error && <ReselectSource asset={failedAsset} disabled={working} onReplace={replaceSource} />}
           {notice.details && <details className="mt-2">
             <summary className="cursor-pointer text-xs font-medium text-foreground">Технические детали экспорта</summary>
             <textarea readOnly value={notice.details} rows={12} spellCheck={false}

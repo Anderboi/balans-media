@@ -108,6 +108,16 @@ export async function importVideoAssets(userId: string, itemId: string, role: As
   return entries;
 }
 
+export async function replaceVideoAsset(userId: string, itemId: string, original: VideoAsset, file: File) {
+  const asset = await inspectVideoAsset(file, original.kind === "audio" ? "music" : "scenes");
+  if (asset.kind !== original.kind || (asset.kind !== "audio" && !asset.dimensions)) {
+    throw new Error("Выберите исправный файл того же типа, что и «" + original.name + "».");
+  }
+  // Keep every scene/slot reference but do not reopen a stale folder path on reload.
+  await storeSlideSources(userId, itemId, [{ id: original.id, source: { file } }]);
+  return { ...asset, id: original.id };
+}
+
 async function readable(file: File) {
   if (!file.size) throw new Error("Empty source");
   await file.slice(0, 1).arrayBuffer();
