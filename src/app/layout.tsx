@@ -1,4 +1,8 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/onest";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource-variable/montserrat";
+// Keep the original typefaces available to saved video compositions.
 import "@fontsource-variable/golos-text";
 import "@fontsource/pt-serif/cyrillic-400.css";
 import "@fontsource/pt-serif/latin-400.css";

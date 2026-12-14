@@ -22,7 +22,7 @@ export const publicationStatusMeta = {
 } as const satisfies Record<PublicationStatus, StatusMeta>;
 
 export const statusToneClass: Record<StatusTone, string> = {
-  neutral: "bg-muted text-foreground",
-  success: "bg-success/10 text-success",
-  info: "bg-info/10 text-info",
+  neutral: "bg-neutral-surface text-neutral-foreground",
+  success: "bg-success-surface text-success-foreground",
+  info: "bg-info-surface text-info-foreground",
 };

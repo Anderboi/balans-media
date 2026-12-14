@@ -25,8 +25,8 @@ test("подписи и тона статусов соответствуют д�
 
 test("тона статусов используют только семантические токены", () => {
   assert.deepEqual(statusToneClass, {
-    neutral: "bg-muted text-foreground",
-    success: "bg-success/10 text-success",
-    info: "bg-info/10 text-info",
+    neutral: "bg-neutral-surface text-neutral-foreground",
+    success: "bg-success-surface text-success-foreground",
+    info: "bg-info-surface text-info-foreground",
   });
 });

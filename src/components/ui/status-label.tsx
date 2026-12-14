@@ -18,7 +18,7 @@ export function StatusLabel(props: StatusLabelProps) {
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 items-center rounded-control px-2 py-0.5 text-xs font-medium",
+        "inline-flex min-h-6 items-center rounded-status px-2 py-0.5 text-xs font-medium",
         statusToneClass[meta.tone],
         className,
       )}
