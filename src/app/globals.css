@@ -101,14 +101,6 @@
     var(--warning-foreground),
     var(--error-foreground)
   );
-  --sidebar: hsl(0 0% 98%);
-  --sidebar-foreground: hsl(240 5.3% 26.1%);
-  --sidebar-primary: hsl(240 5.9% 10%);
-  --sidebar-primary-foreground: hsl(0 0% 98%);
-  --sidebar-accent: hsl(240 4.8% 95.9%);
-  --sidebar-accent-foreground: hsl(240 5.9% 10%);
-  --sidebar-border: hsl(220 13% 91%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
 }
 
 @theme inline {
@@ -216,19 +208,6 @@ svg.lucide {
 .skip-link:focus {
   transform: none;
 }
-.workspace {
-  display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
-  min-height: 100vh;
-}
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  padding: var(--space-24) var(--space-16) var(--space-20);
-  border-right: 1px solid var(--border);
-  background: var(--card);
-}
 .brand {
   display: flex;
   align-items: center;
@@ -250,61 +229,6 @@ svg.lucide {
 }
 .brand-media {
   color: var(--muted-foreground);
-}
-.sidebar .brand {
-  margin-inline: var(--space-4);
-  white-space: normal;
-}
-.sidebar-toggle {
-  display: none;
-}
-.sidebar-panel {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-32);
-}
-.navigation {
-  display: grid;
-  gap: var(--space-4);
-}
-.navigation a {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  min-height: 44px;
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius);
-  font-size: 0.875rem;
-}
-.navigation a:hover {
-  background: var(--muted);
-}
-.navigation a[aria-current="page"] {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-weight: 500;
-}
-.sidebar-footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-8);
-  margin-top: auto;
-  padding: var(--space-16) var(--space-8) 0;
-  border-top: 1px solid var(--border);
-}
-.sidebar-footer strong,
-.sidebar-footer div span {
-  display: block;
-}
-.sidebar-footer strong {
-  font-size: 0.875rem;
-  font-weight: 550;
-}
-.sidebar-footer div span {
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
 }
 .workspace-avatar {
   display: grid;
@@ -1412,13 +1336,6 @@ body:has(.schedule-planning-dialog[open]) {
   justify-content: flex-end;
   margin-top: 20px;
 }
-.sidebar-footer .sign-out {
-  margin-inline-start: auto;
-}
-.sign-out button {
-  min-height: 44px;
-  padding-inline: var(--space-8);
-}
 .login-page {
   min-height: 100svh;
   display: grid;
@@ -1467,21 +1384,6 @@ body:has(.schedule-planning-dialog[open]) {
   height: 100%;
   opacity: 0;
   cursor: pointer;
-}
-.sidebar .theme-switcher {
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.sidebar .theme-switcher label {
-  flex: 1 0 auto;
-  width: auto;
-  min-width: 44px;
-  height: auto;
-  min-height: 44px;
-  align-content: center;
-  gap: var(--space-4);
-  font-size: 0.75rem;
-  line-height: 1.4;
 }
 .theme-switcher label:hover {
   color: var(--foreground);
@@ -2446,83 +2348,6 @@ video.montage-player {
   padding: 10px;
   background: var(--card);
   border: 1px solid var(--border);
-}
-
-@media (width < 980px) {
-  .workspace {
-    display: block;
-  }
-  .workspace-bar {
-    display: none;
-  }
-  .sidebar {
-    padding: var(--space-8) var(--space-16);
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .sidebar .brand {
-    margin-inline: 0;
-  }
-  .navigation a {
-    gap: var(--space-8);
-    padding-inline: var(--space-8);
-  }
-  .sidebar-footer {
-    margin-top: 0;
-    padding: var(--space-8) 0 0;
-  }
-}
-
-@media (768px <= width < 980px) {
-  .sidebar {
-    flex-flow: row wrap;
-    align-items: center;
-    gap: var(--space-8) var(--space-16);
-    padding-inline: var(--space-24);
-    reading-flow: flex-visual;
-  }
-  .sidebar .brand-row {
-    margin-inline-end: auto;
-  }
-  .sidebar-panel {
-    display: contents;
-  }
-  .sidebar .theme-switcher label {
-    padding-inline: var(--space-8);
-  }
-  .sidebar-footer {
-    padding: 0;
-    border: 0;
-  }
-  .navigation {
-    order: 1;
-    flex-basis: 100%;
-    display: flex;
-    flex-wrap: wrap;
-  }
-  .navigation a {
-    flex: 1 0 auto;
-    justify-content: center;
-  }
-}
-
-@media (width < 768px) {
-  .sidebar-toggle {
-    display: inline-flex;
-    padding-inline: var(--space-8);
-  }
-  .sidebar-panel {
-    gap: var(--space-12);
-  }
-  .sidebar:has(.sidebar-toggle[aria-expanded="false"]) .sidebar-panel {
-    display: none;
-  }
-  .sidebar-footer:not(:has(.sign-out)) {
-    display: none;
-  }
-  .navigation {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
-  }
 }
 
 @media (max-width: 979px) {
@@ -3652,341 +3477,6 @@ span.settings-chip {
   }
 }
 
-/* ==========================================
-   UX-04C.1 — Workspace Sidebar
-   21·11 Architectural Organic
-   ========================================== */
-
-.workspace-body {
-  min-width: 0;
-}
-
-.sidebar {
-  background: var(--background);
-  gap: var(--space-24);
-  padding: var(--space-24) var(--space-12);
-}
-
-.sidebar-panel {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-24);
-  min-width: 0;
-}
-
-.sidebar-navigation {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-24);
-  min-width: 0;
-}
-
-.sidebar-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
-  min-width: 0;
-}
-
-.sidebar-group-label {
-  padding-inline: var(--space-12);
-  color: var(--muted-foreground);
-  font-size: 0.75rem;
-  line-height: 1.4;
-  font-weight: 500;
-}
-
-.sidebar-group-items {
-  display: grid;
-  gap: var(--space-4);
-}
-
-.sidebar .navigation a {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: var(--space-12);
-  min-height: 44px;
-  padding: var(--space-8) var(--space-12);
-  border-radius: var(--radius-md);
-  font-size: 0.875rem;
-  font-weight: 400;
-  color: var(--foreground);
-  transition:
-    background-color var(--motion-fast) var(--ease-standard),
-    color var(--motion-fast) var(--ease-standard);
-}
-
-.sidebar .navigation a:hover {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
-.sidebar .navigation a[aria-current="page"],
-.sidebar .navigation a[aria-current="page"]:hover {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  font-weight: 500;
-}
-
-.sidebar .navigation a span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-/* Service area */
-
-.sidebar-bottom {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  margin-top: auto;
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--border);
-}
-
-.sidebar-appearance {
-  min-width: 0;
-}
-
-.sidebar-appearance summary {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  min-height: 44px;
-  padding: var(--space-8) var(--space-12);
-  color: var(--foreground);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  list-style: none;
-  font-size: 0.875rem;
-}
-
-.sidebar-appearance summary::-webkit-details-marker {
-  display: none;
-}
-
-.sidebar-appearance summary:hover {
-  background: var(--accent);
-  color: var(--accent-foreground);
-}
-
-.sidebar-appearance summary span {
-  flex: 1;
-}
-
-.appearance-chevron {
-  color: var(--muted-foreground);
-  transition: transform var(--motion-fast) var(--ease-standard);
-}
-
-.sidebar-appearance[open] .appearance-chevron {
-  transform: rotate(180deg);
-}
-
-.sidebar-theme-options {
-  padding: var(--space-4);
-}
-
-/* Account */
-
-.sidebar .sidebar-footer {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-4);
-  margin-top: var(--space-8);
-  padding: var(--space-12) 0 0;
-  border-top: 1px solid var(--border);
-}
-
-.sidebar-account {
-  display: flex;
-  align-items: center;
-  gap: var(--space-12);
-  padding: var(--space-8);
-}
-
-.sidebar-account .workspace-avatar {
-  flex-shrink: 0;
-  background: var(--muted);
-}
-
-.sidebar-account > div {
-  min-width: 0;
-}
-
-.sidebar-account strong {
-  font-weight: 500;
-}
-
-.sidebar .sidebar-footer .sign-out {
-  margin: 0;
-}
-
-.sidebar .sign-out button {
-  width: 100%;
-  justify-content: flex-start;
-  min-height: 44px;
-  gap: var(--space-12);
-  padding-inline: var(--space-12);
-}
-
-/* Desktop */
-
-@media (width >= 980px) {
-  .workspace {
-    grid-template-columns: 240px minmax(0, 1fr);
-  }
-
-  .sidebar {
-    position: sticky;
-    top: 0;
-    align-self: start;
-    height: 100vh;
-    height: 100dvh;
-    box-sizing: border-box;
-    overflow-y: auto;
-  }
-
-  .sidebar > .brand-row {
-    flex-shrink: 0;
-  }
-
-  .sidebar-panel {
-    min-height: 0;
-  }
-
-  .sidebar-navigation {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding: var(--space-4);
-  }
-
-  .sidebar-bottom {
-    flex-shrink: 0;
-  }
-}
-
-/* Short desktop viewport */
-
-@media (width >= 980px) and (height < 760px) {
-  .sidebar-panel {
-    flex: 1 0 auto;
-    min-height: auto;
-  }
-
-  .sidebar-navigation {
-    flex: none;
-    overflow: visible;
-  }
-}
-
-/* Tablet */
-
-@media (768px <= width < 980px) {
-  .sidebar {
-    position: static;
-    height: auto;
-    padding: var(--space-12) var(--space-24);
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-12);
-  }
-
-  .sidebar-panel {
-    display: flex;
-    gap: var(--space-12);
-  }
-
-  .sidebar-navigation {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: var(--space-4);
-    order: 0;
-  }
-
-  .sidebar-group,
-  .sidebar-group-items {
-    display: contents;
-  }
-
-  .sidebar-group-label {
-    display: none;
-  }
-
-  .sidebar .sidebar-navigation a {
-    flex: 1 0 auto;
-    justify-content: center;
-  }
-
-  .sidebar-bottom {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-8);
-  }
-
-  .sidebar .sidebar-footer {
-    flex-direction: row;
-    align-items: center;
-    margin: 0 0 0 auto;
-    padding: 0;
-    border: 0;
-  }
-}
-
-/* Mobile */
-
-@media (width < 768px) {
-  .sidebar {
-    position: static;
-    height: auto;
-    padding: var(--space-12) var(--space-16);
-    gap: var(--space-12);
-  }
-
-  .sidebar-panel {
-    gap: var(--space-16);
-  }
-
-  .sidebar-navigation {
-    gap: var(--space-16);
-  }
-
-  .sidebar-group-items {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
-  }
-
-  .sidebar-bottom {
-    margin-top: 0;
-  }
-}
-
-/* Accessibility */
-
-@media (prefers-reduced-motion: reduce) {
-  .sidebar .navigation a,
-  .appearance-chevron {
-    transition: none;
-  }
-}
-
-.dark {
-  --sidebar: hsl(240 5.9% 10%);
-  --sidebar-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-primary: hsl(224.3 76.3% 48%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(240 3.7% 15.9%);
-  --sidebar-accent-foreground: hsl(240 4.8% 95.9%);
-  --sidebar-border: hsl(240 3.7% 15.9%);
-  --sidebar-ring: hsl(217.2 91.2% 59.8%);
-}
-
 /* 21·11 — shadcn Sidebar integration */
 
 :root,
@@ -4364,7 +3854,6 @@ span.settings-chip {
   font-weight: 500;
 }
 
-
 /* ==========================================
    UX-04C.3 — Studio Navigation
    21·11 Architectural Organic
@@ -4384,13 +3873,10 @@ span.settings-chip {
   margin-inline-start: auto;
   color: var(--muted-foreground);
 
-  transition:
-    transform var(--motion-fast)
-    var(--ease-standard);
+  transition: transform var(--motion-fast) var(--ease-standard);
 }
 
-.media-studio-trigger[data-state="open"]
-.media-studio-chevron {
+.media-studio-trigger[data-state="open"] .media-studio-chevron {
   transform: rotate(180deg);
 }
 
@@ -4420,9 +3906,7 @@ span.settings-chip {
   font-weight: 400;
   color: var(--foreground);
 
-  transition:
-    background-color var(--motion-fast)
-    var(--ease-standard);
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .media-studio-sub-item:hover {
@@ -4485,9 +3969,7 @@ span.settings-chip {
   color: var(--foreground);
   font-size: 0.875rem;
 
-  transition:
-    background-color var(--motion-fast)
-    var(--ease-standard);
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .media-studio-popover-item:hover {
@@ -4519,7 +4001,6 @@ span.settings-chip {
     transition: none;
   }
 }
-
 
 /* ==========================================
    UX-04C.4 — Quick Create
@@ -4553,8 +4034,7 @@ span.settings-chip {
   flex: 1;
 }
 
-.media-quick-create-trigger >
-.media-quick-create-chevron {
+.media-quick-create-trigger > .media-quick-create-chevron {
   width: 16px !important;
   height: 16px !important;
   margin-inline-start: auto;
@@ -4613,9 +4093,7 @@ span.settings-chip {
 
   cursor: pointer;
 
-  transition:
-    background-color var(--motion-fast)
-    var(--ease-standard);
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 
 .media-quick-create-action:hover {
@@ -4659,7 +4137,7 @@ span.settings-chip {
 
 @media (width >= 768px) {
   [data-state="collapsed"][data-collapsible="icon"]
-  .media-quick-create-chevron {
+    .media-quick-create-chevron {
     display: none;
   }
 }
@@ -4671,4 +4149,3 @@ span.settings-chip {
     transition: none;
   }
 }
-
