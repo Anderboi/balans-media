@@ -1,3 +1,4 @@
+import type { SourceProblem } from "./source-recovery";
 import { readSlideFile, storeSlideSources, type SlideSource } from "../carousel-files";
 import { openRootFile, relativeFilePath, resolveMediaRoot } from "../media-root";
 import type { VideoAsset } from "./model";
@@ -107,14 +108,37 @@ export async function importVideoAssets(userId: string, itemId: string, role: As
   return entries;
 }
 
-export async function restoreVideoAssets(userId: string, itemId: string, assets: VideoAsset[]) {
+async function readable(file: File) {
+  if (!file.size) throw new Error("Empty source");
+  await file.slice(0, 1).arrayBuffer();
+  return file;
+}
+
+export async function restoreVideoAssets(userId: string, itemId: string, assets: VideoAsset[],
+  diagnose?: (issues: Record<string, SourceProblem>) => void) {
   const root = assets.some((asset) => asset.relativePath) ? await resolveMediaRoot(userId, "read").catch(() => null) : null;
   const found: Record<string, File> = {};
-  await Promise.all(assets.map(async (asset) => {
-    const folderFile = root && asset.relativePath
-      ? await openRootFile(root, asset.relativePath).catch(() => undefined) : undefined;
-    const file = folderFile ?? await readSlideFile(userId, itemId, asset.id).catch(() => undefined);
-    if (file) found[asset.id] = file;
+  const problems: Record<string, SourceProblem> = {};
+  await Promise.all(assets.map(async ({ id, relativePath }) => {
+    let issue: SourceProblem = relativePath ? "folder" : "copy";
+    if (root && relativePath) {
+      try {
+        found[id] = await readable(await openRootFile(root, relativePath));
+        return;
+      } catch (error) {
+        issue = error instanceof DOMException && error.name === "NotFoundError" ? "path" : "unreadable";
+      }
+    }
+    try {
+      const file = await readSlideFile(userId, itemId, id);
+      if (file) {
+        issue = "unreadable";
+        found[id] = await readable(file);
+        return;
+      }
+    } catch { if (issue !== "unreadable") issue = "storage"; }
+    problems[id] = issue;
   }));
+  diagnose?.(problems);
   return found;
 }

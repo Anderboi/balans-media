@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { MaterialsInputs, type MaterialsSlot } from "@/components/studio/materials-inputs";
 import { EditorialBrandingInputs, EditorialInputs, editorialAssetFields, SecondsField, setEditorialMedia, type EditorialSlot } from "@/components/studio/editorial-inputs";
 import { InteriorInputs, type InteriorSlot } from "@/components/studio/interior-inputs";
+import { SourceRecovery } from "./source-recovery";
+import type { SourceProblem } from "@/lib/video/source-recovery";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { MontageThumbnail } from "@/components/studio/montage-thumbnail";
 import { EditorSaveStatus } from "@/components/studio/editor-save-status";
@@ -115,6 +117,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const [output, setOutput] = useState(outputPath);
   const [selected, setSelected] = useState<string | undefined>(project.scenes[0]?.id);
   const [files, setFiles] = useState<FileMap>({});
+  const [sourceIssues, setSourceIssues] = useState<Record<string, SourceProblem>>({});
+  const [recoveryMessage, setRecoveryMessage] = useState("");
   const [restoring, setRestoring] = useState(true);
   const [draftCandidate, setDraftCandidate] = useState<LocalDraft<VideoProject>>();
   const [assembly, setAssembly] = useState<Assembly>();
@@ -181,7 +185,15 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
   const active = draft.scenes.find((scene) => scene.id === selected);
   const activeAsset = draft.assets.find((asset) => asset.id === active?.assetId);
   const missing = assembly && urls && !restoring ? missingAssets(assembly.plan, urls) : [];
-  const missingDetails = assembly && urls && !restoring ? describeMissingSources(assembly.plan, urls, draft.assets) : [];
+  const sourcePlan = useMemo(() => {
+    if (assembly?.project === draft) return assembly.plan;
+    if (!draft.assets.some(({ id }) => !files[id])) return;
+    const parsed = videoProjectSchema.safeParse(draft);
+    if (parsed.success) return template.build(parsed.data);
+  }, [draft, assembly, files, template]);
+  const missingDetails = sourcePlan ? describeMissingSources(sourcePlan, files, draft.assets) : [];
+  const recoveryAssets = sourcePlan ? missingDetails : withoutUnusedAssets(draft).assets
+    .filter(({ id }) => !files[id]).map((asset) => ({ ...asset, status: "unavailable" as const, references: [], action: "" }));
   const preview = assembly && urls && !restoring && !missing.length && !assembly.plan.issues.some(({ level }) => level === "error") ? assembly.plan : null;
   const draftIdentity = useMemo(() => ({
     userId, workspaceId: workspaceId ?? "personal", kind: "montage" as const, id: itemId,
@@ -213,7 +225,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
 
   useEffect(() => {
     let live = true;
-    void restoreVideoAssets(userId, itemId, project.assets).then((found) => {
+    void restoreVideoAssets(userId, itemId, project.assets, (issues) => { if (live) setSourceIssues(issues); }).then((found) => {
       if (live) setFiles((current) => ({ ...found, ...current }));
     }).catch(() => undefined).finally(() => {
       if (live) setRestoring(false);
@@ -244,7 +256,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     if (candidate.data.assets.length) {
       setRestoring(true);
       try {
-        const found = await restoreVideoAssets(userId, itemId, candidate.data.assets);
+        const found = await restoreVideoAssets(userId, itemId, candidate.data.assets, setSourceIssues);
         if (Object.keys(found).length) setFiles((current) => ({ ...found, ...current }));
       } finally {
         setRestoring(false);
@@ -451,7 +463,7 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     changeRhythm({ ...rhythmSettings, syncOffsetMs: clamped });
   }
 
-  async function assemble() {
+  async function assemble(recovered: FileMap = {}) {
     setNotice(undefined);
     const validation = videoProjectSchema.safeParse(draft);
     if (!validation.success) {
@@ -461,9 +473,9 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
       return;
     }
     const plan = template.build(validation.data);
-    const absent = missingAssets(plan, urls ?? {});
+    const absent = missingAssets(plan, { ...files, ...recovered });
     if (absent.length) {
-      const found = await restoreVideoAssets(userId, itemId, draft.assets.filter(({ id }) => absent.includes(id)));
+      const found = await restoreVideoAssets(userId, itemId, draft.assets.filter(({ id }) => absent.includes(id)), setSourceIssues);
       if (Object.keys(found).length) setFiles((current) => ({ ...found, ...current }));
     }
     setAssembly({ project: draft, plan: interior ? await prepareInteriorTypography(plan) : editorial ? await prepareEditorialTypography(plan) : plan });
@@ -535,6 +547,21 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
     <EditorSaveStatus status={autosave.status} message={autosave.message} />
     {draftCandidate && <LocalDraftBanner savedAt={draftCandidate.savedAt} draftRevision={draftCandidate.revision}
       serverRevision={storedRevision} busy={working} onRestore={restoreDraft} onDiscard={discardDraft} />}
+    {recoveryMessage && <p role="status" className="my-2 text-sm">{recoveryMessage}</p>}
+    {!restoring && <SourceRecovery userId={userId} itemId={itemId} assets={draft.assets}
+      sources={recoveryAssets} issues={sourceIssues} disabled={working || !!draftCandidate}
+      onRetry={() => void perform(async () => {
+        setRecoveryMessage("");
+        const absent = draft.assets.filter(({ id }) => !files[id]);
+        const found = await restoreVideoAssets(userId, itemId, absent, setSourceIssues);
+        setFiles((current) => ({ ...found, ...current }));
+        setRecoveryMessage("Проверка завершена. Найдено файлов: " + Object.keys(found).length + ".");
+      })}
+      onRestore={(found, message) => {
+        setFiles((current) => ({ ...found, ...current }));
+        setRecoveryMessage(message);
+        if (sourcePlan && !missingAssets(sourcePlan, { ...files, ...found }).length) void perform(() => assemble(found));
+      }} />}
     {libraryMode && <MediaDialog userId={userId} accept={videoAccept(libraryMode.role)}
       multiple={multipleSources(libraryMode)} close={() => pick(undefined)}
       onComputer={() => pickComputer(libraryMode)}
@@ -595,8 +622,8 @@ export function VideoMontage({ userId, workspaceId, itemId, title, revision, pro
           style={{ width: `min(100%, ${56 * preview.width / preview.height}vh)` }} />}
         {!assembly && <p className="studio-empty">Соберите монтаж, чтобы увидеть ролик.</p>}
         {assembly && assembly.project !== draft && <p className="muted">Обновите монтаж для предпросмотра новых настроек.</p>}
-        <SourcesStatus restoring={restoring} allAvailable={Boolean(preview)} />
-        {!restoring && <MissingSources sources={missingDetails} />}
+        <SourcesStatus restoring={restoring} allAvailable={Boolean(preview && assembly?.project === draft)} />
+        {!restoring && <MissingSources sources={missingDetails.filter((source) => !draft.assets.some(({ id }) => id === source.id))} />}
         {assembly?.plan.issues.map((issue, index) => <p key={index} className={issue.level === "error" ? "form-error" : "muted"}>{issue.message}</p>)}
         <div className="studio-actions montage-controls">
           <Button disabled={working || restoring} onClick={() => perform(assemble)}>{assembly ? "Обновить монтаж" : "Собрать видео"}</Button>

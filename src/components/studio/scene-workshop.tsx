@@ -15,6 +15,8 @@ import { importVideoAssets, inspectVideoAsset, restoreVideoAssets, videoAccept }
 import { compileSceneTimeline } from "@/lib/video/scene-plan";
 import { demoAssets, demoScene, demoUrls } from "@/lib/video/scene-demo";
 import { describeMissingSources, missingAssets, type EditPlan } from "@/lib/video/edit-plan";
+import { SourceRecovery } from "./source-recovery";
+import type { SourceProblem } from "@/lib/video/source-recovery";
 import { MissingSources, SourcesStatus } from "@/components/studio/missing-sources";
 import { readLocalDraft, removeLocalDraft, type LocalDraft } from "@/lib/video/local-draft";
 import type { VideoAsset, VideoProject } from "@/lib/video/model";
@@ -55,6 +57,8 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
   const [hasRecord, setHasRecord] = useState(Boolean(template?.record));
   const [assets, setAssets] = useState<VideoAsset[]>(template ? demoAssets : video?.project.assets ?? []);
   const [urls, setUrls] = useState<Record<string, string>>(template ? demoUrls : {});
+  const [sourceIssues, setSourceIssues] = useState<Record<string, SourceProblem>>({});
+  const [recoveryMessage, setRecoveryMessage] = useState("");
   const [restoring, setRestoring] = useState(Boolean(video));
   const [draftCandidate, setDraftCandidate] = useState<LocalDraft<DraftValue>>();
   const [prepared, setPrepared] = useState<{ source: EditPlan; plan: EditPlan }>();
@@ -122,7 +126,7 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     if (!video) return;
     let active = true;
     const owned = ownedUrls.current;
-    void restoreVideoAssets(userId, video.itemId, video.project.assets).then((files) => {
+    void restoreVideoAssets(userId, video.itemId, video.project.assets, (issues) => { if (active) setSourceIssues(issues); }).then((files) => {
       if (!active) return;
       const restored = Object.fromEntries(Object.entries(files).map(([id, file]) => {
         const url = URL.createObjectURL(file);
@@ -240,13 +244,8 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
       setAssets(candidate.data.assets);
       setRestoring(true);
       try {
-        const found = await restoreVideoAssets(userId, video.itemId, candidate.data.assets);
-        const restored = Object.fromEntries(Object.entries(found).map(([id, file]) => {
-          const url = URL.createObjectURL(file);
-          ownedUrls.current.add(url);
-          return [id, url];
-        }));
-        setUrls((current) => ({ ...restored, ...current }));
+        const found = await restoreVideoAssets(userId, video.itemId, candidate.data.assets, setSourceIssues);
+        acceptSources(found, "");
       } finally {
         setRestoring(false);
       }
@@ -279,10 +278,30 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
     } finally { renderController.current = null; }
   }
 
+  function acceptSources(found: Record<string, File>, message: string) {
+    const restored = Object.fromEntries(Object.entries(found).map(([id, file]) => {
+      const url = URL.createObjectURL(file);
+      ownedUrls.current.add(url);
+      return [id, url];
+    }));
+    setUrls((current) => ({ ...restored, ...current }));
+    setRecoveryMessage(message);
+  }
+
   const selectable = (Object.keys(layouts) as LayoutId[]).filter((id) => allowed("layout", id, layouts[id].version));
   const addLayout = selectable.includes(availableLayout) ? availableLayout : selectable[0];
   return <>
     {video && <WorkspaceFolderControl folder={folder} />}
+    {recoveryMessage && <p role="status" className="my-2 text-sm">{recoveryMessage}</p>}
+    {video && !restoring && <SourceRecovery userId={userId} itemId={video.itemId} assets={assets}
+      sources={missingDetails} issues={sourceIssues} disabled={busy || !!draftCandidate} onRestore={acceptSources}
+      onRetry={async () => {
+        setRestoring(true);
+        try {
+          const found = await restoreVideoAssets(userId, video.itemId, assets.filter(({ id }) => !urls[id]), setSourceIssues);
+          acceptSources(found, "Проверка завершена. Найдено файлов: " + Object.keys(found).length + ".");
+        } finally { setRestoring(false); }
+      }} />}
     <EditorSaveStatus status={autosave.status} message={autosave.message} />
     {draftCandidate && <LocalDraftBanner savedAt={draftCandidate.savedAt} draftRevision={draftCandidate.revision}
       serverRevision={version ?? 0} busy={busy} onRestore={restoreDraft} onDiscard={discardDraft} />}
@@ -320,7 +339,7 @@ export function SceneWorkshop({ userId, workspaceId, template, video }: {
           : <p className={styles.placeholder}>{restoring ? "Исходники восстанавливаются…" : video ? "Заполните обязательные слоты" : "Добавьте сцену для предпросмотра"}</p>}
         {(video || scenes.length > 0) && plan?.issues.map(({ message }, i) => <p key={i} className="muted">{message}</p>)}
         <SourcesStatus restoring={restoring} allAvailable={Boolean(video) && Boolean(ready)} />
-        {!restoring && video && missing.length > 0 && <MissingSources sources={missingDetails} />}
+        {!restoring && video && missing.length > 0 && <MissingSources sources={missingDetails.filter((source) => !assets.some(({ id }) => id === source.id))} />}
         <div className={styles.controls}>
           <Button disabled={busy || autosave.saving || Boolean(draftCandidate) || !scenes.length || blockers.length > 0 || Boolean(template && !title.trim())} onClick={() => void perform(save)}>
             {template ? "Сохранить шаблон" : "Сохранить проект"}
