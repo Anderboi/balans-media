@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Archive, ArrowUpRight, CalendarDays, ChevronDown, CircleHelp, Clapperboard,
+  Archive, ArrowUpRight, CalendarDays, ChevronDown, ChevronUp, CircleHelp, Clapperboard,
   Images, Lightbulb, LogOut, Plus, Settings, Sun, type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -40,34 +40,62 @@ function subscribeDate(onChange: () => void) {
 }
 
 function Sidebar({ section, signedIn }: { section: Section; signedIn: boolean }) {
+  const [expanded, setExpanded] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const Chevron = expanded ? ChevronUp : ChevronDown;
+
+  useEffect(() => {
+    const mobile = window.matchMedia("(width < 768px)");
+    const collapse = () => setExpanded(false);
+    mobile.addEventListener("change", collapse);
+    return () => mobile.removeEventListener("change", collapse);
+  }, []);
+
+  function closeMenu() {
+    if (!expanded) return;
+    setExpanded(false);
+    toggle.current?.focus();
+  }
+
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" onKeyDown={(event) => {
+      if (event.key === "Escape") closeMenu();
+    }}>
       <div className="brand-row">
-        <Link className="brand" href="/">
+        <Link className="brand" href="/" onNavigate={closeMenu}>
           <span className="brand-mark" aria-hidden="true">B</span>
           <span>Balans <span className="brand-media">Media</span></span>
         </Link>
-        <ThemeSwitcher />
+        <Button ref={toggle} className="sidebar-toggle" variant="ghost" aria-expanded={expanded}
+          aria-controls="workspace-menu" onClick={() => setExpanded(!expanded)}>
+          Меню <Chevron aria-hidden="true" size={16} strokeWidth={1.75} />
+        </Button>
       </div>
-      <nav aria-label="Разделы Balans Media" className="navigation">
-        {(Object.keys(sections) as Section[]).map((key) => {
-          const Icon = icons[key];
-          return (
-            <Link key={key} href={sections[key].href} aria-current={section === key ? "page" : undefined}>
-              <Icon size={18} />
-              {sections[key].label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="sidebar-footer">
-        <span className="workspace-avatar" aria-hidden="true">B</span>
-        <div><strong>Balans</strong><span>Личное пространство</span></div>
-        {signedIn && (
-          <form className="sign-out" action={signOut}>
-            <Button variant="ghost" type="submit" aria-label="Выйти" title="Выйти"><LogOut size={17} /></Button>
-          </form>
-        )}
+      <div id="workspace-menu" className="sidebar-panel">
+        <ThemeSwitcher showLabels />
+        <nav aria-label="Разделы Balans Media" className="navigation">
+          {(Object.keys(sections) as Section[]).map((key) => {
+            const Icon = icons[key];
+            return (
+              <Link key={key} href={sections[key].href} onNavigate={closeMenu}
+                aria-current={section === key ? "page" : undefined}>
+                <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
+                {sections[key].label}
+              </Link>
+            );
+          })}
+        </nav>
+        <div className="sidebar-footer">
+          <span className="workspace-avatar" aria-hidden="true">B</span>
+          <div><strong>Balans</strong><span>Личное пространство</span></div>
+          {signedIn && (
+            <form className="sign-out" action={signOut}>
+              <Button variant="ghost" type="submit">
+                <LogOut aria-hidden="true" size={20} strokeWidth={1.75} /> Выйти
+              </Button>
+            </form>
+          )}
+        </div>
       </div>
     </aside>
   );
