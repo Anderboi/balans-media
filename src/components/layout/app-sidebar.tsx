@@ -9,9 +9,12 @@ import {
   LogOut,
   Settings,
   Sun,
+  PanelLeftClose,
+  PanelLeftOpen,
+  X,
   type LucideIcon,
 } from "lucide-react";
-
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { StudioSidebarMenu } from "./studio-sidebar-menu";
 import type { StudioSection } from "@/lib/studio-navigation";
@@ -79,7 +82,18 @@ export function AppSidebar({
   signedIn,
   studioSection,
 }: AppSidebarProps) {
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { open, openMobile, isMobile, setOpenMobile, toggleSidebar } =
+    useSidebar();
+
+  const compact = !isMobile && !open;
+
+  const ToggleIcon = isMobile ? X : compact ? PanelLeftOpen : PanelLeftClose;
+
+  const toggleLabel = isMobile
+    ? "Закрыть меню"
+    : compact
+      ? "Развернуть боковую панель"
+      : "Свернуть боковую панель";
 
   function closeMobile() {
     if (isMobile) {
@@ -146,10 +160,29 @@ export function AppSidebar({
             </span>
           </Link>
 
-          {isMobile && (
-            <SidebarTrigger aria-label="Закрыть меню" title="Закрыть меню" />
-          )}
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            className="media-sidebar-brand-toggle"
+            aria-label={toggleLabel}
+            aria-expanded={isMobile ? openMobile : open}
+            title={toggleLabel}
+            onClick={toggleSidebar}
+          >
+            <span className="brand-mark media-toggle-brand" aria-hidden="true">
+              B
+            </span>
+
+            <ToggleIcon
+              size={20}
+              strokeWidth={1.75}
+              aria-hidden="true"
+              className="media-toggle-icon"
+            />
+          </Button>
         </div>
+
         <QuickCreateMenu signedIn={signedIn} />
       </SidebarHeader>
 

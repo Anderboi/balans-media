@@ -3,7 +3,8 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 
 import { AppSidebar } from "./app-sidebar";
-
+import Link from "next/link";
+import { ChevronRight } from "lucide-react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { studioNavigation, type StudioSection } from "@/lib/studio-navigation";
 import { sections, type Section } from "@/lib/sections";
@@ -60,7 +61,23 @@ export function WorkspaceShell({
   children,
 }: WorkspaceShellProps) {
   const open = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const breadcrumbs = [
+    {
+      label: "Рабочее пространство",
+      href: "/",
+    },
+    {
+      label: sections[section].label,
+      href: sections[section].href,
+    },
+  ];
 
+  if (section === "studio" && studioSection) {
+    breadcrumbs.push({
+      label: studioNavigation[studioSection].label,
+      href: studioNavigation[studioSection].href,
+    });
+  }
   return (
     <SidebarProvider
       open={open}
@@ -80,30 +97,37 @@ export function WorkspaceShell({
       <div className="workspace-body">
         <header className="workspace-bar">
           <SidebarTrigger
-            aria-label="Переключить боковую панель"
-            title="Переключить боковую панель"
+            className="workspace-mobile-trigger"
+            aria-label="Открыть меню"
+            title="Открыть меню"
           />
 
-          <div className="workspace-header-divider" aria-hidden="true" />
+          <nav className="workspace-breadcrumbs" aria-label="Хлебные крошки">
+            <ol>
+              {breadcrumbs.map((item, index) => {
+                const current = index === breadcrumbs.length - 1;
 
-          <div className="workspace-breadcrumbs">
-            <span>Рабочее пространство</span>
+                return (
+                  <li key={index}>
+                    {index > 0 && (
+                      <ChevronRight
+                        size={14}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                        className="breadcrumb-separator"
+                      />
+                    )}
 
-            <span className="crumb-divider" aria-hidden="true">
-              /
-            </span>
-
-            <span>{sections[section].label}</span>
-            {section === "studio" && studioSection && (
-              <>
-                <span className="crumb-divider" aria-hidden="true">
-                  /
-                </span>
-
-                <span>{studioNavigation[studioSection].label}</span>
-              </>
-            )}
-          </div>
+                    {current ? (
+                      <span aria-current="page">{item.label}</span>
+                    ) : (
+                      <Link href={item.href}>{item.label}</Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
         </header>
 
         <main
