@@ -17,6 +17,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { IdeaDraft } from "@/components/idea-capture";
 import { IdeaBoard } from "@/components/idea-board";
 import { IdeaDialog } from "@/components/idea-dialog";
 import { ImportIdeas } from "@/components/import-ideas";
@@ -166,6 +167,7 @@ export function Workspace({
   const removeDialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const removingNow = useRef(false);
+  const [draft, setDraft] = useState<IdeaDraft>();
   const [editing, setEditing] = useState<Idea>();
   const [removing, setRemoving] = useState<Idea>();
   const [removeBusy, setRemoveBusy] = useState(false);
@@ -207,7 +209,8 @@ export function Workspace({
     }
   }
 
-  function openIdea(idea?: Idea) {
+  function openIdea(idea?: Idea, capture?: IdeaDraft) {
+    setDraft(capture);
     setEditing(idea);
     if (announcement.current) announcement.current.textContent = "";
     dialogRef.current?.showModal();
@@ -272,7 +275,7 @@ export function Workspace({
       wide={wide}
       studioSection={studioSection}
     >
-      <div className="page-heading">
+      {(section !== "ideas" || failed) && <div className="page-heading">
         <div>
           {section === "today" && (
             <p className="date-line">
@@ -299,7 +302,7 @@ export function Workspace({
           </Button>
         )}
         {pageAction}
-      </div>
+      </div>}
       {section === "today" && (
         <TodayDesk
           key={releases?.date}
@@ -330,40 +333,34 @@ export function Workspace({
         </TodayDesk>
       )}
       {section === "ideas" && (
-        <section className="work-section" aria-label="Сохранённые идеи">
-          <p className="local-notice">
-            {cloud
-              ? "Заметки и избранное синхронизируются. Фото и видео доступны в браузере, где вы их добавили."
-              : "Идеи хранятся в этом браузере."}
-          </p>
-          {cloud && cloudIds && !failed && (
-            <ImportIdeas
-              userId={cloud.userId}
-              candidates={localIdeas.filter((idea) => !cloudIds.has(idea.id))}
-            />
-          )}
-          {cloud && localFailed && (
-            <p className="form-error" role="status">
-              Не удалось прочитать локальные идеи для импорта.
-            </p>
-          )}
+        <section aria-label="Сохранённые идеи">
           {failed ? (
             <EmptyRow icon={CircleHelp}>
               Не удалось прочитать сохранённые идеи.
             </EmptyRow>
-          ) : ideas.length ? (
+          ) : (
             <IdeaBoard
+              heading={heading}
               categories={cloud?.settings?.categories}
               zone={cloud?.settings?.zone}
               ideas={ideas}
               user={cloud?.userId}
+              expand={(capture) => openIdea(undefined, capture)}
               edit={openIdea}
               remove={askToRemove}
-            />
-          ) : (
-            <EmptyRow icon={Lightbulb}>
-              Добавьте первую идею, чтобы вернуться к ней позже.
-            </EmptyRow>
+            >
+              {cloud && cloudIds && (
+                <ImportIdeas
+                  userId={cloud.userId}
+                  candidates={localIdeas.filter((idea) => !cloudIds.has(idea.id))}
+                />
+              )}
+              {cloud && localFailed && (
+                <p className="form-error" role="status">
+                  Не удалось прочитать локальные идеи для импорта.
+                </p>
+              )}
+            </IdeaBoard>
           )}
         </section>
       )}
@@ -398,7 +395,11 @@ export function Workspace({
           dialogRef={dialogRef}
           cloudUserId={cloud?.userId}
           editing={editing}
-          onClose={() => setEditing(undefined)}
+          draft={draft}
+          onClose={() => {
+            setEditing(undefined);
+            setDraft(undefined);
+          }}
           onSaved={() => {
             if (cloud) router.refresh();
             if (announcement.current)

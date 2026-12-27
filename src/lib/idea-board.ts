@@ -20,6 +20,13 @@ export function tagsIn(note: string) {
   return tags;
 }
 
+// Categories are already shown above the title. Keep hashtags that are part of a sentence.
+export function ideaExcerpt(note: string) {
+  const words = note.trim().split(/\s+/);
+  while (words.length && /^#[^\s#]+$/.test(words[words.length - 1])) words.pop();
+  return words.join(" ");
+}
+
 export function toggleTag(note: string, name: string) {
   const key = tagKey(name);
   if (!tagsIn(note).has(key)) return [note, categoryTag(name)].filter(Boolean).join(" ");
@@ -34,10 +41,23 @@ export function ideaCategories(ideas: Idea[], configured: string[]) {
   return [...labels].sort((a, b) => a[1].localeCompare(b[1], "ru"));
 }
 
-export function filterIdeas(ideas: Idea[], search: string, category: string, favorites: boolean, visual: boolean) {
+export type IdeaSort = "newest" | "oldest" | "title";
+export type IdeaStage = "all" | "unlinked" | "linked";
+
+export function sortIdeas(ideas: Idea[], order: IdeaSort) {
+  return [...ideas].sort((first, second) => {
+    const newest = second.createdAt.localeCompare(first.createdAt) || second.id.localeCompare(first.id);
+    if (order === "title") return first.title.localeCompare(second.title, "ru", { numeric: true }) || newest;
+    return order === "oldest" ? -newest : newest;
+  });
+}
+
+export function filterIdeas(ideas: Idea[], search: string, category: string, favorites: boolean, visual: boolean, stage: IdeaStage = "all") {
   const terms = normalize(search).trim().split(/\s+/);
   return ideas.filter((idea) => {
     if (favorites && !idea.favorite || visual && !idea.mediaIds?.length) return false;
+    const linked = Boolean(idea.materials?.length);
+    if (stage === "linked" && !linked || stage === "unlinked" && linked) return false;
     const tags = tagsIn(idea.note);
     if (category === "none" ? tags.size > 0 : category && !tags.has(category)) return false;
     const text = normalize([idea.title, idea.note, ...tags.values()].join(" "));

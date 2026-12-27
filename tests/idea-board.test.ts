@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { filterIdeas, ideaCategories, tagsIn, toggleTag } from "../src/lib/idea-board.ts";
+import { filterIdeas, ideaExcerpt, ideaCategories, sortIdeas, tagsIn, toggleTag } from "../src/lib/idea-board.ts";
 import { changeStoredIdea, importIdeasSchema, prependIdea, readIdeas } from "../src/lib/ideas.ts";
 
 const image = crypto.randomUUID();
@@ -21,6 +21,20 @@ test("Поиск учитывает имя, текст, регистр, ё и н
   assert.deepEqual(filterIdeas(ideas, "", "#мой_дом", true, false), []);
 });
 
+test("Можно отсортировать идеи по дате и названию и найти только ещё не использованные", () => {
+  const linked = { ...ideas[0], title: "Ванная", createdAt: "2026-12-16T09:00:00.000Z",
+    materials: [{ id: crypto.randomUUID(), title: "Заметка", format: "article" as const }] };
+  const unused = { ...ideas[1], title: "Кухня", createdAt: "2026-12-15T09:00:00.000Z" };
+  const input = [unused, linked];
+  assert.deepEqual(sortIdeas(input, "newest"), [linked, unused]);
+  assert.deepEqual(sortIdeas(input, "oldest"), [unused, linked]);
+  assert.deepEqual(sortIdeas(input, "title"), [linked, unused]);
+  assert.deepEqual(input, [unused, linked]);
+  assert.deepEqual(filterIdeas(input, "", "", false, false, "unlinked"), [unused]);
+  assert.deepEqual(filterIdeas(input, "ван", "", false, false, "linked"), [linked]);
+  assert.deepEqual(filterIdeas(input, "кух", "", false, false, "linked"), []);
+});
+
 test("Избранное не меняет файлы, при конфликте локальная запись защищена", () => {
   const [idea] = ideas;
   const updated = changeStoredIdea(raw, idea, { title: idea.title, note: idea.note, favorite: false });
@@ -33,4 +47,11 @@ test("Импорт сохраняет ID, отклоняет дубликаты 
   for (const mediaIds of [[image, image], ["invalid"], Array.from({ length: 9 }, () => crypto.randomUUID())]) {
     assert.equal(importIdeasSchema.safeParse([{ ...ideas[0], mediaIds }]).success, false);
   }
+});
+
+test("Карточка скрывает завершающие теги и сохраняет текст заметки и ссылки", () => {
+  assert.equal(ideaExcerpt("Свет у окна\n#Свет #Мой_дом"), "Свет у окна");
+  assert.equal(ideaExcerpt("Сравнить #дуб и ясень https://example.org/#ref"), "Сравнить #дуб и ясень https://example.org/#ref");
+  assert.equal(ideaExcerpt("#Свет"), "");
+  assert.equal(ideaExcerpt(""), "");
 });

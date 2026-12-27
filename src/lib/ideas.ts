@@ -1,3 +1,4 @@
+import type { StudioItemSummary } from "./studio.ts";
 import { referenceLimit } from "./idea-board.ts";
 import { z } from "zod";
 
@@ -17,7 +18,10 @@ const ideasSchema = z.array(ideaSchema);
 export const importBatchSize = 25;
 export const importIdeasSchema = ideasSchema.min(1).max(importBatchSize);
 
-export type Idea = z.infer<typeof ideaSchema> & { revision?: number };
+export type Idea = z.infer<typeof ideaSchema> & {
+  revision?: number;
+  materials?: Pick<StudioItemSummary, "id" | "title" | "format">[];
+};
 export type IdeaInput = z.input<typeof ideaFormSchema>;
 
 export function readIdeas(raw: string | null): Idea[] {

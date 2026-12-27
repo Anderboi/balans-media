@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ImageOff, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImageOff, Images, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { getLocalMedia, type LocalMedia } from "@/lib/media-library";
 import { MediaPreview } from "./media-library";
@@ -37,7 +37,7 @@ export function IdeaReferences({ user, ids, pending, detach, disabled }: {
       <button type="button" aria-label={"Открыть референс " + (i + 1)} disabled={disabled}
         onClick={() => { setIndex(i); dialog.current?.showModal(); }}>
         <Reference id={id} user={user} pending={pending?.find((item) => item.id === id)} />
-        {!detach && ids.length > 1 && <span className="media-badge">1 / {ids.length}</span>}
+        {!detach && ids.length > 1 && <span className="idea-photo-count"><Images size={14} strokeWidth={1.75} aria-hidden />{ids.length}</span>}
       </button>
       {detach && <IconButton label={"Открепить референс " + (i + 1)} disabled={disabled} icon={X} onClick={() => detach(id)} />}
     </div>)}

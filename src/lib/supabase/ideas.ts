@@ -4,7 +4,7 @@ import type { Idea } from "@/lib/ideas";
 import type { createSupabase } from "./server";
 
 type Client = NonNullable<Awaited<ReturnType<typeof createSupabase>>>;
-type IdeaRow = { favorite?: boolean; media_ids?: string[]; id: string; title: string; note: string; created_at: string; revision: number; deleted_at: string | null };
+type IdeaRow = { materials?: Idea["materials"]; favorite?: boolean; media_ids?: string[]; id: string; title: string; note: string; created_at: string; revision: number; deleted_at: string | null };
 
 export async function findWorkspace(supabase: Client, userId: string) {
   const { data, error } = await supabase.from("workspaces").select("id").eq("owner_id", userId).maybeSingle<{ id: string }>();
@@ -25,7 +25,7 @@ export async function ensureWorkspace(supabase: Client, userId: string) {
 
 function toIdea(row: IdeaRow) {
   return { id: row.id, title: row.title, note: row.note, createdAt: new Date(row.created_at).toISOString(),
-    favorite: row.favorite, mediaIds: row.media_ids, revision: row.revision, deleted: Boolean(row.deleted_at) };
+    materials: row.materials, favorite: row.favorite, mediaIds: row.media_ids, revision: row.revision, deleted: Boolean(row.deleted_at) };
 }
 
 export async function listCloudIdeas(supabase: Client, userId: string, recentOnly: boolean) {
@@ -33,7 +33,7 @@ export async function listCloudIdeas(supabase: Client, userId: string, recentOnl
   if (!workspace) return [];
 
   const queryIdeas = () => supabase.from("ideas")
-    .select("*") // Keep old workspaces readable until the idea board migration is applied.
+    .select(recentOnly ? "*" : "*,materials:content_items!content_items_workspace_id_idea_id_fkey(id,title,format)")
     .eq("workspace_id", workspace);
 
   if (recentOnly) {

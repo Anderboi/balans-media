@@ -6,6 +6,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { guestMedia, referenceLimit, tagKey, tagsIn, toggleTag } from "@/lib/idea-board";
 import { makeLocalMedia, mediaAccept, saveLocalMedia, type LocalMedia } from "@/lib/media-library";
+import type { IdeaDraft } from "./idea-capture";
 import { IdeaReferences } from "./idea-references";
 import { MediaPicker } from "./media-library";
 import { Button } from "@/components/ui/button";
@@ -15,13 +16,14 @@ import { ideaFormSchema, type Idea, type IdeaInput } from "@/lib/ideas";
 import { changeCloudIdea, createCloudIdea } from "@/app/idea-actions";
 
 export function IdeaDialog({
-  dialogRef, onSaved, categories, cloudUserId, editing, onClose,
+  dialogRef, onSaved, categories, cloudUserId, editing, draft, onClose,
 }: {
   dialogRef: RefObject<HTMLDialogElement | null>;
   onSaved: () => void;
   cloudUserId?: string;
   categories?: string[];
   editing?: Idea;
+  draft?: IdeaDraft;
   onClose: () => void;
 }) {
   const lastAttempt = useRef<{ input: IdeaInput; id: string } | null>(null);
@@ -32,6 +34,7 @@ export function IdeaDialog({
   const { errors, isSubmitting } = formState;
 
   const user = cloudUserId ?? guestMedia;
+  const addMedia = useRef<HTMLButtonElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState<LocalMedia[]>([]);
   const ids = useWatch({ control, name: "mediaIds" }) ?? [];
@@ -59,10 +62,11 @@ export function IdeaDialog({
   }
 
   useEffect(() => {
-    reset({ title: editing?.title ?? "", note: editing?.note ?? "", mediaIds: editing?.mediaIds ?? [] });
+    reset({ title: editing?.title ?? draft?.title ?? "", note: editing?.note ?? "", mediaIds: editing?.mediaIds ?? [] });
     lastAttempt.current = null;
-    if (editing) setFocus("title");
-  }, [editing, reset, setFocus]);
+    if (draft?.focusMedia) addMedia.current?.focus();
+    else if (editing || draft) setFocus("title");
+  }, [editing, draft, reset, setFocus]);
 
   async function submit(input: IdeaInput) {
     clearErrors("root");
@@ -110,6 +114,7 @@ export function IdeaDialog({
     lastAttempt.current = null;
     reset();
     dialogRef.current?.close();
+    draft?.onSaved();
     onSaved();
   }
 
@@ -167,7 +172,7 @@ export function IdeaDialog({
               event.currentTarget.value = "";
             }} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={ids.length >= referenceLimit} onClick={() => fileInput.current?.click()}>
+            <Button ref={addMedia} variant="outline" disabled={ids.length >= referenceLimit} onClick={() => fileInput.current?.click()}>
               <Plus size={16} />С устройства
             </Button>
             <MediaPicker userId={user} accept={accept} multiple disabled={ids.length >= referenceLimit || isSubmitting}

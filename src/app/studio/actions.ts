@@ -34,7 +34,7 @@ export async function removeStudioMaterial(userId: string, input: unknown) {
       if (current.error) return { error: unavailable };
       if (current.data) return { error: "Материал изменился в другой вкладке. Обновите Studio." };
     }
-    for (const path of ["/", "/studio", `/studio/${id}`, `/studio/${id}/montage`, "/schedule", "/archive"]) {
+    for (const path of ["/", "/studio", `/studio/${id}`, `/studio/${id}/montage`, "/schedule", "/archive", "/ideas"]) {
       revalidatePath(path);
     }
     return { error: null };
@@ -110,7 +110,11 @@ export async function createStudioMaterial(userId: string, input: unknown) {
       error?.code === "23514" && error.message.includes("content_items_montage_payload_check")) {
       return { error: readyVideoSchemaError };
     }
-    return { error: error ? saveError : null };
+    if (error) return { error: saveError };
+    if (ideaId) revalidatePath("/ideas");
+    revalidatePath("/");
+    revalidatePath("/studio");
+    return { error: null };
   } catch {
     return { error: saveError };
   }
@@ -170,6 +174,7 @@ export async function importStudioMaterial(userId: string, input: unknown) {
       return { error: saveError };
     }
     revalidatePath("/studio");
+    if (material.ideaId) revalidatePath("/ideas");
     if (material.platforms.length) {
       revalidatePath("/");
       revalidatePath("/schedule");
@@ -223,12 +228,13 @@ export async function saveStudioMaterial(userId: string, input: unknown) {
       revision: material.revision + 1,
       updated_at: new Date().toISOString(),
     }).eq("workspace_id", workspaceId).eq("id", material.id)
-      .eq("format", material.format).eq("revision", material.revision).select("revision").maybeSingle();
+      .eq("format", material.format).eq("revision", material.revision).select("idea_id").maybeSingle();
     if (material.format === "video" && material.status === "ready" && !material.sourceUrl &&
       error?.code === "23514" && error.message.includes("content_items_montage_payload_check")) {
       return { error: readyVideoSchemaError };
     }
     if (error) return { error: saveFailureMessage(error) };
+    if (data?.idea_id) revalidatePath("/ideas");
     return data ? { error: null } : { error: conflictMessage };
   } catch {
     return { error: unexpectedMessage };
