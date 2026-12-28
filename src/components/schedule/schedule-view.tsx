@@ -94,7 +94,9 @@ function DraggableGroupCard({ group, dragId, variant, disabled, primaryAction, m
     id: dragId,
     disabled: disabled || group.movable.length === 0,
   });
-  return <ScheduleGroupCard group={group} variant={variant} dragRef={ref} handleRef={handleRef}
+  // Without a handle, dnd-kit marks the entire card and its links as disabled.
+  return <ScheduleGroupCard group={group} variant={variant}
+    dragRef={group.movable.length > 0 ? ref : undefined} handleRef={handleRef}
     isDragging={isDragging} disabled={disabled} primaryAction={primaryAction} menu={menu}
     individuals={individuals} pinAction={pinAction} />;
 }
