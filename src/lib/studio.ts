@@ -12,6 +12,11 @@ export const readiness = { draft: "Черновик", ready: "Готов" } as c
 const id = z.uuid();
 const title = z.string().trim().min(1).max(160);
 const revision = z.number().int().min(0).max(2_147_483_646);
+const libraryTarget = z.object({ id, revision });
+export const editLibraryItemSchema = z.discriminatedUnion("kind", [
+  libraryTarget.extend({ kind: z.literal("rename"), title }),
+  libraryTarget.extend({ kind: z.literal("package"), packageId: id.nullable(), previousPackageId: id.nullable() }),
+]);
 export const removeMaterialSchema = z.object({ id, revision, confirmed: z.literal(true) });
 const status = z.enum(["draft", "ready"]);
 export const createPackageSchema = z.object({ id, title, ideaId: id.nullable() });

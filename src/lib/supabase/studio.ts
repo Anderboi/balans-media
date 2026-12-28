@@ -29,8 +29,8 @@ export function listPackages(supabase: Client, workspaceId: string) {
 }
 
 export async function listMaterials(supabase: Client, workspaceId: string) {
-  const rows = await listById<StudioItemSummary & { releases: StudioRelease[] }>(
-    supabase, "content_items", fields + ",releases:publications!publications_material_fk(" +
+  const rows = await listById<StudioItemSummary & { updated_at: string; releases: StudioRelease[] }>(
+    supabase, "content_items", fields + ",updated_at,releases:publications!publications_material_fk(" +
       "status,published_on,scheduled_on,scheduled_time,platform_key,publication_method,platform:platforms(label))", workspaceId,
   );
   return rows.map(({ releases, ...item }) => ({ ...item, ...publicationProgress(releases) }));

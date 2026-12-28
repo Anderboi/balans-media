@@ -17,6 +17,7 @@ import { contentPath, folderName, slideFileName } from "@/lib/file-layout";
 import { ensurePackageFolders, relativeFilePath, resolveMediaRoot, saveRootFile, type MediaDirectory } from "@/lib/media-root";
 import { changeSlideOrder, isSlideFile, readImportText } from "@/lib/studio-import";
 import { publicationMethodsForFormat, type PublicationMethod } from "@/lib/publication-methods";
+import { SchedulePlanningDialog } from "@/components/schedule/schedule-planning-dialog";
 import { formats, maxCarouselSlides, maxImportTextLength, studioPackageFolder, type CarouselSlide, type ImportFormat, type Platform, type Readiness, type StudioPackage } from "@/lib/studio";
 import { DrivePicker } from "@/components/studio/drive-picker";
 import { ImportVideoFile, type SelectedVideo } from "./import-video-file";
@@ -27,12 +28,13 @@ import { materialSourceSchema } from "@/lib/material-source";
 type PreparedSlide = CarouselSlide & { source: SlideSource };
 type ImportAttempt = { key: string; id: string; root?: MediaDirectory; copies: Map<string, string> };
 
-export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onClose }: {
+export function ImportMaterial({ userId, mediaId, videosOnly, packages, idea, platforms, onClose }: {
+  videosOnly: boolean;
   mediaId?: string;
   userId: string; packages: StudioPackage[]; idea: { id: string; title: string } | null; platforms: Platform[]; onClose: () => void;
 }) {
   const router = useRouter();
-  const [format, setFormat] = useState<ImportFormat>("article");
+  const [format, setFormat] = useState<ImportFormat>(videosOnly ? "video" : "article");
   const [source, setSource] = useState<"local" | "drive">("local");
   const [driveUrl, setDriveUrl] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
@@ -241,8 +243,8 @@ export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onC
   }
 
   return (
-    <form className="idea-form studio-create import-material" onSubmit={submit}>
-      <h3>Импорт готового материала</h3>
+    <SchedulePlanningDialog id="materials-import" title="Импорт готового материала" busy={pending || reading} onClose={onClose}>
+    <form className="idea-form import-material" onSubmit={submit}>
       <fieldset disabled={pending || reading}>
         <label htmlFor="import-format">Формат</label>
         <select id="import-format" value={format} onChange={(event) => {
@@ -376,5 +378,6 @@ export function ImportMaterial({ userId, mediaId, packages, idea, platforms, onC
         </Button>
       </div>
     </form>
+    </SchedulePlanningDialog>
   );
 }

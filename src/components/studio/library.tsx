@@ -2,9 +2,12 @@
 
 import { MaterialSourceInput } from "./material-source-input";
 
-import { FolderPlus, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { StudioMaterialList } from "./studio-material-list";
-import type { LibraryItem } from "@/lib/studio-library";
+import { Clapperboard, FolderPlus, Info, Layers3, Pencil, Plus, Search, Trash2, Upload, X, Video } from "lucide-react";
+import { StudioMaterialList, type MaterialTab } from "./studio-material-list";
+import { defaultFilters, type LibraryFilters, type LibraryItem } from "@/lib/studio-library";
+import { IconButton } from "@/components/ui/icon-button";
+import { ScheduleActionMenu } from "@/components/schedule/schedule-action-menu";
+import { SchedulePlanningDialog } from "@/components/schedule/schedule-planning-dialog";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
@@ -44,8 +47,14 @@ export function StudioLibrary({
   idea,
   platforms,
   mediaId,
+  videosOnly,
+  timeZone,
+  today,
   zone,
 }: {
+  videosOnly: boolean;
+  timeZone: string;
+  today: string;
   mediaId?: string;
   userId: string;
   items: LibraryItem[];
@@ -58,9 +67,16 @@ export function StudioLibrary({
   const [mode, setMode] = useState<"material" | "package" | "import" | null>(
     mediaId ? "import" : idea ? "material" : null,
   );
+  const [showPackages, setShowPackages] = useState(false);
+  const [info, setInfo] = useState(false);
+  const [finding, setFinding] = useState(false);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<MaterialTab>("all");
+  const [filters, setFilters] = useState<LibraryFilters>(defaultFilters);
   const [initialMedia, setInitialMedia] = useState(mediaId);
+  const [packageTitle, setPackageTitle] = useState(idea?.title ?? "");
   const [title, setTitle] = useState(idea?.title ?? "");
-  const [format, setFormat] = useState<Format>("article");
+  const [format, setFormat] = useState<Format>(videosOnly ? "video" : "article");
   const [sourceUrl, setSourceUrl] = useState("");
   const [videoReady, setVideoReady] = useState(false);
   const [packageId, setPackageId] = useState("");
@@ -133,8 +149,10 @@ export function StudioLibrary({
         setPackageError(result.error);
         return;
       }
-      if (kind === "delete")
+      if (kind === "delete") {
         setPackageId((current) => (current === entry.id ? "" : current));
+        setFilters(current => current.packageId === entry.id ? { ...current, packageId: "" } : current);
+      }
       setPackageFeedback(
         kind === "rename"
           ? `Пакет переименован в «${title.trim()}».`
@@ -179,19 +197,13 @@ export function StudioLibrary({
 
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    {
-      quickCreateNotice && (
-        <p className="muted" role="status">
-          {quickCreateNotice}
-        </p>
-      );
-    }
     if (mode === "import" || !mode || pending) return;
     const ideaId = idea?.id ?? null;
-    const status = format === "video" && videoReady ? "ready" : undefined;
+    const name = mode === "package" ? packageTitle : title;
+    const status = format === "video" && !sourceUrl.trim() && videoReady ? "ready" : undefined;
     const key = JSON.stringify([
       mode,
-      title,
+      name,
       format,
       packageId,
       ideaId,
@@ -206,7 +218,7 @@ export function StudioLibrary({
     try {
       const result =
         mode === "package"
-          ? await createStudioPackage(userId, { id, title, ideaId })
+          ? await createStudioPackage(userId, { id, title: name, ideaId })
           : await createStudioMaterial(userId, {
               id,
               title,
@@ -228,14 +240,14 @@ export function StudioLibrary({
         setFolderError("");
         try {
           const root = await resolveMediaRoot(userId);
-          if (root) await ensurePackageFolders(root, folderName(title, id));
+          if (root) await ensurePackageFolders(root, folderName(name, id));
         } catch {
           setFolderError(
             "Пакет сохранён. Проверьте доступ к рабочей папке и нажмите «Создать папки».",
           );
         }
         setMode(null);
-        setTitle(idea?.title ?? "");
+        setPackageTitle(idea?.title ?? "");
         setPackageId(id);
         router.refresh();
       }
@@ -251,6 +263,10 @@ export function StudioLibrary({
     selectedPackage?: string,
   ) {
     setError("");
+    if (next !== "package") {
+      setShowPackages(false);
+      if (videosOnly) setFormat("video");
+    }
     setMode(next);
     if (selectedPackage !== undefined) setPackageId(selectedPackage);
   }
@@ -281,8 +297,9 @@ export function StudioLibrary({
 
       attempt.current = null;
 
-      setFormat(kind === "video" ? "video" : "article");
+      setFormat(kind === "video" || videosOnly ? "video" : "article");
 
+      setShowPackages(false);
       setMode("material");
     } else {
       // Preserve the current draft.
@@ -295,33 +312,55 @@ export function StudioLibrary({
   }
 
   return (
-    <div className="studio-grid">
+    <div className="materials">
       <QuickCreateReceiver scope="studio" onCreate={handleQuickCreate} />
-      <section className="work-section" aria-labelledby="studio-materials">
-        <div className="section-heading studio-heading">
-          <h2 id="studio-materials" ref={materialsHeading} tabIndex={-1}>
-            Материалы
-          </h2>
-          <div className="studio-actions">
-            <Button
-              variant="outline"
-              disabled={pending || mode === "import"}
-              onClick={() => open("import")}
-            >
-              <Upload size={17} />
-              Импорт
+      <section aria-labelledby="studio-materials">
+        {quickCreateNotice && (pending || deleteBusy || packageBusy || mode === "import" || mode === "package") && (
+          <p className="muted" role="status">{quickCreateNotice}</p>
+        )}
+        <header className="materials-heading">
+          <div className="flex items-center gap-2">
+            <h1 id="studio-materials" ref={materialsHeading} tabIndex={-1}>
+              {videosOnly ? "Видеоролики" : "Материалы"}
+            </h1>
+            <IconButton icon={Info} label="О статусах материалов" variant="ghost" size="sm"
+              className="max-md:hidden text-muted-foreground" onClick={() => setInfo(true)} />
+          </div>
+          <div className="hidden items-center gap-2 md:flex">
+            <Button variant="ghost" onClick={() => setShowPackages(true)} aria-haspopup="dialog">
+              <Layers3 size={18} />Пакеты
             </Button>
-            <Button
-              disabled={pending || mode === "import"}
-              onClick={() => open("material", "")}
-            >
-              <Plus size={17} />
-              Материал
+            <Button variant="outline" onClick={() => open("import")} aria-haspopup="dialog">
+              <Upload size={18} />Импорт
+            </Button>
+            <Button onClick={() => open("material", "")} aria-haspopup="dialog">
+              <Plus size={18} />{videosOnly ? "Создать видео" : "Новый материал"}
             </Button>
           </div>
-        </div>
+          <div className="flex items-center md:hidden">
+            <IconButton label={finding ? "Закрыть поиск" : "Поиск"} variant="ghost" icon={finding ? X : Search}
+              aria-expanded={finding} onClick={() => {
+                if (finding) setSearch("");
+                setFinding(!finding);
+              }} />
+            <ScheduleActionMenu label="Действия раздела" actions={[
+              { label: videosOnly ? "Все материалы" : "Видеоролики", icon: videosOnly ? Clapperboard : Video,
+                href: videosOnly ? "/studio" : "/studio?format=video" },
+              { label: videosOnly ? "Создать видео" : "Новый материал", icon: Plus,
+                opensDialog: true, onSelect: () => open("material", "") },
+              { label: "Импорт", icon: Upload, opensDialog: true, onSelect: () => open("import") },
+              { label: "Пакеты", icon: Layers3, opensDialog: true, onSelect: () => setShowPackages(true) },
+              { label: "О статусах", icon: Info, opensDialog: true, onSelect: () => setInfo(true) },
+            ]} />
+          </div>
+        </header>
+        {info && <SchedulePlanningDialog id="materials-info" title="Статус и публикация" onClose={() => setInfo(false)}>
+          <p>Статус показывает готовность материала. Дата и площадки относятся к его выпускам.</p>
+          <p className="mt-3">Когда выйдут все выпуски, материал перейдёт в «Опубликованные». До этого у него сохраняется рабочий статус.</p>
+        </SchedulePlanningDialog>}
         {mode === "import" && (
           <ImportMaterial
+            videosOnly={videosOnly}
             mediaId={initialMedia}
             userId={userId}
             packages={packages}
@@ -334,7 +373,9 @@ export function StudioLibrary({
           />
         )}
         {mode === "material" && (
-          <form className="idea-form studio-create" onSubmit={create}>
+          <SchedulePlanningDialog id="materials-create" title={format === "video" ? "Создать видео" : "Новый материал"}
+            busy={pending} onClose={() => setMode(null)}>
+          <form className="idea-form" onSubmit={create}>
             {idea && <p className="muted">Из идеи «{idea.title}»</p>}
             <label htmlFor="material-title">Название</label>
             <input
@@ -371,7 +412,7 @@ export function StudioLibrary({
                 />
                 {format === "video" && !sourceUrl.trim() && (
                   <>
-                    <label className="import-markdown">
+                    <label className="materials-check">
                       <input
                         type="checkbox"
                         checked={videoReady}
@@ -421,6 +462,7 @@ export function StudioLibrary({
               </Button>
             </div>
           </form>
+          </SchedulePlanningDialog>
         )}
         {deleteMessage && (
           <p className="muted" role="status">
@@ -428,6 +470,18 @@ export function StudioLibrary({
           </p>
         )}
         <StudioMaterialList
+          videosOnly={videosOnly}
+          timeZone={timeZone}
+          today={today}
+          search={search}
+          finding={finding}
+          setSearch={setSearch}
+          selected={selected}
+          setSelected={setSelected}
+          filters={filters}
+          onFilters={setFilters}
+          userId={userId}
+          platforms={platforms}
           zone={zone}
           items={visibleItems}
           packageNames={packageNames}
@@ -481,10 +535,15 @@ export function StudioLibrary({
           </Button>
         </div>
       </dialog>
-      <section className="work-section" aria-labelledby="studio-packages">
+      {showPackages && <SchedulePlanningDialog id="materials-packages" title="Контент-пакеты" drawer
+        busy={pending || packageBusy} onClose={() => {
+          setShowPackages(false);
+          if (mode === "package") setMode(null);
+        }}>
+      <section aria-labelledby="studio-packages">
         <div className="section-heading studio-heading">
           <h2 id="studio-packages" ref={packagesHeading} tabIndex={-1}>
-            Контент-пакеты
+            Пакеты · {packages.length}
           </h2>
           <Button
             variant="outline"
@@ -492,7 +551,7 @@ export function StudioLibrary({
             onClick={() => open("package")}
           >
             <FolderPlus size={17} />
-            Пакет
+            Новый пакет
           </Button>
         </div>
         {folderError && (
@@ -511,10 +570,10 @@ export function StudioLibrary({
             <label htmlFor="package-title">Название пакета</label>
             <input
               id="package-title"
-              value={title}
+              value={packageTitle}
               required
               maxLength={160}
-              onChange={(event) => setTitle(event.target.value)}
+              onChange={(event) => setPackageTitle(event.target.value)}
             />
             {error && (
               <p className="form-error" role="alert">
@@ -540,7 +599,17 @@ export function StudioLibrary({
             {packages.map((entry) => (
               <li key={entry.id}>
                 <div className="package-item-heading">
-                  <strong>{entry.title}</strong>
+                  <button type="button" className="materials-package-link"
+                    disabled={pending} title="Показать материалы пакета"
+                    onClick={() => {
+                      setShowPackages(false);
+                      setMode(null);
+                      setSearch("");
+                      setSelected("all");
+                      setFilters({ ...defaultFilters, packageId: entry.id });
+                    }}>
+                    {entry.title} · {visibleItems.filter(item => item.package_id === entry.id).length}
+                  </button>
                   <div className="package-item-actions">
                     <Button
                       variant="ghost"
@@ -583,6 +652,7 @@ export function StudioLibrary({
           </p>
         )}
       </section>
+      </SchedulePlanningDialog>}
       <dialog
         ref={packageDialog}
         className="idea-dialog removal-dialog"

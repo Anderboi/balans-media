@@ -28,17 +28,76 @@ export function publicationProgress(releases: StudioRelease[]) {
     }
   }
   const schedule = [...slots.values()].sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
-  return { published, total: releases.length, lastPublished, schedule };
+  const reserved = releases.some((row) => row.status === "reserve");
+  const usedPlatforms = [...new Set(releases.map((row) => row.platform_key))];
+  const history = releases.filter(row => row.status !== "scheduled").map(row => ({
+    label: publicationLabel(row.platform_key, row.publication_method, row.platform.label),
+    status: row.status,
+    date: row.published_on,
+  }));
+  return { history, published, total: releases.length, lastPublished, schedule, reserved, usedPlatforms };
 }
 
-export type LibraryItem = StudioItemSummary & ReturnType<typeof publicationProgress>;
+export type LibraryItem = StudioItemSummary & ReturnType<typeof publicationProgress> & { updated_at?: string };
+
+export function readyLists(ready: LibraryItem[]) {
+  return {
+    all: ready,
+    scheduled: ready.filter((item) => item.schedule.length > 0),
+    undated: ready.filter((item) => item.schedule.length === 0),
+  };
+}
 
 export function groupLibraryItems(items: LibraryItem[]) {
   const groups = { draft: [] as LibraryItem[], ready: [] as LibraryItem[], published: [] as LibraryItem[] };
   for (const item of items) {
-    const complete = item.total > 0 && item.published === item.total;
-    groups[complete ? "published" : item.status].push(item);
+    groups[libraryStatus(item)].push(item);
   }
   groups.published.sort((a, b) => (b.lastPublished ?? "").localeCompare(a.lastPublished ?? ""));
   return groups;
+}
+
+export function libraryStatus(item: LibraryItem) {
+  return item.total > 0 && item.published === item.total ? "published" : item.status;
+}
+
+export type LibraryFilters = {
+  format: string;
+  packageId: string;
+  plan: "all" | "scheduled" | "undated" | "reserve" | "partial";
+  order: "recent" | "oldest" | "title";
+};
+
+export const defaultFilters: LibraryFilters = { format: "", packageId: "", plan: "all", order: "recent" };
+
+const normalize = (value: string) => value.toLowerCase().replaceAll("ё", "е").trim();
+
+export function libraryResults(items: LibraryItem[], search: string, filters: LibraryFilters) {
+  const query = normalize(search);
+  const { format, packageId, plan, order } = filters;
+  const all = items.filter(item => {
+    if (format && item.format !== format) return false;
+    if (packageId && item.package_id !== packageId) return false;
+    if (query && !normalize(item.title).includes(query)) return false;
+    switch (plan) {
+      case "scheduled": return libraryStatus(item) === "ready" && item.schedule.length > 0;
+      case "undated": return libraryStatus(item) === "ready" && !item.schedule.length;
+      case "reserve": return item.reserved;
+      case "partial": return item.published > 0 && item.published < item.total;
+      default: return true;
+    }
+  });
+  const byTitle = new Intl.Collator("ru", { numeric: true });
+  const compare = (a: LibraryItem, b: LibraryItem) => {
+    if (order !== "title") {
+      const diff = Date.parse(b.updated_at ?? "") - Date.parse(a.updated_at ?? "");
+      if (diff) return order === "recent" ? diff : -diff;
+    }
+    return byTitle.compare(a.title, b.title);
+  };
+  all.sort(compare);
+  const groups = groupLibraryItems(all);
+  // Keep the existing newest-publication ordering in the archive tab.
+  if (order !== "recent") groups.published.sort(compare);
+  return { all, ...groups };
 }

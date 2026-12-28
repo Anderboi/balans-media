@@ -12,6 +12,11 @@ export async function readScheduleCovers(client: NonNullable<Awaited<ReturnType<
   workspace: string, entries: PublicationEntry[]) {
   const ids = [...new Set(entries.filter(({ material }) => ["video", "carousel"].includes(material.format))
     .map(({ item_id }) => item_id))];
+  return readMaterialCovers(client, workspace, ids);
+}
+
+export async function readMaterialCovers(client: NonNullable<Awaited<ReturnType<typeof createSupabase>>>,
+  workspace: string, ids: string[]) {
   const sources: Record<string, CoverSource> = {};
   for (let i = 0; i < ids.length; i += 80) {
     const { data, error } = await client.from("content_items")
