@@ -49,8 +49,12 @@ export async function readMaterial(supabase: Client, workspaceId: string, id: st
   const columns = `${fields},idea_id,document,text_body,source_url,video_montage`;
   const read = (select: string) => supabase.from("content_items").select(select)
     .eq("workspace_id", workspaceId).eq("id", id).maybeSingle<StudioItem & { video_montage: unknown }>();
-  const current = await read(`${columns},local_video_path`);
-  const { data, error } = current.error && ["42703", "PGRST204"].includes(current.error.code) ? await read(columns) : current;
+  let current = await read(`${columns},local_video_path,planning_note`);
+  if (current.error && ["42703", "PGRST204"].includes(current.error.code)) {
+    current = await read(`${columns},local_video_path`);
+    if (current.error && ["42703", "PGRST204"].includes(current.error.code)) current = await read(columns);
+  }
+  const { data, error } = current;
   if (error) throw error;
   if (data?.format === "carousel" && data.document) return { ...data, document: carouselDocumentSchema.parse(data.document) };
   return data;

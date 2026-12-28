@@ -145,6 +145,7 @@ export function Workspace({
   cloud,
   children,
   pageTitle,
+  embeddedHeading = false,
   pageSubtitle,
   wide,
   pageAction,
@@ -156,6 +157,7 @@ export function Workspace({
   cloud?: CloudWorkspace;
   children?: ReactNode;
   pageTitle?: string;
+  embeddedHeading?: boolean;
   pageSubtitle?: string;
   wide?: boolean;
   pageAction?: ReactNode;
@@ -275,7 +277,7 @@ export function Workspace({
       wide={wide}
       studioSection={studioSection}
     >
-      {(section !== "ideas" || failed) && <div className="page-heading">
+      {!embeddedHeading && (section !== "ideas" || failed) && <div className="page-heading">
         <div>
           {section === "today" && (
             <p className="date-line">

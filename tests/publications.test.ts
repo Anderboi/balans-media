@@ -18,6 +18,7 @@ test("готовая карусель и видео используют HTTPS-�
   const edit = { id, title: "Свет", revision: 0, status: "ready", format: "carousel", slides: null };
   assert.equal(saveItemSchema.safeParse({ ...edit, sourceUrl: "https://example.org/deck" }).success, true);
   assert.equal(saveItemSchema.safeParse(edit).success, false);
+  assert.equal(saveItemSchema.safeParse({ ...edit, status: "draft" }).success, true);
 });
 
 test("у выпуска есть независимый план и фактическая дата со ссылкой", () => {

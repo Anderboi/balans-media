@@ -19,6 +19,18 @@ type Need = {
   material?: string;
 };
 
+/** Only releases from one material and slot can be confirmed together. */
+export function agendaGroups(entries: PublicationEntry[]) {
+  const groups = new Map<string, PublicationEntry[]>();
+  for (const entry of entries) {
+    const key = JSON.stringify([entry.item_id, entry.scheduled_on, entry.schedule_slot, entry.scheduled_time]);
+    const group = groups.get(key);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
+  }
+  return [...groups.values()];
+}
+
 function forecast(today: string, entries: PublicationEntry[], templates: ScheduleSlot[][], platforms: Platform[]) {
   const weeks = forecastWeeks(today);
   const end = shiftDate(today, forecastDays - 1);

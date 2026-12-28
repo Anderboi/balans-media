@@ -329,6 +329,10 @@ export function MaterialEditor({ userId, material, platforms, variants, publicat
           {material.format === "video" && <MaterialVideoPreview userId={userId} itemId={material.id} output={videoOutput}
             localPath={material.local_video_path ?? undefined} asset={videoPreviewAsset} />}
           <div className="idea-form material-fields">
+            {material.planning_note && <div>
+              <p className="text-sm font-medium">Описание из графика</p>
+              <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground">{material.planning_note}</p>
+            </div>}
             <label htmlFor="edit-title">Название</label>
             <input id="edit-title" value={draft.title} maxLength={160}
               onChange={(event) => {

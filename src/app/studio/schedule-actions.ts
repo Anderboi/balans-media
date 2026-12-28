@@ -29,6 +29,8 @@ const readyVideoSchema = z.strictObject({
     .refine((platforms) => new Set(platforms).size === platforms.length),
 });
 
+const scheduledMaterialSchema = readyVideoSchema.extend({ description: z.string().trim().max(2000) });
+
 const autofillWeek = calendarDate.refine((day) => weekStart(day) === day);
 const autofillRequest = z.strictObject({
   week: autofillWeek,
@@ -163,6 +165,31 @@ export async function undoScheduleAutofill(userId: string, input: unknown): Prom
     return { data: saved };
   } catch {
     return { error: unknown };
+  }
+}
+
+export async function createScheduledMaterial(userId: string, input: unknown): Promise<{ itemId: string } | { error: string }> {
+  const request = scheduledMaterialSchema.safeParse(input);
+  if (!request.success) return { error: "Проверьте название, описание и площадки." };
+  try {
+    const client = await clientFor(userId);
+    if (!client) return { error: "Сеанс изменился. Войдите снова." };
+    const { id, title, description, date, slot, templateRevision, platforms } = request.data;
+    const { data, error } = await client.rpc("create_scheduled_material", {
+      request_id: id, material_title: title, material_note: description, slot_date: date,
+      slot_key: slot, template_version: templateRevision, platform_keys: platforms,
+    });
+    if (error?.message === "request_conflict") return { error: conflict };
+    if (error) {
+      const result = groupMoveError(error);
+      return { error: result.code === "rpc_unavailable" ? "Быстрое добавление станет доступно после обновления базы."
+        : result.code === "conflict" ? "Не удалось назначить материал. Попробуйте ещё раз." : result.message };
+    }
+    if (data !== id) return { error: "Не удалось подтвердить назначение. Повторите отправку с теми же данными." };
+    for (const path of ["/", "/schedule", "/studio"]) revalidatePath(path);
+    return { itemId: id };
+  } catch {
+    return { error: "Не удалось подтвердить назначение. Повторите отправку с теми же данными." };
   }
 }
 

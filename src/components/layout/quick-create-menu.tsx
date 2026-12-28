@@ -42,7 +42,7 @@ const actions = [
   },
 ] as const;
 
-export function QuickCreateMenu({ signedIn }: { signedIn: boolean }) {
+export function QuickCreateMenu({ signedIn, bottom = false }: { signedIn: boolean; bottom?: boolean }) {
   const router = useRouter();
   const { isMobile, setOpenMobile } = useSidebar();
 
@@ -89,8 +89,8 @@ export function QuickCreateMenu({ signedIn }: { signedIn: boolean }) {
           </PopoverTrigger>
 
           <PopoverContent
-            side={isMobile ? "bottom" : "right"}
-            align="start"
+            side={bottom ? "top" : isMobile ? "bottom" : "right"}
+            align={bottom ? "center" : "start"}
             sideOffset={12}
             collisionPadding={12}
             aria-label="Создание контента"

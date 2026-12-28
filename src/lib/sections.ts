@@ -1,7 +1,7 @@
 export const sections = {
   today: { label: "Сегодня", href: "/" },
   schedule: { label: "График", href: "/schedule" },
-  studio: { label: "Studio", href: "/studio" },
+  studio: { label: "Материалы", href: "/studio" },
   ideas: { label: "Идеи", href: "/ideas" },
   media: { label: "Медиатека", href: "/media" },
   archive: { label: "Архив", href: "/archive" },

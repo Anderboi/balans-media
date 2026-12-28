@@ -1,6 +1,6 @@
 import { calendarDate, shiftDate, weekStart, type PublicationEntry } from "./publications.ts";
 import { slotCompletion } from "./schedule-completion.ts";
-import type { ScheduleSlot } from "./schedule-template.ts";
+import { slotId, type ScheduleSlot } from "./schedule-template.ts";
 import { formats, type Platform } from "./studio.ts";
 
 export type ScheduleFilters = { platform: string; format: string };
@@ -16,6 +16,20 @@ export function scheduleHref(view: "month" | "week", date: string, filters: Sche
   if (filters.platform) query.set("platform", filters.platform);
   if (filters.format) query.set("format", filters.format);
   return "/schedule?" + query;
+}
+
+export function scheduleSlotHref(date: string, slot: string) {
+  const query = new URLSearchParams({ week: date, slot });
+  return `/schedule?${query}#schedule-slot-${slot}`;
+}
+
+export function linkedScheduleTarget(date: string | undefined, slot: string | undefined, start: string, slots: ScheduleSlot[]) {
+  const day = calendarDate.safeParse(date).data;
+  const key = slotId.safeParse(slot).data;
+  if (!day || !key || weekStart(day) !== start) return undefined;
+  return slots.some((candidate) => candidate.id === key && shiftDate(start, candidate.day) === day)
+    ? { date: day, slotId: key }
+    : undefined;
 }
 
 export function matchesRelease(entry: PublicationEntry, filters: ScheduleFilters) {

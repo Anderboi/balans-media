@@ -2,10 +2,11 @@
 
 import { useSyncExternalStore, type ReactNode } from "react";
 
+import { MobileNavigation } from "./mobile-navigation";
 import { AppSidebar } from "./app-sidebar";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { studioNavigation, type StudioSection } from "@/lib/studio-navigation";
 import { sections, type Section } from "@/lib/sections";
 
@@ -83,6 +84,7 @@ export function WorkspaceShell({
       open={open}
       onOpenChange={saveSidebarState}
       className="media-workspace"
+      style={{ "--sidebar-width": "13.75rem", "--sidebar-width-icon": "4.5rem" } as React.CSSProperties}
     >
       <a className="skip-link" href="#main">
         К содержанию
@@ -96,12 +98,6 @@ export function WorkspaceShell({
 
       <div className="workspace-body">
         <header className="workspace-bar">
-          <SidebarTrigger
-            className="workspace-mobile-trigger"
-            aria-label="Открыть меню"
-            title="Открыть меню"
-          />
-
           <nav className="workspace-breadcrumbs" aria-label="Хлебные крошки">
             <ol>
               {breadcrumbs.map((item, index) => {
@@ -138,6 +134,7 @@ export function WorkspaceShell({
           {children}
         </main>
       </div>
+      <MobileNavigation section={section} signedIn={signedIn} />
     </SidebarProvider>
   );
 }

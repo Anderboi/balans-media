@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { ScheduleZone } from "./zone";
 import { zoneLabel } from "@/lib/workspace-settings";
 import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppable } from "@dnd-kit/react";
-import { Archive, ArrowLeft, ArrowRight, CalendarDays, Check, FileText, History, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
+import { Archive, ChevronLeft, ChevronRight, SlidersHorizontal, Layers, CalendarRange, CalendarDays, Check, FileText, History, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
@@ -25,12 +25,15 @@ import { previewSchedule, type SchedulePreview } from "@/lib/schedule-preview";
 import { fitsSlot, slotTargets, weekdays, type ScheduleSlot } from "@/lib/schedule-template";
 import { formats, type Platform } from "@/lib/studio";
 import { cn } from "@/lib/utils";
-import type { ScheduleMenuAction } from "./schedule-action-menu";
+import { ScheduleActionMenu, type ScheduleMenuAction } from "./schedule-action-menu";
 import { ScheduleAutofillDialog } from "./schedule-autofill-dialog";
-import { PublicationControl } from "@/components/studio/publication-control";
+import { agendaGroups } from "@/lib/today";
+import { PlatformLabel } from "@/components/ui/platform-label";
 import { ScheduleControls } from "./schedule-controls";
-import { allReleases, filteredSlots, matchesRelease, scheduleHref, type ScheduleFilters } from "@/lib/schedule-month";
+import { allReleases, filteredSlots, linkedScheduleTarget, matchesRelease, scheduleHref, type ScheduleFilters } from "@/lib/schedule-month";
 import { ScheduleHistoryDialog } from "./schedule-history-dialog";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { scheduleDaysToShow, selectedScheduleDay } from "@/lib/schedule-display";
 import { ScheduleDay } from "./schedule-day";
 import { scheduleSlotCategory } from "./schedule-content-category";
 import { useScheduleEditing } from "./schedule-editing";
@@ -39,6 +42,7 @@ import { ScheduleGroupCard } from "./schedule-group-card";
 import { SchedulePlanningDialog } from "./schedule-planning-dialog";
 import { SchedulePublicationCard } from "./schedule-publication-card";
 import { SchedulePublicationDialog, type RegistrationSlot } from "./schedule-publication-dialog";
+import { ScheduleQuickMaterialDialog, type QuickMaterialSlot } from "./schedule-quick-material-dialog";
 import { ScheduleReadyVideoDialog, type ReadyVideoSlot } from "./schedule-ready-video-dialog";
 import { ScheduleReleaseRow } from "./schedule-release-row";
 import { ScheduleReserve } from "./schedule-reserve";
@@ -105,9 +109,49 @@ function DropZone({ dropId, disabled, accepts, children }: {
   return <>{children({ ref, isDropTarget })}</>;
 }
 
-export function ScheduleView({ focusDate, initialFilters = allReleases, userId, entries, start, today, failed, template, editFrom, editTemplate, platforms, moveGroup = movePublicationGroup }: {
+function MissedScheduleGroup({ group, zone, disabled, onPublish, onChoose, onReturn }: {
+  group: PublicationEntry[];
+  zone: string;
+  disabled: boolean;
+  onPublish: (entries: PublicationEntry[]) => void;
+  onChoose: (itemId: string, ids: string[], trigger: HTMLButtonElement) => void;
+  onReturn: (itemId: string, ids: string[]) => void;
+}) {
+  const first = group[0];
+  const ids = group.map(({ id }) => id);
+  return <li className="py-3">
+    <Link href={`/studio/${first.item_id}`} className="break-words font-medium hover:underline">{first.material.title}</Link>
+    <p className="muted text-sm">
+      {displayDate(first.scheduled_on!, shortDate)}
+      {first.scheduled_time && ` · ${first.scheduled_time.slice(0, 5)} ${zone}`}
+    </p>
+    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+      {group.map((entry) => <PlatformLabel key={entry.id} platformKey={entry.platform_key}
+        label={publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label)} />)}
+    </div>
+    {ids.length <= 20 && <div className="mt-2 flex flex-wrap gap-2">
+      <Button variant="outline" disabled={disabled} aria-haspopup="dialog" onClick={() => onPublish(group)}>Отметить выход</Button>
+      <Button variant="outline" disabled={disabled} aria-haspopup="dialog"
+        onClick={(event) => onChoose(first.item_id, ids, event.currentTarget)}>Выбрать слот</Button>
+      <Button variant="ghost" disabled={disabled} onClick={() => onReturn(first.item_id, ids)}>В резерв</Button>
+    </div>}
+    {ids.length > 1 && <details className="mt-1">
+      <summary className="cursor-pointer py-2 text-sm text-muted-foreground">Отдельные выпуски</summary>
+      <div className="space-y-2">
+        {group.map((entry) => <ScheduleReleaseRow key={entry.id} entry={entry} actions={[
+          { label: "Отметить выход", icon: Check, disabled, opensDialog: true, onSelect: () => onPublish([entry]) },
+          { label: "Выбрать слот", icon: CalendarDays, disabled, opensDialog: true, onSelect: (trigger) => onChoose(entry.item_id, [entry.id], trigger) },
+          { label: "В резерв", icon: Archive, disabled, onSelect: () => onReturn(entry.item_id, [entry.id]) },
+        ]} />)}
+      </div>
+    </details>}
+    {ids.length === 1 && first.is_pinned && <p className="mt-1 text-xs text-muted-foreground">Закреплено</p>}
+  </li>;
+}
+
+export function ScheduleView({ calendar = false, focusDate, focusSlot, initialFilters = allReleases, userId, entries, start, today, failed, template, editFrom, editTemplate, platforms, moveGroup = movePublicationGroup }: {
   userId: string; entries: PublicationEntry[]; start: string; today: string; failed: boolean;
-  focusDate?: string; initialFilters?: ScheduleFilters;
+  calendar?: boolean; focusDate?: string; focusSlot?: string; initialFilters?: ScheduleFilters;
   template: Template; editTemplate: Template; editFrom: string; platforms: Platform[];
   /** Test seam for controlled previews; production uses the atomic server action. */
   moveGroup?: MoveGroup;
@@ -118,7 +162,13 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   const currentTemplate = savedTemplate && savedTemplate.revision > template.revision ? savedTemplate : template;
   const { editing, setEditing, busy, setBusy } = useScheduleEditing();
   const editingVersion = editFrom === start ? currentTemplate : editTemplate;
-  const [selectedSlot, setSelectedSlot] = useState<SlotReference>();
+  const linkedTarget = linkedScheduleTarget(focusDate, focusSlot, start, filteredSlots(template.slots, initialFilters));
+  const mobile = useIsMobile();
+  const [weekly, setWeekly] = useState(calendar && !focusSlot);
+  const [requestedDay, setRequestedDay] = useState(focusDate ?? (start === weekStart(today) ? today : start));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const board = weekly && !mobile && !editing;
+  const [selectedSlot, setSelectedSlot] = useState<SlotReference | undefined>(linkedTarget);
   const detailsTrigger = useRef<HTMLButtonElement>(null);
   const shouldScrollDetails = useRef(false);
   const desktopDetailsRef = useRef<HTMLDivElement>(null);
@@ -147,10 +197,11 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   const [publishing, setPublishing] = useState<PublicationEntry[]>();
   const [registration, setRegistration] = useState<{ target?: RegistrationSlot }>();
   const [readyVideo, setReadyVideo] = useState<ReadyVideoSlot>();
+  const [quickMaterial, setQuickMaterial] = useState<QuickMaterialSlot>();
   const [historyOpen, setHistoryOpen] = useState(false);
   const [autofill, setAutofill] = useState<boolean | "missed">(false);
   const [message, setMessage] = useState<ScheduleMessage>();
-  const [jumpTarget, setJumpTarget] = useState<SlotReference>();
+  const [jumpTarget, setJumpTarget] = useState<SlotReference | undefined>(linkedTarget);
   const [removing, setRemoving] = useState<PublicationEntry>();
   const [removeError, setRemoveError] = useState("");
   const pending = useRef(false);
@@ -197,6 +248,26 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     }
   }
 
+  const visibleDays = days.flatMap((day, index) => {
+    const past = isPastPublicationDate(day, today);
+    const dayTargets = targets.filter((target) => target.date === day);
+    const completion = dayCompletion(dayTargets, latest);
+    const visibleTargets = filterTargets(dayTargets, latest, filter, today);
+    const dayEntries = shown.filter((entry) => (entry.scheduled_on ?? entry.published_on) === day && entry.status !== "reserve");
+    const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
+      && fitsSlot(slot, day, entry.material.format, entry.platform_key, entry.publication_method ?? null)));
+    const visibleOutside = filter === "all" ? outside : [];
+    if ((filter !== "all" || scoped) && !visibleTargets.length && !visibleOutside.length) return [];
+    return [{ day, index, past, completion, dayTargets, visibleTargets, visibleOutside }];
+  });
+
+  const matches = visibleDays.map(({ day }) => day);
+  const selectedDay = selectedScheduleDay(days, requestedDay, matches);
+  const displayedDates = scheduleDaysToShow(days, selectedDay, mobile ? "day" : board ? "week" : "list", Boolean(moving));
+  const displayedDays = displayedDates.flatMap((day) => {
+    const row = visibleDays.find(item => item.day === day);
+    return row ? [row] : [];
+  });
   const selectedTarget = selectedSlot
     ? targets.find(({ slot, date }) => slot.id === selectedSlot.slotId && date === selectedSlot.date)
     : undefined;
@@ -270,9 +341,19 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     function openSection() {
       if (location.hash === "#schedule-missed") {
         const block = document.querySelector<HTMLDetailsElement>("#schedule-missed");
-        if (block) block.open = true;
+        if (block) {
+          block.open = true;
+          block.querySelector("summary")?.focus({ preventScroll: true });
+          block.scrollIntoView({ block: "start" });
+        }
       }
-      if (location.hash === "#schedule-reserve" && !matchMedia("(min-width: 1280px)").matches) setReserveOpen(true);
+      if (/^#schedule-day-\d{4}-\d{2}-\d{2}$/.test(location.hash)) {
+        const day = location.hash.slice("#schedule-day-".length);
+        setRequestedDay(day);
+        setWeekly(false);
+        requestAnimationFrame(() => document.getElementById("schedule-day-" + day)?.focus({ preventScroll: true }));
+      }
+      if (location.hash === "#schedule-reserve" && reserveTrigger.current?.getClientRects().length) setReserveOpen(true);
     }
     openSection();
     window.addEventListener("hashchange", openSection);
@@ -616,6 +697,20 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     setMessage(undefined);
   }
 
+  function openQuickMaterial(target: ScheduleTarget) {
+    const slot = currentTemplate.slots.find(({ id }) => id === target.slot.id);
+    if (!slot) return;
+    const free = slotCompletion(slot, target.date, latest).freePlatforms;
+    const options = slotTargets(slot).filter(({ platformKey }) => free.includes(platformKey));
+    if (!options.length) return;
+    setQuickMaterial({
+      slot, date: target.date, revision: currentTemplate.revision,
+      platforms: options.map(({ platformKey, method }) => ({
+        key: platformKey, label: publicationLabel(platformKey, method, platformName(platformKey)),
+      })),
+    });
+  }
+
   function placementTime(target: ScheduleTarget) {
     return displayDate(target.date, shortDate) + " · " + target.slot.time + " " + zone;
   }
@@ -633,6 +728,8 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     if (!matchesFilter(target, latest, filter, today)) applyFilter("all");
     setReserveOpen(false);
     setMessage(undefined);
+    clearDetails();
+    setRequestedDay(destination.date);
     setJumpTarget(destination);
   }
 
@@ -645,13 +742,18 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
   function closeDetails() {
     const trigger = detailsTrigger.current;
     clearDetails();
-    trigger?.focus();
+    const slot = selectedSlot && document.getElementById("schedule-slot-" + selectedSlot.slotId);
+    (trigger?.isConnected ? trigger : slot)?.focus();
   }
 
   function selectSlot(slotId: string, date: string, trigger: HTMLButtonElement) {
     if (selectedSlot?.slotId === slotId && selectedSlot.date === date) {
       closeDetails();
       return;
+    }
+    if (board) {
+      setRequestedDay(date);
+      setWeekly(false);
     }
     detailsTrigger.current = trigger;
     shouldScrollDetails.current = true;
@@ -729,13 +831,9 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
     const isExpanded = expanded.has(dragId);
     const scheduledIds = group.scheduled.map((release) => release.id);
     return <DraggableGroupCard key={dragId} group={group} dragId={dragId} variant="nested" disabled={disabled} pinAction={pinAction}
-      primaryAction={group.scheduled.length > 0 && <Button variant="outline" disabled={disabled || Boolean(moving)}
-        className="max-w-full whitespace-normal px-2 text-xs" aria-haspopup="dialog"
-        onClick={() => setPublishing(group.scheduled)}>
-        <Check size={16} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-        Отметить опубликованным
-      </Button>}
       menu={group.allPublished ? undefined : [
+        ...(group.scheduled.length ? [{ label: "Отметить опубликованным", icon: Check, opensDialog: true,
+          disabled: disabled || Boolean(moving), onSelect: () => setPublishing(group.scheduled) }] : []),
         { label: "Открыть материал", icon: FileText, href: `/studio/${group.itemId}` },
         { label: "Выбрать другой слот", icon: CalendarDays, disabled: disabled || !group.movable.length, opensDialog: true,
           onSelect: (trigger) => openPicker(group.itemId, group.movable.map((release) => release.id), trigger) },
@@ -775,6 +873,41 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
         <IconButton label="Скрыть уведомление" icon={X} variant="ghost" onClick={() => setMessage(undefined)} />
       </div>
     ) : null;
+
+  function chooseDay(day: string) {
+    clearDetails();
+    setRequestedDay(day);
+    if (board) {
+      setWeekly(false);
+      requestAnimationFrame(() => document.getElementById("schedule-day-" + day)?.focus({ preventScroll: true }));
+    }
+  }
+
+  function weekLink(date: string) {
+    return scheduleHref("week", date, scope) + (board ? "&layout=week" : "");
+  }
+
+  const filterCount = Number(Boolean(scope.platform)) + Number(Boolean(scope.format)) + Number(filter !== "all");
+  const weekActions: ScheduleMenuAction[] = [
+    { label: "Обзор месяца", icon: CalendarDays, href: scheduleHref("month", selectedDay, scope) },
+    { label: "Текущая неделя", icon: CalendarRange, href: weekLink(today) },
+  ];
+  if (!failed) {
+    if (weekEnd >= today) weekActions.push({
+      label: "Заполнить из резерва", icon: Layers, opensDialog: true, disabled: busy || Boolean(moving),
+      onSelect: () => setAutofill(true),
+    });
+    weekActions.push(
+      { label: "История автозаполнения", icon: History, opensDialog: true, disabled: busy || Boolean(moving), onSelect: () => setHistoryOpen(true) },
+      { label: "Отметить внеплановую публикацию", icon: Check, opensDialog: true, disabled: busy || Boolean(moving), onSelect: () => setRegistration({}) },
+      { label: "Изменить шаблон с " + displayDate(editFrom, { day: "numeric", month: "long" }), icon: Pencil,
+        disabled: busy || Boolean(moving) || !platforms.length, onSelect: () => setEditing(true) },
+    );
+  }
+  const from = editing ? editFrom : start;
+  const to = shiftDate(from, 6);
+  const weekLabel = displayDate(from, from.slice(0, 7) === to.slice(0, 7) ? { day: "numeric" } : shortDate)
+    + "–" + displayDate(to, { day: "numeric", month: "long", year: today.slice(0, 4) === to.slice(0, 4) ? undefined : "numeric" });
 
   return <DragDropProvider sensors={(defaults) => defaults.map((sensor) => sensor === KeyboardSensor ? scheduleKeyboard : sensor)}
     onDragStart={({ operation }) => {
@@ -823,52 +956,72 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
       if (target) move(entry, target);
     }}>
     <p className="sr-only" id="schedule-drag-instructions">Пробел — взять или перетащить сюда. Стрелки — переместить. Escape — отменить.</p>
-    <div className={cn("grid min-w-0 grid-cols-1 items-start gap-5", !editing && "xl:grid-cols-[minmax(0,1fr)_350px]")}>
-      <section className="@container min-w-0" aria-labelledby="schedule-week">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h2 id="schedule-week" className="break-words font-serif text-2xl font-normal leading-tight text-foreground">
-              {displayDate(editing ? editFrom : start, shortDate)} — {displayDate(shiftDate(editing ? editFrom : start, 6), { ...shortDate, year: "numeric" })}
-            </h2>
-            <p className="mt-1 text-sm text-muted-foreground">Часовой пояс · {zone}</p>
-            {!editing && !failed && <p className="mt-0.5 text-xs text-muted-foreground">
-              {currentTemplate.effectiveFrom
-                ? `Версия шаблона с ${displayDate(currentTemplate.effectiveFrom, { day: "numeric", month: "long", year: "numeric" })}`
-                : "Исходная версия шаблона"}
-            </p>}
-          </div>
-          {!editing && <nav className="flex flex-wrap items-center gap-2" aria-label="Недели графика">
-            <Link className="week-control bg-card" href={scheduleHref("week", shiftDate(start, -7), scope)} aria-label="Предыдущая неделя"><ArrowLeft size={17} /></Link>
-            <Link className="week-control bg-card" href={scheduleHref("week", today, scope)}>Эта неделя</Link>
-            <Link className="week-control bg-card" href={scheduleHref("week", shiftDate(start, 7), scope)} aria-label="Следующая неделя"><ArrowRight size={17} /></Link>
-            {!failed && <>
-              <Button ref={reserveTrigger} variant="outline" className="bg-card xl:hidden" aria-haspopup="dialog" disabled={Boolean(moving)}
-                onClick={() => setReserveOpen(true)}>
-                <Archive size={17} aria-hidden="true" />Резерв
-              </Button>
-              <Button variant="outline" className="hidden bg-card xl:inline-flex" onClick={() => {
-                reserveHeading.current?.focus({ preventScroll: true });
-                reserveHeading.current?.scrollIntoView({ block: "nearest" });
-              }}>
-                <Archive size={17} aria-hidden="true" />Резерв
-              </Button>
-            </>}
-          </nav>}
+    <div className="planner" data-dragging={Boolean(moving)} data-board={board} data-editing={editing}>
+      <header className="planner-top">
+        <div>
+          <h1>{editing ? "График публикаций" : <><span className="md:hidden">График</span><span className="hidden md:inline">График публикаций</span></>}</h1>
+          {!failed && !editing && <p className="planner-summary">
+            Заполнено <b>{week.assignedSlots} из {week.totalSlots}</b> слотов
+            {week.partialSlots > 0 && <> · Частично <b>{week.partialSlots}</b></>}
+            {" · "}Нужно назначить <b>{counts.need}</b>
+          </p>}
         </div>
-        {!editing && <ScheduleControls view="week" date={focusDate ?? (start === weekStart(today) ? today : shiftDate(start, 3))}
-          platforms={platforms} filters={scope} disabled={busy || Boolean(moving)}
-          change={(next) => { setScope(next); applyFilter("all"); clearDetails(); setMessage(undefined); }} />}
-        {scoped && !editing && <p className="mt-2 text-xs text-muted-foreground">Итоги и резерв показаны по фильтрам. Пропуски, автозаполнение и история охватывают все площадки и форматы.</p>}
-        {!failed && !editing && <div className="mt-3 flex flex-wrap gap-2">
-          {weekEnd >= today && <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill(true)}>
-            Заполнить из резерва
+        {!editing && <div className="planner-tools">
+          {!failed && <Button ref={reserveTrigger} variant="outline" className="planner-reserve-link" aria-haspopup="dialog"
+            disabled={Boolean(moving)} onClick={() => setReserveOpen(true)}>
+            <Layers size={18} aria-hidden="true" />Резерв · {reserveGroups.length}
           </Button>}
-          <IconButton icon={History} label="История автозаполнения" variant="outline" aria-haspopup="dialog"
-            disabled={busy || Boolean(moving)} onClick={() => setHistoryOpen(true)} />
-          <Button variant="outline" disabled={busy} onClick={() => setRegistration({})}>
-            <Check size={16} aria-hidden="true" /> Отметить внеплановую публикацию
+          <Button variant={filterCount ? "default" : "outline"} aria-expanded={filtersOpen} aria-controls="planner-filters"
+            aria-label={filterCount ? "Фильтры · " + filterCount : "Фильтры"} onClick={() => setFiltersOpen(!filtersOpen)}>
+            <SlidersHorizontal size={17} aria-hidden="true" /><span className="hidden md:inline">Фильтры</span>{filterCount || null}
           </Button>
+          <ScheduleActionMenu label="Ещё действия графика" actions={weekActions} />
         </div>}
+      </header>
+      {!editing && <div id="planner-filters" hidden={!filtersOpen} className="planner-filters">
+        <ScheduleControls view="week" date={selectedDay} platforms={platforms} filters={scope} disabled={busy || Boolean(moving)}
+          change={(next) => { setScope(next); applyFilter("all"); clearDetails(); setMessage(undefined); }} />
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Фильтр слотов">
+          {(Object.keys(filterLabels) as ScheduleFilter[]).map((value) => {
+            const selected = filter === value;
+            return <button key={value} type="button" aria-pressed={selected} onClick={() => { clearDetails(); applyFilter(value); }}
+              className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors md:min-h-9",
+                selected ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-muted")}>
+              {filterLabels[value]}
+              <span className={cn("tabular-nums", selected ? "text-background/70" : "text-muted-foreground")}>{counts[value]}</span>
+            </button>;
+          })}
+        </div>
+        <p className="mt-1.5 text-xs text-muted-foreground">Прошедшие незаполненные слоты видны во «Все».</p>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Назначено выпусков · {scheduledReleaseCount} · {zone} · {currentTemplate.effectiveFrom
+            ? "Версия шаблона с " + displayDate(currentTemplate.effectiveFrom, { day: "numeric", month: "long", year: "numeric" })
+            : "Исходная версия шаблона"}
+        </p>
+      </div>}
+      <div className="planner-period">
+        <nav aria-label="Недели графика">
+          {!editing && <Link className="week-control" href={weekLink(shiftDate(start, -7))} aria-label="Предыдущая неделя"><ChevronLeft size={16} /></Link>}
+          <h2 id="schedule-week">{weekLabel}</h2>
+          {!editing && <>
+            <Link className="week-control" href={weekLink(shiftDate(start, 7))} aria-label="Следующая неделя"><ChevronRight size={16} /></Link>
+            {start === weekStart(today)
+              ? <Button size="sm" variant="outline" className="hidden md:inline-flex" onClick={() => chooseDay(today)}>Сегодня</Button>
+              : <Link className="week-control planner-today" href={weekLink(today)}>Сегодня</Link>}
+          </>}
+          <small className="hidden text-muted-foreground md:inline">{zone}</small>
+        </nav>
+        {!editing && <div className="planner-modes" role="group" aria-label="Вид графика">
+          <Button variant="ghost" size="sm" aria-pressed={!board} onClick={() => setWeekly(false)}><List size={16} />Список</Button>
+          <Button variant="ghost" size="sm" aria-pressed={board} onClick={() => { clearDetails(); setWeekly(true); }}><CalendarDays size={16} />Неделя</Button>
+        </div>}
+      </div>
+      <div className="planner-body">
+      <section className="@container min-w-0" aria-labelledby="schedule-week">
+        {focusSlot && !linkedTarget && !editing && !failed && <p role="status" className="mt-3 text-sm text-muted-foreground">
+          Слот по ссылке недоступен на выбранную дату.
+        </p>}
+        {scoped && !editing && <p className="mt-2 text-xs text-muted-foreground">Итоги и резерв показаны по фильтрам. Пропуски, автозаполнение и история охватывают все площадки и форматы.</p>}
         {failed ? <p className="mt-4 text-sm text-destructive" role="alert">Не удалось загрузить график. Обновите страницу.</p> : <>
           {message && !message.destination && !editing && <p className={message.error ? "form-error mt-3" : "muted mt-3"} role={message.error ? "alert" : "status"}>{message.text}</p>}
           {!editing && missed.length > 0 && <details id="schedule-missed" className="mt-4 rounded-xl border bg-card p-4">
@@ -876,20 +1029,11 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
             <p className="muted my-2 text-sm">Дата прошла, публикация не подтверждена. Подбор работает для готовых выпусков из слотов. Закреплённые выпуски можно перенести вручную.</p>
             <Button variant="outline" disabled={busy || Boolean(moving)} onClick={() => setAutofill("missed")}>Подобрать свободные места</Button>
             <ul className="mt-3 max-h-[55vh] divide-y overflow-y-auto">
-              {missed.map((entry) => <li key={entry.id} className="py-3">
-                <p className="break-words font-medium">{entry.material.title}</p>
-                <p className="muted text-sm">{displayDate(entry.scheduled_on!, { day: "numeric", month: "long", year: "numeric" })} · {releaseLabel(entry)}{entry.is_pinned && " · Закреплено"}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <Button variant="outline" disabled={busy} onClick={(event) => openPicker(entry.item_id, [entry.id], event.currentTarget)}>Выбрать слот</Button>
-                  <Button variant="ghost" disabled={busy} onClick={() => submitGroup(entry.item_id, null, [entry.id])}>В резерв</Button>
-                </div>
-                <PublicationControl publishOnly userId={userId} entry={entry} itemId={entry.item_id} today={today}
-                  platform={entry.platform_key} format={entry.material.format} disabled={busy} onChange={(saved) => {
-                    setUpdates((current) => ({ ...current, [saved.id]: saved }));
-                    setMessage({ text: "Публикация сохранена в архиве." });
-                    router.refresh();
-                  }} />
-              </li>)}
+              {agendaGroups(missed).reverse().map((group) => <MissedScheduleGroup key={group[0].id}
+                group={group} zone={zone} disabled={busy || Boolean(moving)}
+                onPublish={setPublishing}
+                onChoose={openPicker}
+                onReturn={(itemId, ids) => submitGroup(itemId, null, ids)} />)}
             </ul>
           </details>}
           {editing ? <TemplateEditor initial={editingVersion.slots} startsOn={editFrom} platforms={platforms} busy={busy}
@@ -922,51 +1066,28 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
               clearDetails();
               setMessage({ text: "Шаблон недели сохранён." });
             })} /> : <>
-              <section aria-label="Итоги недели" className="mt-4 rounded-card border border-border bg-card">
-                <dl className="grid grid-cols-2 divide-x divide-border">
-                  <div className="px-3 py-2">
-                    <dt className="text-xs text-muted-foreground">Назначено выпусков</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{scheduledReleaseCount}</dd>
-                  </div>
-                  <div className="px-3 py-2">
-                    <dt className="text-xs text-muted-foreground">Полностью заполнено слотов</dt>
-                    <dd className="text-lg font-semibold tabular-nums">{week.assignedSlots} из {week.totalSlots}</dd>
-                  </div>
-                </dl>
-              </section>
-              <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Фильтр слотов">
-                {(Object.keys(filterLabels) as ScheduleFilter[]).map((value) => {
-                  const selected = filter === value;
-                  return <button key={value} type="button" aria-pressed={selected} onClick={() => applyFilter(value)}
-                    className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors md:min-h-9",
-                      selected ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:bg-muted")}>
-                    {filterLabels[value]}
-                    <span className={cn("font-mono tabular-nums", selected ? "text-background/70" : "text-muted-foreground")}>{counts[value]}</span>
-                  </button>;
-                })}
-              </div>
-              <p className="mt-1.5 text-xs text-muted-foreground">Прошедшие незаполненные слоты видны во «Все».</p>
               {dragFilterNote && <p className="mt-2 text-xs text-muted-foreground" role="status">Для переноса показаны все слоты.</p>}
-              {scoped && !targets.length && !shown.some((entry) => entry.status !== "reserve" && days.includes(entry.scheduled_on ?? entry.published_on ?? "")) &&
-                <p className="muted mt-4 text-sm">В этой неделе нет подходящих слотов и выпусков.</p>}
-              <ol className="mt-4 space-y-3">
-                {days.map((day, index) => {
-                  const past = isPastPublicationDate(day, today);
-                  const dayTargets = targets.filter((target) => target.date === day);
-                  const completion = dayCompletion(dayTargets, latest);
-                  const visibleTargets = filterTargets(dayTargets, latest, filter, today);
-                  const dayEntries = shown.filter((entry) => (entry.scheduled_on ?? entry.published_on) === day && entry.status !== "reserve");
-                  const outside = dayEntries.filter((entry) => !dayTargets.some(({ slot }) => slot.id === entry.schedule_slot
-                    && fitsSlot(slot, day, entry.material.format, entry.platform_key, entry.publication_method ?? null)));
-                  const visibleOutside = filter === "all" ? outside : [];
+              {!visibleDays.length && <p role="status" className="my-4 text-sm text-muted-foreground">
+                Нет публикаций по этим фильтрам. <Button size="sm" variant="outline"
+                  onClick={() => { setScope(allReleases); applyFilter("all"); clearDetails(); }}>Сбросить фильтры</Button>
+              </p>}
+              {!board && <nav aria-label="Дни недели" className="planner-dates">
+                {days.map((day, index) => <button type="button" key={day} onClick={() => chooseDay(day)}
+                  disabled={!matches.includes(day)} aria-pressed={selectedDay === day && matches.includes(day)}
+                  aria-label={displayDate(day, { weekday: "long", day: "numeric", month: "long" })}
+                  aria-current={day === today ? "date" : undefined}>
+                  <span>{["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"][index]}</span><b>{Number(day.slice(-2))}</b>
+                </button>)}
+              </nav>}
+              <ol className="planner-days">
+                {displayedDays.map(({ day, index, past, completion, dayTargets, visibleTargets, visibleOutside }) => {
                   const publishedOutside = groupByMaterial(visibleOutside.filter((entry) => entry.status === "published"));
                   const outsideCards = [
                     ...publishedOutside.map((group) => <ScheduleGroupCard key={group.itemId} group={group} variant="outside" />),
                     ...visibleOutside.filter((entry) => entry.status === "scheduled").map(outsideCard),
                   ];
-                  if ((filter !== "all" || scoped) && !visibleTargets.length && !outsideCards.length) return null;
                   return <ScheduleDay key={day} date={day} weekday={weekdays[index]} isToday={day === today} isPast={past}
-                    completion={completion}
+                    completion={completion} board={board} index={index} onChoose={() => chooseDay(day)}
                     isEmpty={dayTargets.length === 0 && visibleOutside.length === 0}
                     emptyDescription={index === 6 ? "Резерв, аналитика и подготовка следующей недели" : undefined}
                     outside={outsideCards.length ? outsideCards : undefined}>
@@ -990,6 +1111,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
                             return Boolean(entry && canFill({ slot, date: day }, entry));
                           }}>
                           {({ ref, isDropTarget }) => <ScheduleSlotCard
+                            board={board}
                             slot={slot}
                             category={scheduleSlotCategory(slot)}
                             formatLabel={formats[slot.format]}
@@ -998,12 +1120,13 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
                             publications={groups.length ? <ul className="space-y-1.5">{groups.map((group) => slotGroupCard(group, target))}</ul> : undefined}
                             dropState={moving ? (compatible ? "available" : "blocked") : undefined}
                             isDropTarget={isDropTarget}
-                            disabled={past || busy}
+                            disabled={past || busy || Boolean(moving)}
                             past={past}
                             selected={isSelected}
                             onSelect={(trigger) => selectSlot(slot.id, day, trigger)}
                             dropRef={ref}
                             onAssign={(trigger) => openAssignment(slot.id, day, trigger)}
+                            onCreate={past || !slotState.freePlatforms.length ? undefined : () => openQuickMaterial(target)}
                             onRegister={busy || moving || !slotState.freePlatforms.length ? undefined : () => setRegistration({
                               target: { ...target, revision: currentTemplate.revision, freePlatforms: slotState.freePlatforms },
                             })}
@@ -1018,7 +1141,7 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
             </>}
         </>}
       </section>
-      {!editing && <div className="min-w-0 self-stretch space-y-5">
+      {!editing && <div className="planner-side min-w-0 self-stretch space-y-5">
         {!reserveOpen && <DropZone dropId={reserveTarget} disabled={busy || editing || failed}
           accepts={(id) => {
             const key = String(id);
@@ -1026,22 +1149,25 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
             if (group) return group.scheduled.length > 0;
             return latest.some((entry) => entry.id === key && entry.status === "scheduled");
           }}>
-          {({ ref, isDropTarget }) => <ScheduleReserve
+          {({ ref, isDropTarget }) => board ? <div ref={ref} className="planner-return" data-over={isDropTarget}>Вернуть в резерв</div> : <ScheduleReserve
             dropRef={ref}
             isDropTarget={isDropTarget}
             detailsOpen={Boolean(details)}
             summary={!failed && reserveGroups.length ? reserveCount : undefined}
             failed={failed}
             query={reserveQuery} total={reserveGroups.length} found={matchingReserveGroups.length} onQueryChange={setReserveQuery}
+            footer={!failed && weekEnd >= today && <Button className="mt-4 w-full" variant="outline" disabled={busy || Boolean(moving)}
+              onClick={() => setAutofill(true)}><CalendarRange size={17} />Заполнить неделю</Button>}
             headingRef={reserveHeading}>
             {matchingReserveGroups.map((group) => reserveGroupCard(group))}
           </ScheduleReserve>}
         </DropZone>}
         {details && <div ref={desktopDetailsRef} className="hidden xl:block">{details}</div>}
       </div>}
+      </div>
     </div>
     {!reserveOpen && !editing && assignmentFeedback &&
-      <div className="fixed inset-x-3 bottom-3 z-40 rounded-panel border border-border bg-card p-3 shadow-lg sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md">
+      <div className="planner-feedback fixed inset-x-3 bottom-3 z-40 rounded-panel border border-border bg-card p-3 shadow-lg sm:inset-x-auto sm:right-5 sm:bottom-5 sm:max-w-md">
         {assignmentFeedback}
       </div>}
     {reserveOpen && !editing && <SchedulePlanningDialog id="schedule-reserve-panel" title="Резерв"
@@ -1203,6 +1329,14 @@ export function ScheduleView({ focusDate, initialFilters = allReleases, userId, 
         firstTarget);
       router.refresh();
     }} />}
+    {quickMaterial && <ScheduleQuickMaterialDialog userId={userId} target={quickMaterial}
+      onClose={() => setQuickMaterial(undefined)} onSaved={(title, keys) => {
+        setQuickMaterial(undefined);
+        applyFilter("all");
+        reportPlacement(`«${title}» назначен на ${placementTime(quickMaterial)}`,
+          quickMaterial.platforms.filter(({ key }) => keys.includes(key)).map(({ label }) => label), quickMaterial);
+        router.refresh();
+      }} />}
     {readyVideo && <ScheduleReadyVideoDialog userId={userId} target={readyVideo}
       onClose={() => setReadyVideo(undefined)} onSaved={(platformKeys) => {
         setReadyVideo(undefined);

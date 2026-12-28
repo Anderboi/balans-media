@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { allReleases, filteredSlots, monthDays, monthRange, scheduleFilters, scheduleHref } from "../src/lib/schedule-month.ts";
+import { allReleases, filteredSlots, linkedScheduleTarget, monthDays, monthRange, scheduleFilters, scheduleHref, scheduleSlotHref } from "../src/lib/schedule-month.ts";
 import type { PublicationEntry } from "../src/lib/publications.ts";
 import type { ScheduleSlot } from "../src/lib/schedule-template.ts";
 
@@ -15,6 +15,15 @@ const entry: PublicationEntry = {
   platform: { label: "VK" }, material: { title: "Свет", format: "video", status: "ready" },
 };
 const filters = { platform: "vk", format: "video" };
+
+test("ссылка открывает конкретный слот только в его день и неделю", () => {
+  assert.equal(scheduleSlotHref(date, slot.id), "/schedule?week=2026-12-14&slot=video#schedule-slot-video");
+  assert.deepEqual(linkedScheduleTarget(date, slot.id, date, [slot]), { date, slotId: slot.id });
+  assert.equal(linkedScheduleTarget("2026-12-15", slot.id, date, [slot]), undefined);
+  assert.equal(linkedScheduleTarget(date, slot.id, "2026-12-07", [slot]), undefined);
+  assert.equal(linkedScheduleTarget(date, slot.id, date, []), undefined);
+  assert.equal(linkedScheduleTarget(date, "bad/id", date, [slot]), undefined);
+});
 
 test("month navigation includes partial weeks, leap day, year rollover and six-week months", () => {
   const range = monthRange("2024-02", date);

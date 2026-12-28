@@ -25,12 +25,10 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
@@ -53,23 +51,7 @@ export const sectionIcons: Record<Section, LucideIcon> = {
   settings: Settings,
 };
 
-const navigationGroups = [
-  {
-    label: "Планирование",
-    items: ["today", "schedule", "ideas"],
-  },
-  {
-    label: "Производство",
-    items: ["studio"],
-  },
-  {
-    label: "Библиотека",
-    items: ["media", "archive"],
-  },
-] as const satisfies readonly {
-  label: string;
-  items: readonly Section[];
-}[];
+const navigation = ["today", "schedule", "ideas", "studio", "media", "archive"] as const;
 
 interface AppSidebarProps {
   section: Section;
@@ -148,16 +130,11 @@ export function AppSidebar({
           <Link
             href="/"
             className="media-sidebar-brand"
-            aria-label="Balans Media — главная"
+            aria-label="21·11 Media — главная"
             onNavigate={closeMobile}
           >
-            <span className="brand-mark" aria-hidden="true">
-              B
-            </span>
-
-            <span className="media-brand-name">
-              Balans <span className="brand-media">Media</span>
-            </span>
+            <span className="media-buro-logo" aria-hidden="true" />
+            <span className="media-brand-name">Media</span>
           </Link>
 
           <Button
@@ -170,9 +147,6 @@ export function AppSidebar({
             title={toggleLabel}
             onClick={toggleSidebar}
           >
-            <span className="brand-mark media-toggle-brand" aria-hidden="true">
-              B
-            </span>
 
             <ToggleIcon
               size={20}
@@ -188,17 +162,11 @@ export function AppSidebar({
 
       <SidebarContent className="media-sidebar-content">
         <nav aria-label="Основная навигация">
-          {navigationGroups.map((group) => (
-            <SidebarGroup key={group.label} className="media-sidebar-group">
-              <SidebarGroupLabel className="media-sidebar-group-label">
-                {group.label}
-              </SidebarGroupLabel>
-
-              <SidebarGroupContent>
-                <SidebarMenu>{group.items.map(renderLink)}</SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
+          <SidebarGroup className="media-sidebar-group">
+            <SidebarGroupContent>
+              <SidebarMenu>{navigation.map(renderLink)}</SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
         </nav>
       </SidebarContent>
 
@@ -241,11 +209,11 @@ export function AppSidebar({
         <div className="media-sidebar-account">
           <div className="media-account-info">
             <span className="workspace-avatar" aria-hidden="true">
-              B
+              21
             </span>
 
             <div className="media-sidebar-label">
-              <strong>Balans</strong>
+              <strong>21·11 Media</strong>
               <small>Личное пространство</small>
             </div>
           </div>

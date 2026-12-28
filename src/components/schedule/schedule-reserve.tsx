@@ -14,6 +14,7 @@ type ScheduleReserveProps = {
   found: number;
   onQueryChange: (value: string) => void;
   children?: ReactNode;
+  footer?: ReactNode;
   dropRef?: (element: Element | null) => void;
   isDropTarget?: boolean;
   detailsOpen?: boolean;
@@ -21,7 +22,7 @@ type ScheduleReserveProps = {
 };
 
 export function ScheduleReserve({
-  summary, failed, panel, query, total, found, onQueryChange, children, dropRef, isDropTarget, detailsOpen, headingRef,
+  summary, failed, panel, query, total, found, onQueryChange, children, footer, dropRef, isDropTarget, detailsOpen, headingRef,
 }: ScheduleReserveProps) {
   const searching = Boolean(query.trim());
   const content = failed ? <p className="mt-3 text-sm text-muted-foreground">Резерв недоступен.</p> : <>
@@ -44,9 +45,9 @@ export function ScheduleReserve({
     className="schedule-reserve min-w-0 rounded-panel" aria-labelledby="schedule-reserve">
     <Surface variant="panel" className="min-w-0 p-5">
       <SectionHeader id="schedule-reserve" headingRef={headingRef} headingTabIndex={-1} title="Резерв"
-        count={failed ? undefined : summary}
-        description="Перетащите материал на подходящий слот графика или выберите его вручную." />
+        count={failed ? undefined : summary} />
       {content}
+      {footer}
     </Surface>
   </section>;
 }

@@ -83,13 +83,13 @@ export function StudioSidebarMenu({
           <PopoverTrigger asChild>
             <SidebarMenuButton
               isActive={active}
-              tooltip="Studio"
-              aria-label="Разделы Studio"
+              tooltip="Материалы"
+              aria-label="Материалы"
               className="media-sidebar-item"
             >
               <Clapperboard size={20} strokeWidth={1.75} aria-hidden="true" />
 
-              <span className="media-sidebar-label">Studio</span>
+              <span className="media-sidebar-label">Материалы</span>
             </SidebarMenuButton>
           </PopoverTrigger>
 
@@ -98,12 +98,12 @@ export function StudioSidebarMenu({
             align="start"
             sideOffset={12}
             collisionPadding={12}
-            aria-label="Разделы Studio"
+            aria-label="Материалы"
             className="media-studio-popover"
           >
-            <p className="media-studio-popover-title">Studio</p>
+            <p className="media-studio-popover-title">Материалы</p>
 
-            <nav aria-label="Разделы Studio">
+            <nav aria-label="Материалы">
               {studioNavigationItems.map((key) => {
                 const item = studioNavigation[key];
                 const Icon = studioIcons[key];
@@ -133,7 +133,7 @@ export function StudioSidebarMenu({
   // Expanded Sidebar and Mobile
 
   return (
-    <Collapsible.Root asChild defaultOpen={active}>
+    <Collapsible.Root asChild defaultOpen>
       <SidebarMenuItem>
         <Collapsible.Trigger asChild>
           <SidebarMenuButton
@@ -142,7 +142,7 @@ export function StudioSidebarMenu({
           >
             <Clapperboard size={20} strokeWidth={1.75} aria-hidden="true" />
 
-            <span className="media-sidebar-label">Studio</span>
+            <span className="media-sidebar-label">Материалы</span>
 
             <ChevronDown
               size={16}

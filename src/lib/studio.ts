@@ -74,7 +74,7 @@ export const saveItemSchema = z.discriminatedUnion("format", [
   materialFields.extend({ format: z.literal("post"), text: z.string().max(maxImportTextLength) }),
   materialFields.extend({
     format: z.literal("carousel"), slides: carouselSlidesSchema.nullable(), sourceUrl: materialSourceSchema.nullable().optional(),
-  }).refine((value) => Boolean(value.slides || value.sourceUrl)),
+  }).refine((value) => value.status === "draft" || Boolean(value.slides || value.sourceUrl)),
   materialFields.extend({ format: z.literal("video"), sourceUrl: materialSourceSchema.nullable() }),
 ]);
 
@@ -118,7 +118,7 @@ export type StudioItemSummary = {
   id: string; title: string; format: Format; status: Readiness; package_id: string | null; revision: number;
 };
 export type StudioItem = StudioItemSummary & {
-  idea_id: string | null; text_body: string; source_url: string | null; local_video_path?: string | null;
+  idea_id: string | null; text_body: string; source_url: string | null; local_video_path?: string | null; planning_note?: string;
 } & (
   | { format: "article"; document: JSONContent }
   | { format: "post" | "video"; document: null }

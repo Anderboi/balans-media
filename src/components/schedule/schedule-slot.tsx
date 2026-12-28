@@ -1,16 +1,15 @@
-import { Zone } from "./zone";
-import { AlertTriangle, Check, ChevronRight, CircleDashed, ClipboardCheck } from "lucide-react";
+import { ChevronRight, ClipboardCheck, Layers, Plus } from "lucide-react";
 import type { ReactNode } from "react";
-import { ContentTypeBadge } from "@/components/ui/content-type-badge";
+import { Button } from "@/components/ui/button";
 import type { ContentCategory } from "@/components/ui/content-type";
 import type { SlotCompletion } from "@/lib/schedule-completion";
 import type { ScheduleSlot as ScheduleSlotData } from "@/lib/schedule-template";
 import { cn } from "@/lib/utils";
 import { ScheduleActionMenu } from "./schedule-action-menu";
 import { ScheduleCategoryIcon } from "./schedule-category-icon";
-import { scheduleCategoryBadge } from "./schedule-content-category";
 
 type ScheduleSlotProps = {
+  board: boolean;
   slot: ScheduleSlotData;
   category: ContentCategory | null;
   formatLabel: string;
@@ -26,75 +25,59 @@ type ScheduleSlotProps = {
   dropRef?: (element: Element | null) => void;
   onAssign: (trigger: HTMLButtonElement) => void;
   onRegister?: () => void;
+  onCreate?: () => void;
 };
 
 export function ScheduleSlot({
-  slot, category, formatLabel, platforms, completion, publications,
+  board, slot, category, formatLabel, platforms, completion, publications,
   dropState, isDropTarget, disabled, past, selected = false, onSelect, dropRef,
-  onAssign, onRegister,
+  onAssign, onRegister, onCreate,
 }: ScheduleSlotProps) {
-  const badge = scheduleCategoryBadge(slot.title, slot.format, category, formatLabel);
   const stateClass = isDropTarget ? "border-s-foreground bg-foreground/5 ring-1 ring-inset ring-foreground/25"
     : dropState === "available" ? "border-s-foreground bg-foreground/[0.03]"
       : dropState === "blocked" ? "border-dashed border-s-border bg-muted/15"
         : selected ? "border-s-accent-foreground bg-accent/5"
           : "border-s-transparent";
-  const platformStates = [
-    { keys: completion.assignedPlatforms, label: "Занято", icon: Check, tone: "text-success" },
-    { keys: completion.freePlatforms, label: past ? "Остались свободны" : "Свободно", icon: CircleDashed, tone: "text-muted-foreground" },
-    { keys: completion.blockedPlatforms, label: "Занято несовместимым выпуском", icon: AlertTriangle, tone: "text-warning" },
-  ];
+  const labels = (keys: string[]) => keys.map(key => platforms.find(p => p.key === key)?.label ?? key).join(" · ");
+  const open = completion.freePlatforms.length > 0;
+  const menu = onRegister ? [{ label: "Записать публикацию", icon: ClipboardCheck, opensDialog: true, onSelect: onRegister }] : [];
+  const slotActions = board && !past && open
+    ? [{ label: "Из резерва", icon: Layers, opensDialog: true, disabled, onSelect: onAssign }, ...menu] : menu;
   return <section ref={dropRef} tabIndex={-1} id={`schedule-slot-${slot.id}`} aria-labelledby={`schedule-slot-title-${slot.id}`}
     data-format={slot.format} data-disabled={disabled || undefined} data-selected={selected || undefined}
     data-drop={dropState === "available" ? "yes" : dropState === "blocked" ? "no" : undefined}
-    data-over={isDropTarget || undefined}
-    className={cn("border-b border-border/60 border-s-2 py-2.5 transition-colors focus:outline-2 focus:-outline-offset-2 focus:outline-ring last:border-b-0", stateClass)}>
-    <div className="grid grid-cols-[3rem_auto_minmax(0,1fr)] items-start gap-x-2.5 gap-y-2 @[34rem]:grid-cols-[3.5rem_auto_minmax(0,1fr)_minmax(12rem,1.15fr)]">
-      <time className="pt-0.5 font-mono text-xs font-medium text-foreground">
-        {slot.time}
-        <span className="mt-0.5 block text-[10px] font-normal text-muted-foreground"><Zone /></span>
-      </time>
-      <ScheduleCategoryIcon category={category} className="size-8 rounded-control" />
-      <div className="min-w-0">
-        <h4 id={`schedule-slot-title-${slot.id}`} className="min-w-0">
-          <button type="button" onClick={(event) => onSelect(event.currentTarget)} aria-expanded={selected}
-            aria-label={`${selected ? "Закрыть" : "Открыть"} детали публикации «${slot.title}»`}
-            className={cn("group flex min-h-10 w-full min-w-0 items-start gap-1 rounded-control py-0.5 text-left text-sm font-medium transition-colors",
-              selected ? "text-accent-foreground" : "text-foreground hover:text-accent-foreground")}>
-            <span className="min-w-0 break-words">{slot.title}</span>
-            <ChevronRight size={15} aria-hidden="true"
-              className={cn("mt-0.5 shrink-0 transition-transform group-hover:translate-x-0.5",
-                selected ? "text-accent-foreground" : "text-muted-foreground")} />
-          </button>
-        </h4>
-        {badge.show && <ContentTypeBadge category={category ?? "unknown"} label={badge.label} showIcon={false} />}
-        <dl aria-label="Площадки слота" className="mt-1 space-y-1 text-xs">
-          {platformStates.filter(({ keys }) => keys.length > 0).map(({ keys, label, icon: Icon, tone }) =>
-            <div key={label} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <dt className={cn("inline-flex items-center gap-1 font-medium", tone)}>
-                <Icon size={13} aria-hidden="true" />{label}
-              </dt>
-              <dd className="min-w-0 break-words text-foreground">
-                {keys.map((key) => platforms.find((platform) => platform.key === key)?.label ?? key).join(" · ")}
-              </dd>
-            </div>)}
-        </dl>
-        {slot.description && <p className="mt-1 line-clamp-1 break-words text-xs text-muted-foreground">{slot.description}</p>}
+    data-over={isDropTarget || undefined} data-empty={!publications} data-past={past}
+    className={cn("planner-slot border-s-2 transition-colors focus:outline-2 focus:-outline-offset-2 focus:outline-ring", stateClass)}>
+    <h4 id={`schedule-slot-title-${slot.id}`}>
+      <button type="button" onClick={event => onSelect(event.currentTarget)} aria-expanded={selected}
+        title={slot.title + (slot.description ? " · " + slot.description : "")}
+        aria-label={`${selected ? "Закрыть" : "Открыть"} детали публикации «${slot.title}» · ${slot.time}`}>
+        <time>{slot.time}</time><ChevronRight size={14} aria-hidden="true" />
+      </button>
+    </h4>
+    {!publications && <div className="planner-vacancy">
+      <ScheduleCategoryIcon category={category} />
+      <div>
+        <button type="button" onClick={event => onSelect(event.currentTarget)} aria-expanded={selected}>{slot.title}</button>
+        <p>{[slot.title !== formatLabel && formatLabel, labels(completion.freePlatforms)].filter(Boolean).join(" · ")}</p>
+        {past && open && <small>Прошедшее время</small>}
       </div>
-      {(publications || (completion.freePlatforms.length > 0 && (onRegister || !past))) &&
-        <div className="col-span-3 min-w-0 space-y-1.5 @[34rem]:col-span-1">
-          {publications}
-          {completion.freePlatforms.length > 0 && (onRegister || !past) &&
-            <div className="flex flex-wrap items-center justify-end gap-1">
-              {!past && <button type="button" disabled={disabled} aria-haspopup="dialog"
-                onClick={(event) => onAssign(event.currentTarget)}
-                className="inline-flex min-h-11 items-center rounded-control border border-primary bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/85 disabled:pointer-events-none disabled:opacity-50 md:min-h-10">
-                Назначить
-              </button>}
-              {onRegister && <ScheduleActionMenu label={`Действия слота «${slot.title}»`}
-                actions={[{ label: "Записать публикацию", icon: ClipboardCheck, opensDialog: true, onSelect: onRegister }]} />}
-            </div>}
-        </div>}
-    </div>
+    </div>}
+    {publications && <div className="planner-assigned">{publications}</div>}
+    {completion.blockedPlatforms.length > 0 && <p className="planner-blocked">
+      Занято несовместимым выпуском · {labels(completion.blockedPlatforms)}
+    </p>}
+    {open && <div className="planner-fill">
+      {publications && <span className="text-xs text-muted-foreground">Свободно · {labels(completion.freePlatforms)}</span>}
+      {onCreate && <Button variant="ghost" size="sm" disabled={disabled} aria-haspopup="dialog" onClick={onCreate}
+        aria-label={`Добавить материал · ${slot.title}, ${slot.time}`}>
+        <Plus size={16} strokeWidth={1.75} aria-hidden="true" /><span>Добавить</span>
+      </Button>}
+      {!board && !past && <Button className="planner-assign" size="sm" variant="outline" disabled={disabled}
+        aria-haspopup="dialog" onClick={event => onAssign(event.currentTarget)}>
+        <Layers size={16} aria-hidden="true" />Из резерва
+      </Button>}
+      <ScheduleActionMenu label={`Действия слота «${slot.title}»`} actions={slotActions} />
+    </div>}
   </section>;
 }

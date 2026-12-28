@@ -35,9 +35,15 @@ async function loadCover(userId: string, item: string, video: boolean, source?: 
 export function ScheduleCover({ entry, className, children }: {
   entry: PublicationEntry; className?: string; children?: ReactNode;
 }) {
+  return <MaterialCover item={entry.item_id} video={entry.material.format === "video"} className={className}>
+    {children ?? <ScheduleCategoryIcon category={scheduleEntryCategory(entry)} className={className} />}
+  </MaterialCover>;
+}
+
+export function MaterialCover({ item, video, className, children }: {
+  item: string; video: boolean; className?: string; children: ReactNode;
+}) {
   const context = useContext(CoverContext);
-  const item = entry.item_id;
-  const video = entry.material.format === "video";
   const userId = context?.userId;
   const source = context?.sources[item];
   const host = useRef<HTMLSpanElement>(null);
@@ -62,9 +68,8 @@ export function ScheduleCover({ entry, className, children }: {
       if (url) URL.revokeObjectURL(url);
     };
   }, [userId, item, video, source]);
-  const fallback = children ?? <ScheduleCategoryIcon category={scheduleEntryCategory(entry)} className={className} />;
   return <span ref={host} className="inline-flex shrink-0" aria-hidden="true">
-    {preview?.item !== item ? fallback : <span className={"schedule-cover " + (className ?? "size-10")}>
+    {preview?.item !== item ? children : <span className={"schedule-cover " + (className ?? "size-10")}>
       {preview.movie ? <video muted playsInline preload="metadata" src={preview.url + "#t=0.1"} onError={() => setPreview(undefined)} />
         : <Image unoptimized width={80} height={80} alt="" src={preview.url} onError={() => setPreview(undefined)} />}
     </span>}

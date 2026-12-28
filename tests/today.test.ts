@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildToday, forecastWeeks } from "../src/lib/today.ts";
+import { agendaGroups, buildToday, forecastWeeks } from "../src/lib/today.ts";
 import type { PublicationEntry } from "../src/lib/publications.ts";
 import type { ScheduleSlot } from "../src/lib/schedule-template.ts";
 
@@ -14,6 +14,14 @@ function release(id: string, overrides: Partial<PublicationEntry> = {}): Publica
     material: { title: id, format: "video", status: "ready" }, ...overrides };
 }
 const scheduled = { status: "scheduled", scheduled_on: date, schedule_slot: "video", scheduled_time: "19:00:00" } as const;
+
+test("один блок объединяет площадки, сохраняя разные даты, слоты и материалы", () => {
+  const rows = ["vk", "instagram", "tiktok"].map((key) => release(key, { ...scheduled, item_id: "one", platform_key: key }));
+  const other = release("next", { ...scheduled, item_id: "one", schedule_slot: "evening" });
+  const later = release("later", { ...scheduled, item_id: "one", scheduled_on: "2026-12-15" });
+  const separate = release("separate", scheduled);
+  assert.deepEqual(agendaGroups([...rows, other, later, separate]), [rows, [other], [later], [separate]]);
+});
 
 test("one ready release covers one day, not a second occurrence of the same slot", () => {
   const desk = buildToday(date, [release("a"), release("b", { material: { title: "b", format: "video", status: "draft" } })],

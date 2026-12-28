@@ -8,7 +8,6 @@ import { ScheduleZoneProvider } from "@/components/schedule/zone";
 import { ArchiveView } from "@/components/archive-view";
 import { archiveFilters, archiveRequest, type ArchiveParams, type ArchiveResult } from "@/lib/archive";
 import { ScheduleEditingProvider } from "@/components/schedule/schedule-editing";
-import { ScheduleTemplateAction } from "@/components/schedule/schedule-template-action";
 import { ScheduleMonth } from "@/components/schedule/schedule-month";
 import { ScheduleCovers, type CoverSource } from "@/components/schedule/schedule-cover";
 import { monthRange, scheduleFilters } from "@/lib/schedule-month";
@@ -20,11 +19,11 @@ import { findWorkspace, listCloudIdeas } from "@/lib/supabase/ideas";
 import { createSupabase, getIdentity } from "@/lib/supabase/server";
 import { listRecentDrafts, readPlatforms } from "@/lib/supabase/studio";
 import type { Platform, StudioItemSummary } from "@/lib/studio";
-import { defaultSchedule } from "@/lib/schedule-template";
+import { defaultSchedule, slotId } from "@/lib/schedule-template";
 import { calendarDate, dateInZone, shiftDate, weekStart, type PublicationEntry } from "@/lib/publications";
 import { publicationWorkspace, readPublicationEntries, readScheduleTemplate, readTodayPublications } from "@/lib/supabase/publications";
 
-export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemplateOnOpen, section, week, month, platform, format }: { ideaSettings?: boolean; archiveParams?: ArchiveParams; editTemplateOnOpen?: boolean; section: Section; week?: string; month?: string; platform?: string; format?: string }) {
+export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemplateOnOpen, calendar, section, week, month, slot, platform, format }: { ideaSettings?: boolean; archiveParams?: ArchiveParams; editTemplateOnOpen?: boolean; calendar?: boolean; section: Section; week?: string; month?: string; slot?: string; platform?: string; format?: string }) {
   const supabase = await createSupabase("read");
   if (!supabase) return <Workspace section={section} />;
 
@@ -145,11 +144,12 @@ export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemp
           templates={monthTemplates} entries={entries} platforms={platforms} initialFilters={filters} failed={loadFailed} />
       </ScheduleCovers>
     </Workspace>;
+    const focusSlot = slotId.safeParse(slot).data;
+    const focusDate = calendarDate.safeParse(week).data;
     return <ScheduleZoneProvider value={zone}><ScheduleEditingProvider key={String(editTemplateOnOpen)} initialEditing={editTemplateOnOpen && !loadFailed && Boolean(platforms.length)}>
-      <Workspace key={identity.id} section={section} cloud={cloud} wide pageSubtitle="Еженедельный ритм публикаций"
-        pageAction={<ScheduleTemplateAction startsOn={editFrom} disabled={loadFailed || !platforms.length} />}>
+      <Workspace key={identity.id} section={section} cloud={cloud} wide embeddedHeading>
         <ScheduleCovers userId={identity.id} sources={covers}>
-          <ScheduleView key={[start, filters.platform, filters.format].join(":")} initialFilters={filters} focusDate={calendarDate.safeParse(week).data} userId={identity.id} entries={entries} start={start} today={today}
+          <ScheduleView calendar={calendar} key={[start, filters.platform, filters.format, focusDate, focusSlot, calendar].join(":")} initialFilters={filters} focusDate={focusDate} focusSlot={focusSlot} userId={identity.id} entries={entries} start={start} today={today}
             template={template} editFrom={editFrom} editTemplate={editTemplate} platforms={platforms} failed={loadFailed} />
         </ScheduleCovers>
       </Workspace>

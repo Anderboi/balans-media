@@ -9,10 +9,10 @@ export function ScheduleControls({ view, date, platforms, filters, change, disab
   change: (filters: ScheduleFilters) => void; disabled?: boolean;
 }) {
   return <div className="schedule-controls">
-    <nav aria-label="Вид графика">
+    {view === "month" && <nav aria-label="Вид графика">
       {(["week", "month"] as const).map((key) => <Link key={key} aria-current={key === view ? "page" : undefined}
         href={scheduleHref(key, date, filters)}>{key === "week" ? "Неделя" : "Месяц"}</Link>)}
-    </nav>
+    </nav>}
     <select aria-label="Площадка" disabled={disabled} value={filters.platform}
       onChange={(event) => change({ ...filters, platform: event.target.value })}>
       <option value="">Все площадки</option>

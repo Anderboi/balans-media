@@ -85,7 +85,8 @@ type Query = { kind: "schedule"; from: string; to: string; includeEarlier?: bool
 export async function readPublicationEntries(supabase: Client, workspace: string, scope: Query) {
   const list: PublicationEntry[] = [];
   let after: string | undefined;
-  let fields = scope.kind !== "archive" ? "is_pinned," + joinedFields : joinedFields;
+  let fields = scope.kind === "archive" ? joinedFields
+    : "is_pinned," + joinedFields.replace("(title,format,status)", "(title,format,status,planning_note)");
   for (;;) {
     const query = supabase.from("publications").select(fields)
       .eq("workspace_id", workspace).order("id").limit(200);
@@ -97,8 +98,12 @@ export async function readPublicationEntries(supabase: Client, workspace: string
     const { data, error } = await query.returns<PublicationEntry[]>();
     if (error) {
       // The local UI can open a schedule before the workspace migration is applied.
-      if (fields !== joinedFields && error.code === "42703" && error.message.includes("is_pinned")) {
-        fields = joinedFields;
+      if (fields.includes("planning_note") && error.code === "42703" && error.message.includes("planning_note")) {
+        fields = fields.replace(",planning_note", "");
+        continue;
+      }
+      if (fields.startsWith("is_pinned,") && error.code === "42703" && error.message.includes("is_pinned")) {
+        fields = fields.slice("is_pinned,".length);
         continue;
       }
       throw error;

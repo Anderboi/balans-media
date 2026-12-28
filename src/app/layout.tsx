@@ -10,11 +10,12 @@ import "@fontsource/ibm-plex-mono/cyrillic-400.css";
 import "@fontsource/ibm-plex-mono/latin-400.css";
 import { themeScript } from "@/lib/theme";
 import "./globals.css";
+import "./planner.css";
 import "./ideas.css";
 
 export const metadata: Metadata = {
-  title: { default: "Balans Media", template: "%s · Balans Media" },
-  description: "Редакционная рабочая область Balans.",
+  title: { default: "21·11 Media", template: "%s · 21·11 Media" },
+  description: "Редакционная рабочая область 21·11.",
 };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {

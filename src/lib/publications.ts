@@ -58,7 +58,7 @@ export type Publication = {
 };
 export type PublicationEntry = Publication & {
   created_at?: string;
-  material: { title: string; format: Format; status?: Readiness };
+  material: { title: string; format: Format; status?: Readiness; planning_note?: string };
   platform: { label: string };
 };
 

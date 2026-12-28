@@ -116,20 +116,29 @@ export function ScheduleGroupCard({
     </li>;
   }
 
-  const surface = scheduleCategorySurface(category);
-  return <li ref={dragRef} data-dragging={isDragging || undefined}
-    className={cn("rounded-control border p-2", surface.border, surface.background, isDragging && "opacity-0")}>
-    <div className="flex items-start gap-2">
-      {group.movable.length > 0 && <DragHandle handleRef={handleRef} group={group} disabled={disabled}
+  const pinned = group.releases.some(entry => entry.is_pinned);
+  const mixed = group.published.length > 0 && !group.allPublished;
+  return <li ref={dragRef} data-dragging={isDragging || undefined} data-format={group.format}
+    className={cn("planner-material", isDragging && "opacity-0")}>
+    <ScheduleCover entry={group.releases[0]} className="planner-cover">
+      <ScheduleCategoryIcon category={category} className="planner-placeholder" />
+    </ScheduleCover>
+    <div className="planner-copy">
+      <Link href={`/studio/${group.itemId}`}>{group.title}</Link>
+      <p>{formats[group.format]} · {group.platformEntries.map(platformLabel).join(" · ")}</p>
+      {group.releases[0]?.material.planning_note && <p className="line-clamp-3 whitespace-pre-wrap">{group.releases[0].material.planning_note}</p>}
+    </div>
+    <div className="planner-state">
+      {pinned && <ScheduleReleasePin />}
+      {mixed ? <span className="planner-mixed">Вышло {group.published.length} из {count}</span>
+        : <ScheduleReleaseStatus className={group.allPublished ? "planner-done" : "planner-planned"}
+            status={group.allPublished ? "published" : "scheduled"} />}
+      {group.movable.length > 0 && handleRef && <DragHandle handleRef={handleRef} group={group} disabled={disabled}
         describedBy="schedule-drag-instructions" />}
-      <ScheduleCover entry={group.releases[0]} className="size-7 rounded-control"><ScheduleCategoryIcon category={category} className="size-7 rounded-control" /></ScheduleCover>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-          <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
-            href={`/studio/${group.itemId}`}>{group.title}</Link>
-          {group.allPublished && <ScheduleReleaseStatus status="published" />}
-        </div>
-        {variant === "outside" && <p className="mt-0.5 text-xs text-muted-foreground">{formats[group.format]}</p>}
+      {menu && <ScheduleActionMenu label={`Действия материала «${group.title}»`} actions={menu} />}
+    </div>
+    <details className="planner-releases">
+      <summary>{group.allPublished ? "Даты и ссылки" : "По площадкам"}</summary>
         <ul className="mt-1 divide-y divide-border/60">
           {group.releases.map((release) => {
             const label = publicationLabel(release.platform_key, release.publication_method, release.platform.label);
@@ -148,10 +157,8 @@ export function ScheduleGroupCard({
             </li>;
           })}
         </ul>
-        {primaryAction && <div className="mt-2">{primaryAction}</div>}
-        {individuals && <div className="mt-1 space-y-1.5">{individuals}</div>}
-      </div>
-      {menu && <ScheduleActionMenu label={`Действия материала «${group.title}»`} actions={menu} />}
-    </div>
+    </details>
+    {primaryAction}
+    {individuals && <div className="planner-individuals">{individuals}</div>}
   </li>;
 }
