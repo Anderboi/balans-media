@@ -126,12 +126,15 @@ export function ScheduleGroupCard({
     <div className="planner-copy">
       <Link href={`/studio/${group.itemId}`}>{group.title}</Link>
       <p>{formats[group.format]} · {group.platformEntries.map(platformLabel).join(" · ")}</p>
+      {group.releases.some(release => release.platform_deferred) && !group.releases.every(release => release.platform_deferred) &&
+        <p>Отложено · {group.releases.filter(release => release.platform_deferred).map(row => publicationLabel(row.platform_key, row.publication_method, row.platform.label)).join(" · ")}</p>}
       {group.releases[0]?.material.planning_note && <p className="line-clamp-3 whitespace-pre-wrap">{group.releases[0].material.planning_note}</p>}
     </div>
     <div className="planner-state">
       {pinned && <ScheduleReleasePin />}
       {mixed ? <span className="planner-mixed">Вышло {group.published.length} из {count}</span>
         : <ScheduleReleaseStatus className={group.allPublished ? "planner-done" : "planner-planned"}
+            deferred={group.releases.every(release => release.platform_deferred)}
             status={group.allPublished ? "published" : "scheduled"} />}
       {group.movable.length > 0 && handleRef && <DragHandle handleRef={handleRef} group={group} disabled={disabled}
         describedBy="schedule-drag-instructions" />}
@@ -150,7 +153,7 @@ export function ScheduleGroupCard({
               {release.status === "published"
                 ? <PublishedReleaseDetails entry={release} platformLabel={label} showStatus={!group.allPublished} />
                 : <div className="flex items-center gap-1">
-                  <ScheduleReleaseStatus status={release.status} />
+                  <ScheduleReleaseStatus status={release.status} deferred={release.platform_deferred} />
                   {release.status === "scheduled" && pinAction &&
                     <ScheduleActionMenu label={`Действия выпуска «${group.title}» · ${label}`} actions={[pinAction(release)]} />}
                 </div>}

@@ -46,7 +46,7 @@ export default async function MaterialPage({
   const [
     platforms,
     variants,
-    { publications, publishedPlatforms },
+    { publications, publishedPlatforms, deferredAvailable },
     packageInfo,
     idea,
   ] = await Promise.all([
@@ -94,7 +94,7 @@ export default async function MaterialPage({
     <Workspace
       section="studio"
       studioSection={material.format === "video" ? "videos" : "all"}
-      pageTitle={item.title}
+      embeddedHeading
       cloud={cloud}
     >
       <MaterialEditor
@@ -104,6 +104,7 @@ export default async function MaterialPage({
         platforms={platforms}
         variants={variants}
         publications={publications}
+        deferredAvailable={deferredAvailable}
         publishedPlatforms={publishedPlatforms}
         today={today}
         openPlatform={openPlatform}
@@ -114,6 +115,7 @@ export default async function MaterialPage({
           packageInfo?.data ? studioPackageFolder(packageInfo.data) : undefined
         }
         ideaTitle={idea?.title}
+        ideaNote={idea?.note}
       />
     </Workspace>
   );

@@ -64,20 +64,28 @@ export async function readScheduleTemplate(supabase: Client, workspaceId: string
   return { slots: parseScheduleTemplate(data.schedule_template), revision: data.schedule_revision, effectiveFrom: null };
 }
 
-export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string) {
-  const list = new Map<string, Publication>();
+export async function readMaterialPublications(supabase: Client, workspace: string, itemId: string, deferredAvailable = true): Promise<{
+  publications: Publication[]; publishedPlatforms: string[]; deferredAvailable: boolean;
+}> {
+  const fields = deferredAvailable ? publicationFields + ",platform_deferred" : publicationFields;
+  const list = new Map<string, Publication[]>();
   const publishedPlatforms = new Set<string>();
   for (const status of ["reserve", "scheduled", "published"] as const) {
-    const { data, error } = await supabase.from("publications").select(publicationFields)
+    const { data, error } = await supabase.from("publications").select(fields)
       .eq("workspace_id", workspace).eq("item_id", itemId).eq("status", status)
       .order("updated_at", { ascending: false }).order("id", { ascending: false }).returns<Publication[]>();
+    if (deferredAvailable && error?.code === "42703" && error.message.includes("platform_deferred")) {
+      return readMaterialPublications(supabase, workspace, itemId, false);
+    }
     if (error) throw error;
     for (const row of data) {
-      if (!list.has(row.platform_key)) list.set(row.platform_key, row);
+      const releases = list.get(row.platform_key);
+      if (!releases) list.set(row.platform_key, [row]);
+      else if (status !== "published") releases.push(row);
       if (status === "published") publishedPlatforms.add(row.platform_key);
     }
   }
-  return { publications: [...list.values()], publishedPlatforms: [...publishedPlatforms] };
+  return { deferredAvailable, publications: [...list.values()].flat(), publishedPlatforms: [...publishedPlatforms] };
 }
 
 type Query = { kind: "schedule"; from: string; to: string; includeEarlier?: boolean; excludeReserve?: boolean } | { kind: "archive" } | { kind: "today"; from: string; to: string };
@@ -86,7 +94,7 @@ export async function readPublicationEntries(supabase: Client, workspace: string
   const list: PublicationEntry[] = [];
   let after: string | undefined;
   let fields = scope.kind === "archive" ? joinedFields
-    : "is_pinned," + joinedFields.replace("(title,format,status)", "(title,format,status,planning_note)");
+    : "platform_deferred,is_pinned," + joinedFields.replace("(title,format,status)", "(title,format,status,planning_note)");
   for (;;) {
     const query = supabase.from("publications").select(fields)
       .eq("workspace_id", workspace).order("id").limit(200);
@@ -97,13 +105,17 @@ export async function readPublicationEntries(supabase: Client, workspace: string
     if (after) query.gt("id", after);
     const { data, error } = await query.returns<PublicationEntry[]>();
     if (error) {
+      if (fields.startsWith("platform_deferred,") && error.code === "42703" && error.message.includes("platform_deferred")) {
+        fields = fields.slice("platform_deferred,".length);
+        continue;
+      }
       // The local UI can open a schedule before the workspace migration is applied.
       if (fields.includes("planning_note") && error.code === "42703" && error.message.includes("planning_note")) {
         fields = fields.replace(",planning_note", "");
         continue;
       }
-      if (fields.startsWith("is_pinned,") && error.code === "42703" && error.message.includes("is_pinned")) {
-        fields = fields.slice("is_pinned,".length);
+      if (fields.includes("is_pinned,") && error.code === "42703" && error.message.includes("is_pinned")) {
+        fields = fields.replace("is_pinned,", "");
         continue;
       }
       throw error;

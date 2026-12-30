@@ -29,10 +29,14 @@ export function listPackages(supabase: Client, workspaceId: string) {
 }
 
 export async function listMaterials(supabase: Client, workspaceId: string) {
-  const rows = await listById<StudioItemSummary & { updated_at: string; releases: StudioRelease[] }>(
+  const read = (extra: string) => listById<StudioItemSummary & { updated_at: string; releases: StudioRelease[] }>(
     supabase, "content_items", fields + ",updated_at,releases:publications!publications_material_fk(" +
-      "status,published_on,scheduled_on,scheduled_time,platform_key,publication_method,platform:platforms(label))", workspaceId,
+      "status,published_on,scheduled_on,scheduled_time," + extra + "platform_key,publication_method,platform:platforms(label))", workspaceId,
   );
+  const rows = await read("platform_deferred,").catch(error => {
+    if (error?.code === "42703" && error.message.includes("platform_deferred")) return read("");
+    throw error;
+  });
   return rows.map(({ releases, ...item }) => ({ ...item, ...publicationProgress(releases) }));
 }
 

@@ -39,19 +39,22 @@ export const scheduledPublicationRequest = z.object({
 
 export const publicationRequest = z.discriminatedUnion("kind", [
   publicationFields.extend({
-    kind: z.literal("plan"), date: calendarDate.nullable(),
+    kind: z.literal("plan"), date: calendarDate.nullable(), platformDeferred: z.boolean().optional(),
     publicationMethod: z.enum(publicationMethodKeys).nullable().optional(),
   }),
+  publicationFields.extend({ kind: z.literal("deferred"), revision: publicationRevision, enabled: z.boolean() }),
   publicationFields.extend({ kind: z.literal("publish"), date: calendarDate, url: optionalPostUrl }),
   publicationFields.extend({
     kind: z.literal("method"), revision: publicationRevision, publicationMethod: z.enum(publicationMethodKeys),
   }),
-]);
+]).refine(request => request.kind !== "plan" || !request.platformDeferred || !!request.date,
+  "Для отложенной публикации укажите дату.");
 
 export type Publication = {
   id: string; item_id: string; platform_key: string; revision: number;
   status: "reserve" | "scheduled" | "published";
   scheduled_on: string | null; published_on: string | null; published_url: string | null;
+  platform_deferred?: boolean;
   is_pinned?: boolean;
   schedule_slot?: string | null; scheduled_time?: string | null;
   publication_method?: PublicationMethod | null;

@@ -1,5 +1,9 @@
 "use client";
 
+import { CalendarPlus, CircleCheck, Clock3, Settings2, Trash2 } from "lucide-react";
+import { SchedulePlanningDialog } from "@/components/schedule/schedule-planning-dialog";
+import { ScheduleActionMenu, type ScheduleMenuAction } from "@/components/schedule/schedule-action-menu";
+import styles from "./material-editor.module.css";
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 import { savePublication } from "@/app/studio/publication-actions";
@@ -8,16 +12,21 @@ import { displayDate, httpsLinkSchema, isPastPublicationDate, type Publication }
 import { publicationMethodDefinition, publicationMethodsForFormat, type PublicationMethod } from "@/lib/publication-methods";
 import type { Format } from "@/lib/studio";
 
-type Mode = "plan" | "publish" | "method" | "reserve";
+type Mode = "plan" | "publish" | "method" | "reserve" | "deferred";
 
-export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange, disabled, onReturning, publishOnly }: {
+export function PublicationControl({ userId, itemId, platform, format, today, entry, onChange, disabled, onReturning, publishOnly, label, onRemove, primary, deferredAvailable }: {
   userId: string; itemId: string; platform: string; format: Format; today: string; entry?: Publication;
   onChange: (entry: Publication) => void;
   disabled?: boolean;
+  label?: string;
+  onRemove?: () => void;
+  primary?: boolean;
+  deferredAvailable?: boolean;
   publishOnly?: boolean;
   onReturning?: (returning: boolean) => void;
 }) {
   const [mode, setMode] = useState<Mode | null>(null);
+  const [deferred, setDeferred] = useState(false);
   const [date, setDate] = useState("");
   const [url, setUrl] = useState("");
   const [method, setMethod] = useState<PublicationMethod | null>(entry?.publication_method ?? null);
@@ -38,6 +47,7 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
     setError("");
     const planned = entry?.status === "scheduled" ? entry.scheduled_on : null;
     setDate(next === "publish" ? (publishOnly && planned ? planned : today) : planned && !isPastPublicationDate(planned, today) ? planned : "");
+    setDeferred(!!entry?.platform_deferred);
     setUrl("");
     setMethod(currentMethod && compatible.some(({ method }) => method === currentMethod)
       ? currentMethod : compatible.length === 1 ? compatible[0].method : null);
@@ -51,6 +61,11 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
       return;
     }
     if (kind === "method" && !active) return;
+    if (kind === "method" && method === currentMethod) {
+      setMode(null);
+      return;
+    }
+    if (kind === "deferred" && active?.status !== "scheduled") return;
     const id = active?.id ?? attempt.current ?? crypto.randomUUID();
     attempt.current = id;
     saving.current = true;
@@ -60,9 +75,11 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
     if (returning) onReturning?.(true);
     try {
       const identity = { id, itemId, platformKey: platform, revision: active?.revision ?? null };
-      const input = kind === "method" ? { ...identity, kind, publicationMethod: method }
+      const input = kind === "deferred" ? { ...identity, kind, enabled: !active?.platform_deferred }
+        : kind === "method" ? { ...identity, kind, publicationMethod: method }
         : kind === "plan" || kind === "reserve"
-          ? { ...identity, kind: "plan", date: kind === "reserve" ? null : day, publicationMethod: active ? undefined : method }
+          ? { ...identity, kind: "plan", date: kind === "reserve" ? null : day,
+            platformDeferred: day && deferredAvailable ? deferred : undefined, publicationMethod: active ? undefined : method }
           : { ...identity, kind, date: day, url };
       const result = await savePublication(userId, input);
       if ("error" in result) {
@@ -83,55 +100,68 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (mode === "method" || mode === "reserve") void submit(mode, null);
+    if (mode === "method" || mode === "reserve" || mode === "deferred") void submit(mode, null);
     else if (mode && date) void submit(mode, date);
   }
 
   const actualDate = entry?.published_on ? displayDate(entry.published_on, { day: "numeric", month: "long", year: "numeric" }) : "";
   const plannedDate = entry?.scheduled_on ? displayDate(entry.scheduled_on, { day: "numeric", month: "long", year: "numeric" }) : "";
 
+  const scheduled = active?.status === "scheduled";
+  const marked = scheduled && active.platform_deferred;
+  const moved = marked && mode === "plan" && date !== active.scheduled_on;
+  const titles = {
+    plan: "Запланировать", reserve: "Добавить в резерв", publish: "Отметить опубликованным",
+    method: "Способ публикации", deferred: marked ? "Снять отметку" : "Отложено на площадке",
+  };
+  const menu: ScheduleMenuAction[] = [];
+  if (active && compatible.length) menu.push({ label: methodLabel ? "Изменить способ" : "Выбрать способ",
+    icon: Settings2, disabled: controlsDisabled, onSelect: () => open("method"), opensDialog: true });
+  if (!scheduled && entry?.status !== "published") menu.push({ label: titles.publish, icon: CircleCheck,
+    disabled: controlsDisabled, onSelect: () => open("publish"), opensDialog: true });
+  if (onRemove) menu.push({ label: "Удалить площадку", icon: Trash2, destructive: true,
+    disabled: controlsDisabled, onSelect: onRemove, opensDialog: true });
+
   return (
-    <div className="publication-control" id={prefix}>
-      {entry?.status === "published" && (
-        <p className="publication-state" role="status">
-          Опубликовано {actualDate}{" "}
-          {publishedLink.success && <a className="folder-inline-link" href={publishedLink.data} target="_blank" rel="noreferrer">Открыть пост</a>}
-        </p>
-      )}
-      {!publishOnly && entry?.status === "scheduled" && (
-        <p className="publication-state" role="status">В графике на {plannedDate}{" "}
-          <Link className="folder-inline-link" href={`/schedule?week=${entry.scheduled_on}`}>Открыть неделю</Link>
-        </p>
-      )}
-      {entry?.status === "reserve" && (
-        <p className="publication-state" role="status"><Link className="folder-inline-link" href="/schedule#schedule-reserve">В резерве</Link></p>
-      )}
-      {!publishOnly && active && <div className="mt-2 flex flex-wrap items-center gap-x-2">
-        <p className="text-sm">Способ публикации · {methodLabel ?? "не указан"}</p>
-        {compatible.length > 0 && <Button variant="ghost" disabled={controlsDisabled}
-          onClick={() => open("method")}>
-          {methodLabel ? "Изменить способ" : "Выбрать способ"}
+    <div className={publishOnly ? "publication-control" : styles.controls} id={prefix}>
+      {entry?.status === "published" && <p className={styles.help}>
+        Опубликовано {actualDate}{" "}
+        {publishedLink.success && <a className="folder-inline-link" href={publishedLink.data} target="_blank" rel="noreferrer">Открыть пост</a>}
+        {" · "}<Link className="folder-inline-link" href="/archive">В архив</Link>
+      </p>}
+      {active?.status === "reserve" && <Link className="folder-inline-link" href="/schedule#schedule-reserve">Открыть резерв</Link>}
+      {scheduled && !publishOnly && <div className={styles.row}>
+        {deferredAvailable && <Button variant="ghost" size="sm" className="px-1" disabled={controlsDisabled} onClick={() => open("deferred")}>
+          <Clock3 size={16} />{marked ? "Снять отметку" : "Уже отложено на площадке"}
         </Button>}
+        <Link className="folder-inline-link" href={`/schedule?week=${active.scheduled_on}`}>График</Link>
       </div>}
-      <div className="studio-actions">
-        {!active && compatible.length > 0 && <Button disabled={controlsDisabled} onClick={() => open("reserve")}>
-          Добавить в резерв
+      {marked && publishOnly && <p className={styles.help}>Отложено на площадке</p>}
+      {marked && !publishOnly && <p className={styles.help}>После выхода подтвердите публикацию. Изменения здесь не передаются на площадку.</p>}
+      <div className={styles.buttons}>
+        {!publishOnly && <Button variant={primary && !scheduled ? "default" : "outline"} disabled={controlsDisabled}
+          onClick={() => open("plan")}>
+          <CalendarPlus size={16} />{entry?.status === "published" ? "Запланировать снова" : scheduled ? "Изменить план" : "Запланировать"}
         </Button>}
-        {!publishOnly && <Button variant="outline" disabled={controlsDisabled} onClick={() => open("plan")}>
-          {entry?.status === "published" ? "Запланировать снова" : entry ? "Изменить план" : "Запланировать"}
-        </Button>}
-        {entry?.status !== "published" && (
-          <Button variant="ghost" disabled={controlsDisabled} onClick={() => open("publish")}>Отметить опубликованным</Button>
-        )}
-        {entry?.status === "published" && <Link className="section-link" href="/archive">В архив</Link>}
+        {!active && compatible.length > 0 && <Button variant="outline" disabled={controlsDisabled} onClick={() => open("reserve")}>В резерв</Button>}
+        {(scheduled || publishOnly) && <Button variant={marked ? "default" : "ghost"} disabled={controlsDisabled}
+          onClick={() => open("publish")}>Подтвердить выход</Button>}
+        {!!menu.length && !publishOnly && <ScheduleActionMenu label={`Действия · ${label}`} actions={menu} />}
       </div>
-      {mode && (
-        <form className="idea-form publication-form" onSubmit={handleSubmit}>
+      {mode && <SchedulePlanningDialog id={prefix + "-dialog"} title={titles[mode]} description={label ?? methodLabel ?? platform}
+        busy={pending} onClose={() => setMode(null)}>
+        <form className="idea-form mt-0" onSubmit={handleSubmit}>
+          {mode === "deferred" && <p>{marked
+            ? "Дата в графике сохранится. Если нужно отменить отложенную публикацию, сделайте это на самой площадке."
+            : `Подтвердите, что уже поставили выпуск в очередь на самой площадке на ${plannedDate}. 21·11 не отправит пост и не отметит его опубликованным.`}</p>}
           {(mode === "plan" || mode === "publish") && <>
             <label htmlFor={`${prefix}-date`}>{mode === "plan" ? "Дата в графике" : "Фактическая дата"}</label>
             <input id={`${prefix}-date`} type="date" required value={date} disabled={controlsDisabled}
               min={mode === "plan" ? today : undefined} max={mode === "publish" ? today : undefined}
-              onChange={(event) => setDate(event.target.value)} />
+              onChange={(event) => {
+                setDate(event.target.value);
+                if (marked) setDeferred(event.target.value === active.scheduled_on);
+              }} />
           </>}
           {choosingMethod && (
             <>
@@ -146,6 +176,18 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
               {compatible.length === 0 && <p className="form-error">Для этого формата и площадки нет совместимого способа.</p>}
             </>
           )}
+          {mode === "plan" && deferredAvailable && !moved && (
+            <div className={styles.toggle}>
+              <input id={prefix + "-deferred"} type="checkbox" checked={deferred} disabled={controlsDisabled}
+                onChange={event => setDeferred(event.target.checked)} />
+              <label htmlFor={prefix + "-deferred"}>Уже отложено на площадке
+                <span className="block">Отметка для учёта. Пост вы размещаете самостоятельно.</span>
+              </label>
+            </div>
+          )}
+          {marked && (mode === "plan" || mode === "method") && <p className={styles.help}>
+            При переносе в резерв, смене даты или способа отметка снимется. Проверьте очередь на самой площадке.
+          </p>}
           {mode === "publish" && (
             <>
               <label htmlFor={`${prefix}-url`}>Ссылка на опубликованный пост · необязательно</label>
@@ -155,14 +197,14 @@ export function PublicationControl({ userId, itemId, platform, format, today, en
           )}
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="form-actions">
-            <Button variant="ghost" disabled={controlsDisabled} onClick={() => setMode(null)}>Отмена</Button>
+            <Button variant="ghost" disabled={pending} onClick={() => setMode(null)}>Отмена</Button>
             {mode === "plan" && <Button variant="outline" disabled={controlsDisabled} onClick={() => submit("plan", null)}>В резерв</Button>}
             <Button type="submit" disabled={controlsDisabled || ((mode === "plan" || mode === "publish") && !date) || (choosingMethod && !method)}>
-              {pending ? "Сохраняем…" : mode === "method" ? "Сохранить способ" : mode === "reserve" ? "Сохранить в резерве" : "Сохранить"}
+              {pending ? "Сохраняем…" : mode === "deferred" ? marked ? "Снять отметку" : "Подтвердить" : mode === "method" ? "Сохранить способ" : mode === "reserve" ? "Сохранить в резерве" : "Сохранить"}
             </Button>
           </div>
         </form>
-      )}
+      </SchedulePlanningDialog>}
     </div>
   );
 }

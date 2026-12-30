@@ -5,6 +5,7 @@ import { Check, GripVertical } from "lucide-react";
 import Link from "next/link";
 import { ContentTypeBadge } from "@/components/ui/content-type-badge";
 import { PlatformLabel } from "@/components/ui/platform-label";
+import { ScheduleReleaseStatus } from "./schedule-release-status";
 import { StatusLabel } from "@/components/ui/status-label";
 import type { PublicationEntry } from "@/lib/publications";
 import { publicationLabel } from "@/lib/publication-methods";
@@ -92,7 +93,7 @@ export function SchedulePublicationCard({
               href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
             <span className={cn("inline-flex shrink-0 items-center gap-1 text-[11px]",
               entry.status === "published" ? "text-success" : "text-muted-foreground")}>
-              <Check size={12} aria-hidden="true" />{entry.status === "published" ? "Опубликовано" : "Назначено"}
+              <Check size={12} aria-hidden="true" />{entry.status === "published" ? "Опубликовано" : entry.platform_deferred ? "Отложено" : "Назначено"}
             </span>
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -116,7 +117,7 @@ export function SchedulePublicationCard({
         <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
           <Link className="min-w-0 break-words text-sm font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
             href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
-          <StatusLabel group="publication" status={entry.status} />
+          {entry.platform_deferred ? <ScheduleReleaseStatus status={entry.status} deferred /> : <StatusLabel group="publication" status={entry.status} />}
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           {showCategory && badge.show && <ContentTypeBadge category={category ?? "unknown"}

@@ -86,7 +86,7 @@ export function ScheduleMonth({ range, today, templates, entries, platforms, ini
               <strong>{entry.material.title}</strong>
               <span>{entry.scheduled_time && entry.scheduled_time.slice(0, 5) + " · "}{publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label)}</span>
               <span>{entry.is_pinned && <Pin size={12} className="mr-1 inline" aria-label="Закреплено" />}
-                {entry.status === "published" ? "Опубликовано" : entry.scheduled_on! < today ? "Пропущено" : "В графике"}</span>
+                {entry.status === "published" ? "Опубликовано" : entry.scheduled_on! < today ? "Пропущено" : entry.platform_deferred ? "Отложено" : "В графике"}</span>
             </span>
           </Link>)}
           {selected.targets.map(({ slot, completion }) => {

@@ -24,7 +24,7 @@ export function ScheduleReleaseRow({ entry, actions }: ScheduleReleaseRowProps) 
       <Link className="min-w-0 break-words text-xs font-medium text-foreground underline-offset-2 hover:text-accent-foreground hover:underline"
         href={`/studio/${entry.item_id}`}>{entry.material.title}</Link>
       <div className="flex items-center gap-1.5">
-        <ScheduleReleaseStatus status={entry.status} />
+        <ScheduleReleaseStatus status={entry.status} deferred={entry.platform_deferred} />
         {actions && <ScheduleActionMenu label={`Действия выпуска · ${label}`} actions={actions} />}
       </div>
     </div>

@@ -67,7 +67,14 @@ type ScheduleMessage = { text: string; error?: boolean; destination?: SlotRefere
 type MoveGroup = (userId: string, input: unknown) => Promise<GroupMoveResult>;
 
 function preservePin(saved: Publication, previous?: Publication) {
-  return { ...saved, is_pinned: saved.status === "scheduled" && (saved.is_pinned ?? Boolean(previous?.is_pinned)) };
+  const samePlan = previous && saved.status === "scheduled" && saved.scheduled_on === previous.scheduled_on
+    && saved.scheduled_time === previous.scheduled_time && saved.schedule_slot === previous.schedule_slot
+    && saved.publication_method === previous.publication_method;
+  return {
+    ...saved,
+    platform_deferred: saved.platform_deferred ?? Boolean(samePlan && previous.platform_deferred),
+    is_pinned: saved.status === "scheduled" && (saved.is_pinned ?? Boolean(previous?.is_pinned)),
+  };
 }
 
 function DraggableCard({ entry, disabled, actions }: {

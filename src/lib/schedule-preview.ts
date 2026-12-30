@@ -5,7 +5,7 @@ export type SchedulePreview =
   | { kind: "reserve"; releases: Publication[] };
 
 export function inReserve<T extends Publication>(release: T): T {
-  return { ...release, status: "reserve", scheduled_on: null, schedule_slot: null, scheduled_time: null, is_pinned: false };
+  return { ...release, status: "reserve", scheduled_on: null, schedule_slot: null, scheduled_time: null, is_pinned: false, ...(release.platform_deferred ? { platform_deferred: false } : {}) };
 }
 
 // A preview never advances the revision or replaces newer data received during a refresh.

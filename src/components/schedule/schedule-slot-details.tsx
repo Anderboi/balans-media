@@ -134,7 +134,7 @@ export function ScheduleSlotDetails({
                       <PlatformLabel label={label} platformKey={release.platform_key} />
                       {release.status === "published"
                         ? <PublishedReleaseDetails entry={release} platformLabel={label} showStatus />
-                        : <ScheduleReleaseStatus status={release.status} />}
+                        : <ScheduleReleaseStatus status={release.status} deferred={release.platform_deferred} />}
                     </li>;
                   })}
                 </ul>

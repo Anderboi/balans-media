@@ -28,7 +28,7 @@ export async function markScheduledPublished(userId: string, input: unknown): Pr
     if (error?.code === "P0001") return { error: conflict };
     if (error || data?.length !== releases.length) return { error: "Не удалось подтвердить публикацию. Обновите график и проверьте статусы." };
     revalidatePublications(itemId);
-    return { data };
+    return { data: data.map(row => ({ ...row, platform_deferred: false })) };
   } catch {
     return { error: "Не удалось подтвердить публикацию. Обновите график и проверьте статусы." };
   }
@@ -54,8 +54,21 @@ export async function savePublication(userId: string, input: unknown): Promise<{
     if (!workspace) return { error: unavailable };
     if (request.kind === "plan" && isPastPublicationDate(request.date, today)) return { error: "Прошедшие дни закрыты для планирования." };
     if (request.kind === "publish" && request.date > today) return { error: "Фактическая дата ещё не наступила." };
+    const columns = request.kind === "deferred" || (request.kind === "plan" && request.platformDeferred !== undefined)
+      ? publicationFields + ",platform_deferred" : publicationFields;
+    if (request.kind === "deferred") {
+      const result = await supabase.from("publications").update({
+        platform_deferred: request.enabled, revision: request.revision + 1, updated_at: new Date().toISOString(),
+      }).eq("workspace_id", workspace).eq("item_id", request.itemId).eq("id", request.id)
+        .eq("platform_key", request.platformKey).eq("revision", request.revision).eq("status", "scheduled")
+        .select(columns).maybeSingle<Publication>();
+      if (result.error) return { error: unavailable };
+      if (!result.data) return { error: conflict };
+      revalidatePublications(request.itemId);
+      return { data: result.data };
+    }
     const method = request.kind === "publish" ? undefined : request.publicationMethod;
-    const match = () => supabase.from("publications").select(publicationFields)
+    const match = () => supabase.from("publications").select(columns)
       .eq("workspace_id", workspace).eq("id", request.id)
       .eq("item_id", request.itemId).eq("platform_key", request.platformKey)
       .maybeSingle<Publication>();
@@ -89,7 +102,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
           publication_method: method, revision: request.revision + 1, updated_at: new Date().toISOString(),
         }).eq("workspace_id", workspace).eq("id", request.id).eq("item_id", request.itemId)
           .eq("platform_key", request.platformKey).eq("revision", request.revision).in("status", ["reserve", "scheduled"])
-          .select(publicationFields).maybeSingle<Publication>();
+          .select(columns).maybeSingle<Publication>();
         if (updated.error?.code === "23505") return { error: "У материала уже есть активный выпуск с этим способом публикации." };
         if (updated.error) return { error: unavailable };
         if (!updated.data) return { error: conflict };
@@ -105,6 +118,7 @@ export async function savePublication(userId: string, input: unknown): Promise<{
       status: "published", published_on: request.date, published_url: request.url,
     } : {
       status: request.date ? "scheduled" : "reserve", scheduled_on: request.date,
+      ...(request.platformDeferred === undefined ? {} : { platform_deferred: request.platformDeferred }),
       ...(request.publicationMethod !== undefined ? { publication_method: request.publicationMethod } : {}),
     };
 
@@ -113,13 +127,13 @@ export async function savePublication(userId: string, input: unknown): Promise<{
     const result = request.revision === null
       ? await supabase.from("publications").insert({
         id: request.id, workspace_id: workspace, item_id: request.itemId, platform_key: request.platformKey, ...fields,
-      }).select(publicationFields).maybeSingle<Publication>()
+      }).select(columns).maybeSingle<Publication>()
       : await supabase.from("publications").update({
         ...fields, ...(request.kind === "plan" && !keepsSlot ? { schedule_slot: null, scheduled_time: null } : {}),
         revision: request.revision + 1, updated_at: new Date().toISOString(),
       }).eq("workspace_id", workspace).eq("id", request.id).eq("item_id", request.itemId)
         .eq("platform_key", request.platformKey).eq("revision", request.revision).neq("status", "published")
-        .select(publicationFields).maybeSingle<Publication>();
+        .select(columns).maybeSingle<Publication>();
 
     if (result.error?.code === "23505" && request.kind === "publish") {
       const currentRow = (await match()).data;
@@ -137,7 +151,8 @@ export async function savePublication(userId: string, input: unknown): Promise<{
       return { error: "У материала уже есть активный выпуск с этим способом публикации. Обновите материал." };
     }
     if (!saved || saved.status !== fields.status || (request.kind === "plan"
-      ? saved.scheduled_on !== request.date || (method !== undefined && (saved.publication_method ?? null) !== method)
+      ? saved.scheduled_on !== request.date ||
+        (request.platformDeferred !== undefined && saved.platform_deferred !== request.platformDeferred) || (method !== undefined && (saved.publication_method ?? null) !== method)
       : saved.published_on !== request.date || saved.published_url !== request.url)) return { error: conflict };
 
     revalidatePublications(request.itemId);

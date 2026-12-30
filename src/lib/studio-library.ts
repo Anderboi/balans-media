@@ -3,9 +3,9 @@ import type { PublicationEntry } from "./publications.ts";
 import type { StudioItemSummary } from "./studio.ts";
 
 export type StudioRelease = Pick<PublicationEntry,
-  "status" | "published_on" | "scheduled_on" | "scheduled_time" | "platform_key" | "publication_method" | "platform">;
+  "status" | "published_on" | "scheduled_on" | "scheduled_time" | "platform_deferred" | "platform_key" | "publication_method" | "platform">;
 
-type ScheduleLine = { date: string; time: string; platforms: string[] };
+type ScheduleLine = { date: string; time: string; platforms: string[]; deferred?: string[] };
 
 export function publicationProgress(releases: StudioRelease[]) {
   const slots = new Map<string, ScheduleLine>();
@@ -19,6 +19,7 @@ export function publicationProgress(releases: StudioRelease[]) {
       const slot: ScheduleLine = slots.get(key) ?? { date, time, platforms: [] };
       const label = publicationLabel(release.platform_key, release.publication_method, release.platform.label);
       if (!slot.platforms.includes(label)) slot.platforms.push(label);
+      if (release.platform_deferred) (slot.deferred ??= []).push(label);
       slots.set(key, slot);
     }
     if (release.status !== "published") continue;
@@ -64,7 +65,7 @@ export function libraryStatus(item: LibraryItem) {
 export type LibraryFilters = {
   format: string;
   packageId: string;
-  plan: "all" | "scheduled" | "undated" | "reserve" | "partial";
+  plan: "all" | "scheduled" | "undated" | "deferred" | "reserve" | "partial";
   order: "recent" | "oldest" | "title";
 };
 
@@ -80,6 +81,7 @@ export function libraryResults(items: LibraryItem[], search: string, filters: Li
     if (packageId && item.package_id !== packageId) return false;
     if (query && !normalize(item.title).includes(query)) return false;
     switch (plan) {
+      case "deferred": return item.schedule.some(slot => slot.deferred?.length);
       case "scheduled": return libraryStatus(item) === "ready" && item.schedule.length > 0;
       case "undated": return libraryStatus(item) === "ready" && !item.schedule.length;
       case "reserve": return item.reserved;

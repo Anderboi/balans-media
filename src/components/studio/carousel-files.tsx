@@ -8,7 +8,8 @@ import { pickSlideFiles, readSlideFile, storeSlideSources, supportsSlidePicker, 
 import { openRootFile, relativeFilePath, resolveMediaRoot } from "@/lib/media-root";
 import { MediaPicker } from "@/components/media-library";
 import { imageAccept, isSlideFile } from "@/lib/studio-import";
-import type { CarouselSlide } from "@/lib/studio";
+import { SchedulePlanningDialog } from "@/components/schedule/schedule-planning-dialog";
+import { maxCarouselSlides, type CarouselSlide } from "@/lib/studio";
 
 export function SlideFilePicker({ label, multiple, disabled, onFiles, onError }: {
   label: string; multiple?: boolean; disabled?: boolean;
@@ -86,7 +87,7 @@ export function SlideList({ slides, renderPreview, onMove, onRemove, disabled }:
                 onClick={() => onMove(index, -1)}><ArrowUp size={17} /></Button>
               <Button variant="ghost" aria-label={`Слайд ${index + 1} ниже`} disabled={disabled || index === slides.length - 1}
                 onClick={() => onMove(index, 1)}><ArrowDown size={17} /></Button>
-              {onRemove && <Button variant="ghost" aria-label={`Убрать слайд ${index + 1} из импорта`} disabled={disabled}
+              {onRemove && <Button variant="ghost" aria-label={`Убрать слайд ${index + 1}`} disabled={disabled}
                 onClick={() => onRemove(slide.id)}><X size={17} /></Button>}
             </div>
           </div>
@@ -156,4 +157,49 @@ export function StoredSlidePreview({ userId, itemId, slide, onRelink }: {
       {message && <p className="form-error" role="alert">{message}</p>}
     </div>
   );
+}
+
+export function EditSlidesDialog({ itemId, userId, count, replacing, onClose, onApply }: {
+  itemId: string; userId: string; count: number; replacing?: string;
+  onClose: () => void; onApply: (slides: CarouselSlide[]) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function choose(sources: SlideSource[]) {
+    if (busy || !sources.length) return;
+    if (sources.some(({ file }) => !isSlideFile(file) || file.name.length > 255)) {
+      setError("Выберите непустые изображения JPG, PNG или WebP с именами до 255 символов.");
+      return;
+    }
+    if ((replacing && sources.length !== 1) || (!replacing && count + sources.length > maxCarouselSlides)) {
+      setError(replacing ? "Выберите одно изображение." : `В карусели может быть до ${maxCarouselSlides} слайдов.`);
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const root = sources.some(source => source.handle) ? await resolveMediaRoot(userId, "read").catch(() => null) : null;
+      // Fresh IDs keep the previous version readable until the autosave succeeds.
+      const files = sources.map(source => ({ id: crypto.randomUUID(), source }));
+      const slides = await Promise.all(files.map(async ({ id, source }) => ({
+        id, fileName: source.file.name,
+        relativePath: root && source.handle ? await relativeFilePath(root, source.handle) ?? undefined : undefined,
+      })));
+      await storeSlideSources(userId, itemId, files);
+      onApply(slides);
+    } catch {
+      setError("Браузер не сохранил файлы. Проверьте свободное место и повторите.");
+    } finally { setBusy(false); }
+  }
+
+  return <SchedulePlanningDialog id="edit-slides" title={replacing ? "Заменить слайд" : "Добавить слайды"}
+    description="Файлы остаются на устройстве. Для изображений из рабочей папки сохраняется относительный путь."
+    busy={busy} onClose={onClose}>
+    <div className="studio-actions">
+      <SlideFilePicker label="Выбрать на устройстве" multiple={!replacing} onError={setError} disabled={busy} onFiles={choose} />
+      <MediaPicker userId={userId} accept={imageAccept} multiple={!replacing} disabled={busy} onChoose={choose} />
+    </div>
+    {error && <p className="form-error" role="alert">{error}</p>}
+  </SchedulePlanningDialog>;
 }

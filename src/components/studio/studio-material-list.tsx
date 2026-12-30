@@ -19,7 +19,7 @@ import { StudioSlotDialog } from "./studio-slot-dialog";
 import { MaterialEditDialog } from "./material-edit-dialog";
 
 const tabs = { all: "Все", draft: "Черновики", ready: "Готовые", published: "Опубликованные" };
-const plans = { all: "Все выпуски", scheduled: "В графике", undated: "Готовые без даты", reserve: "В резерве", partial: "Вышли частично" };
+const plans = { all: "Все выпуски", scheduled: "В графике", deferred: "Отложено на площадке", undated: "Готовые без даты", reserve: "В резерве", partial: "Вышли частично" };
 const orders = { recent: "Сначала новые", oldest: "Сначала старые", title: "По названию" };
 const icons = { video: Clapperboard, post: SquarePen, article: FileText, carousel: GalleryHorizontalEnd };
 const dateText = (day: string) => displayDate(day, { day: "numeric", month: "short", year: "numeric" });
@@ -47,6 +47,7 @@ type Props = {
 
 function ReleaseSummary({ item, zone, today }: { item: LibraryItem; zone: string; today: string }) {
   const slot = item.schedule[0];
+  const deferred = item.schedule.flatMap(row => row.deferred ?? []);
   const published = libraryStatus(item) === "published";
   const date = published ? item.lastPublished : slot?.date;
   const reserve = item.history.filter(row => row.status === "reserve").map(row => row.label);
@@ -62,6 +63,7 @@ function ReleaseSummary({ item, zone, today }: { item: LibraryItem; zone: string
     {labels.length > 0 && <small>{[...new Set(labels)].join(" · ")}
       {item.schedule.length > 1 && " · ещё " + (item.schedule.length - 1)}
     </small>}
+    {deferred.length > 0 && <small className="materials-partial">Отложено · {deferred.join(" · ")}</small>}
     {item.published > 0 && !published && <small className="materials-partial">Опубликовано {item.published} из {item.total}</small>}
   </div>;
 }
@@ -70,9 +72,10 @@ function History({ item, zone, close }: { item: LibraryItem; zone: string; close
   return <SchedulePlanningDialog id="materials-history" title="Выпуски" description={item.title} onClose={close}
     footer={<Link className={buttonVariants({ variant: "outline" })} href={"/studio/" + item.id}>Открыть материал</Link>}>
     <ul className="divide-y divide-border">
-      {item.schedule.map(({ date, time, platforms }) => <li className="py-3" key={date + time}>
+      {item.schedule.map(({ date, time, platforms, deferred }) => <li className="py-3" key={date + time}>
         <StatusLabel group="publication" status="scheduled" /> {dateText(date)} {time && time + " " + zone}
         <p className="mt-1">{platforms.join(" · ")}</p>
+        {deferred && <p>Отложено · {deferred.join(" · ")}</p>}
       </li>)}
       {item.history.map((row, index) => <li className="py-3" key={index}>
         <StatusLabel group="publication" status={row.status} /> {row.date && dateText(row.date)}
