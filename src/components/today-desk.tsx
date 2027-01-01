@@ -20,7 +20,6 @@ import { contentTypeIcons } from "./ui/content-type-icons";
 import styles from "./today-desk.module.css";
 
 const day = (date: string) => displayDate(date, { day: "numeric", month: "short" });
-const platform = (entry: PublicationEntry) => publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label);
 const reasons = { empty: "Нужен материал", reserve: "Есть в резерве", draft: "Доработать", blocked: "Проверить формат" };
 
 function Heading({ title, href, action }: { title: string; href: string; action: string }) {
@@ -125,6 +124,13 @@ function Cover({ id, format }: Pick<StudioItemSummary, "id" | "format">) {
   return <span className={styles.cover}>
     <MaterialCover item={id} video={format === "video"}><Icon size={22} strokeWidth={1.75} aria-hidden /></MaterialCover>
   </span>;
+}
+
+// The format appears once after the platform links. Keep distinct methods such as Instagram Stories.
+function platform(entry: PublicationEntry) {
+  const label = publicationLabel(entry.platform_key, entry.publication_method, entry.platform.label);
+  const suffix = " · " + formats[entry.material.format];
+  return label.endsWith(suffix) ? label.slice(0, -suffix.length) : label;
 }
 
 function Platforms({ group, showDeferred }: { group: PublicationEntry[]; showDeferred: boolean }) {
