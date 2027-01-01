@@ -11,7 +11,7 @@ import { ScheduleEditingProvider } from "@/components/schedule/schedule-editing"
 import { ScheduleMonth } from "@/components/schedule/schedule-month";
 import { ScheduleCovers, type CoverSource } from "@/components/schedule/schedule-cover";
 import { monthRange, scheduleFilters } from "@/lib/schedule-month";
-import { readScheduleCovers } from "@/lib/supabase/schedule-covers";
+import { readMaterialCovers, readScheduleCovers } from "@/lib/supabase/schedule-covers";
 import { ScheduleView } from "@/components/schedule/schedule-view";
 import type { Idea } from "@/lib/ideas";
 import type { Section } from "@/lib/sections";
@@ -35,17 +35,25 @@ export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemp
   let drafts: StudioItemSummary[] | null | undefined;
   let releases: Awaited<ReturnType<typeof readTodayPublications>> | null | undefined;
   let failed = false;
+  let todayCovers: Record<string, CoverSource> = {};
   if (section === "today") {
+    const context = publicationWorkspace(supabase, identity.id);
     const [ideaResult, draftResult, publicationResult] = await Promise.allSettled([
       listCloudIdeas(supabase, identity.id, true),
       findWorkspace(supabase, identity.id).then((workspace) => workspace ? listRecentDrafts(supabase, workspace) : []),
-      publicationWorkspace(supabase, identity.id).then(({ id, today, timeZone }) => id
+      context.then(({ id, today, timeZone }) => id
         ? readTodayPublications(supabase, id, today, timeZone) : undefined),
     ]);
     if (ideaResult.status === "fulfilled") ideas = ideaResult.value;
     else failed = true;
     drafts = draftResult.status === "fulfilled" ? draftResult.value : null;
     releases = publicationResult.status === "fulfilled" ? publicationResult.value : null;
+    const { id } = await context.catch(() => ({ id: null }));
+    const items = releases ? [...releases.today, ...releases.missed, ...releases.upcoming]
+      .map(({ item_id, material }) => ({ id: item_id, format: material.format })) : [];
+    const ids = [...new Set([...items, ...(drafts ?? [])].filter(({ format }) => format === "video" || format === "carousel")
+      .map((item) => item.id))];
+    if (id && ids.length) todayCovers = await readMaterialCovers(supabase, id, ids).catch(() => ({}));
   } else if (section === "ideas") {
     try {
       const entries = await listCloudIdeas(supabase, identity.id, false);
@@ -59,6 +67,9 @@ export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemp
   const preferences = ["settings", "ideas", "today"].includes(section)
     ? await readSettings(supabase, identity.id).catch(() => null) : null;
   const cloud = { userId: identity.id, ideas, failed, knownIdeaIds, settings: preferences?.settings };
+  if (section === "today") return <ScheduleCovers userId={identity.id} sources={todayCovers}>
+    <Workspace key={identity.id} section={section} drafts={drafts} releases={releases} cloud={cloud} />
+  </ScheduleCovers>;
   if (section === "settings") {
     const platforms = await readPlatforms(supabase).catch(() => []);
     return <Workspace key={identity.id} section={section} cloud={cloud}>
@@ -156,7 +167,7 @@ export async function WorkspacePage({ ideaSettings, archiveParams = {}, editTemp
     </ScheduleEditingProvider></ScheduleZoneProvider>;
   }
   return (
-    <Workspace key={identity.id} section={section} drafts={drafts} releases={releases} cloud={cloud}>
+    <Workspace key={identity.id} section={section} cloud={cloud}>
       {section === "media" && <MediaLibrary userId={identity.id} />}
     </Workspace>
   );

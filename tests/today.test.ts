@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { agendaGroups, buildToday, forecastWeeks } from "../src/lib/today.ts";
+import { agendaGroups, buildToday, forecastWeeks, todayAgenda } from "../src/lib/today.ts";
 import type { PublicationEntry } from "../src/lib/publications.ts";
 import type { ScheduleSlot } from "../src/lib/schedule-template.ts";
 
@@ -21,6 +21,21 @@ test("один блок объединяет площадки, сохраняя 
   const later = release("later", { ...scheduled, item_id: "one", scheduled_on: "2026-12-15" });
   const separate = release("separate", scheduled);
   assert.deepEqual(agendaGroups([...rows, other, later, separate]), [rows, [other], [later], [separate]]);
+  const desk = buildToday("2026-12-16", [...rows, other, later], null, []);
+  assert.equal(desk.missedCount, 5);
+  assert.equal(desk.missed.length, 5);
+});
+
+test("прогноз по форматам учитывает резерв один раз и отличает формат без слотов", () => {
+  const post = release("post", { material: { title: "Пост", format: "post", status: "ready" } });
+  const draft = release("draft", { material: { title: "Черновик", format: "video", status: "draft" } });
+  const desk = buildToday(date, [release("one"), post, draft], [[video], [video]], []);
+  const rows = desk.forecast!.byFormat;
+  assert.equal(rows[0].format, "video");
+  assert.equal(rows[0].ready, 1);
+  assert.equal(rows[0].firstGap?.date, "2026-12-21");
+  assert.deepEqual(rows[1], { format: "post", planned: false, ready: 1, firstGap: null });
+  assert.equal(buildToday(date, [release("one")], [[video], []], []).forecast?.byFormat[0].firstGap, null);
 });
 
 test("one ready release covers one day, not a second occurrence of the same slot", () => {
@@ -66,4 +81,27 @@ test("agenda sorts times, separates missed and published, and preserves standalo
   assert.equal(desk.upcoming[0].id, "next");
   assert.equal(desk.published.length, 1);
   assert.equal(desk.forecast, null);
+});
+
+test("отложенная площадка не входит в ручное подтверждение того же материала", () => {
+  const vk = release("vk", { ...scheduled, item_id: "one" });
+  const ig = release("ig", { ...scheduled, item_id: "one", platform_key: "instagram", platform_deferred: true });
+  const tg = release("tg", { ...scheduled, item_id: "one", platform_key: "telegram" });
+  const later = release("later", { ...scheduled, scheduled_time: null });
+  const desk = buildToday(date, [later, tg, ig, vk], null, []);
+  assert.deepEqual(todayAgenda(desk.today), { next: [tg, vk], later: [[later]], deferred: [[ig]] });
+  assert.deepEqual(todayAgenda([ig]), { next: undefined, later: [], deferred: [[ig]] });
+  assert.deepEqual(todayAgenda([]), { next: undefined, later: [], deferred: [] });
+});
+
+test("счётчики пропусков включают все материалы, а не только три видимых группы", () => {
+  const older = ["a", "b", "c", "d"].map((id) => release(id, scheduled));
+  const queued = release("ig", { ...scheduled, item_id: "d", platform_key: "instagram", platform_deferred: true });
+  const desk = buildToday("2026-12-15", [...older, queued], null, []);
+  assert.equal(desk.missedCount, 5);
+  assert.equal(desk.missedMaterials, 4);
+  assert.equal(desk.missedPlatforms, 2);
+  assert.equal(agendaGroups(desk.missed).length, 3);
+  assert.ok(desk.missed.includes(queued));
+  assert.equal(desk.published.length, 0);
 });

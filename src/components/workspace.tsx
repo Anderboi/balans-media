@@ -2,6 +2,7 @@
 
 import {
   ArrowUpRight,
+  CalendarDays,
   ChevronDown,
   CircleHelp,
   Lightbulb,
@@ -22,7 +23,8 @@ import { IdeaBoard } from "@/components/idea-board";
 import { IdeaDialog } from "@/components/idea-dialog";
 import { ImportIdeas } from "@/components/import-ideas";
 import { TodayDesk } from "@/components/today-desk";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import todayStyles from "./today-desk.module.css";
 import { changeCloudIdea } from "@/app/idea-actions";
 import {
   changeLocalIdea,
@@ -277,7 +279,7 @@ export function Workspace({
       wide={wide}
       studioSection={studioSection}
     >
-      {!embeddedHeading && (section !== "ideas" || failed) && <div className="page-heading">
+      {!embeddedHeading && (section !== "ideas" || failed) && <div className={section === "today" ? todayStyles.header : "page-heading"}>
         <div>
           {section === "today" && (
             <p className="date-line">
@@ -297,7 +299,17 @@ export function Workspace({
             <p className="mt-1 text-sm text-muted-foreground">{pageSubtitle}</p>
           )}
         </div>
-        {canAddIdea && (
+        {section === "today" ? (
+          <div className={todayStyles.tools}>
+            <Link href="/schedule" className={buttonVariants({ variant: "ghost" })} aria-label="График">
+              <CalendarDays size={18} aria-hidden /><span>График</span>
+            </Link>
+            <Button variant="outline" onClick={() => openIdea()} aria-label="Новая идея">
+              <Plus size={18} className={todayStyles.plus} aria-hidden />
+              <Lightbulb size={20} className={todayStyles.bulb} aria-hidden /><span>Новая идея</span>
+            </Button>
+          </div>
+        ) : canAddIdea && (
           <Button onClick={() => openIdea()}>
             <Plus size={18} />
             Новая идея

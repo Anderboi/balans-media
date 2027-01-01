@@ -31,6 +31,19 @@ export function agendaGroups(entries: PublicationEntry[]) {
   return [...groups.values()];
 }
 
+/** A queued release must never be preselected when confirming a manual one. */
+export function todayAgenda(entries: PublicationEntry[]) {
+  const manual = agendaGroups(entries.filter((entry) => !entry.platform_deferred));
+  const deferred = agendaGroups(entries.filter((entry) => entry.platform_deferred));
+  return { next: manual[0], later: manual.slice(1), deferred };
+}
+
+type FormatStock = {
+  format: ScheduleSlot["format"];
+  ready: number;
+  firstGap: Need | null;
+};
+
 function forecast(today: string, entries: PublicationEntry[], templates: ScheduleSlot[][], platforms: Platform[]) {
   const weeks = forecastWeeks(today);
   const end = shiftDate(today, forecastDays - 1);
@@ -44,6 +57,15 @@ function forecast(today: string, entries: PublicationEntry[], templates: Schedul
   const titles = new Map(plan.releases.map((release) => [release.id, release.title]));
   const labels = new Map(platforms.map(({ key, label }) => [key, label]));
   const needs: Need[] = [];
+  const stock = new Map<ScheduleSlot["format"], FormatStock>();
+  for (const entry of entries) {
+    if (entry.status !== "reserve" || entry.material.status !== "ready" || entry.is_pinned) continue;
+    const { format } = entry.material;
+    const row = stock.get(format) ?? { format, ready: 0, firstGap: null };
+    row.ready++;
+    stock.set(format, row);
+  }
+  const plannedFormats = new Set<ScheduleSlot["format"]>();
   const days = Array.from({ length: forecastDays }, (_, index) => {
     const date = shiftDate(today, index);
     const week = weeks.indexOf(weekStart(date));
@@ -51,6 +73,9 @@ function forecast(today: string, entries: PublicationEntry[], templates: Schedul
     let missing = 0;
     let available = 0;
     for (const slot of targets) {
+      plannedFormats.add(slot.format);
+      const row = stock.get(slot.format) ?? { format: slot.format, ready: 0, firstGap: null };
+      stock.set(slot.format, row);
       const occupied = slotCompletion(slot, date, entries);
       for (const platform of slot.platforms) {
         const current = occupied.entries.find((entry) => entry.platform_key === platform);
@@ -59,15 +84,19 @@ function forecast(today: string, entries: PublicationEntry[], templates: Schedul
         const reason = current ? "draft" : occupied.blockedPlatforms.includes(platform) ? "blocked" : suggested ? "reserve" : "empty";
         if (reason === "reserve") available++;
         else missing++;
-        needs.push({ date, slot: slot.id, title: slot.title, time: slot.time, platform, reason,
+        const need: Need = { date, slot: slot.id, title: slot.title, time: slot.time, platform, reason,
           label: publicationLabel(platform, slotTargetFor(slot, platform)?.method, labels.get(platform) ?? platform),
-          material: current?.material.title ?? (suggested ? titles.get(suggested) : undefined) });
+          material: current?.material.title ?? (suggested ? titles.get(suggested) : undefined) };
+        needs.push(need);
+        if (reason !== "reserve" && !row.firstGap) row.firstGap = need;
       }
     }
     return { date, slots: targets.length, missing, available };
   });
   const gap = days.findIndex((day) => day.missing > 0);
-  return { days, needs, covered: !days.some((day) => day.slots) ? null : gap < 0 ? days.length : gap };
+  const byFormat = [...stock.values()].map((row) => ({ ...row, planned: plannedFormats.has(row.format) }))
+    .sort((a, b) => (a.firstGap?.date ?? "z").localeCompare(b.firstGap?.date ?? "z") || a.format.localeCompare(b.format));
+  return { days, needs, byFormat, covered: !days.some((day) => day.slots) ? null : gap < 0 ? days.length : gap };
 }
 
 export function buildToday(today: string, entries: PublicationEntry[], templates: ScheduleSlot[][] | null, platforms: Platform[], timeZone = "Europe/Moscow") {
@@ -81,7 +110,9 @@ export function buildToday(today: string, entries: PublicationEntry[], templates
     date: today, timeZone, today: scheduled.filter((entry) => entry.scheduled_on === today),
     published: entries.filter((entry) => entry.status === "published" && entry.published_on === today),
     upcoming: scheduled.filter((entry) => entry.scheduled_on! > today).slice(0, 5),
-    missed: missed.slice(-3).reverse(), missedCount: missed.length,
+    missed: agendaGroups(missed).slice(-3).reverse().flat(), missedCount: missed.length,
+    missedMaterials: new Set(missed.map((entry) => entry.item_id)).size,
+    missedPlatforms: new Set(missed.map((entry) => entry.platform_key)).size,
     reserve: reserve.length, ready: reserve.filter((entry) => entry.material.status === "ready" && !entry.is_pinned).length,
     forecast: templates ? forecast(today, entries, templates, platforms) : null,
   };

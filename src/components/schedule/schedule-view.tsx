@@ -7,7 +7,7 @@ import { DragDropProvider, DragOverlay, KeyboardSensor, useDraggable, useDroppab
 import { Archive, ChevronLeft, ChevronRight, SlidersHorizontal, Layers, CalendarRange, CalendarDays, Check, FileText, History, List, Pencil, Pin, PinOff, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
 import { movePublicationGroup, moveScheduleEntry, removeReserveEntry, saveScheduleTemplate, setPublicationPin } from "@/app/studio/schedule-actions";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -141,7 +141,7 @@ function MissedScheduleGroup({ group, zone, disabled, onPublish, onChoose, onRet
     {ids.length <= 20 && <div className="mt-2 flex flex-wrap gap-2">
       <Button variant="outline" disabled={disabled} aria-haspopup="dialog" onClick={() => onPublish(group)}>Отметить выход</Button>
       <Button variant="outline" disabled={disabled} aria-haspopup="dialog"
-        onClick={(event) => onChoose(first.item_id, ids, event.currentTarget)}>Выбрать слот</Button>
+        id={"move-missed-" + [...ids].sort()[0]} onClick={(event) => onChoose(first.item_id, ids, event.currentTarget)}>Выбрать слот</Button>
       <Button variant="ghost" disabled={disabled} onClick={() => onReturn(first.item_id, ids)}>В резерв</Button>
     </div>}
     {ids.length > 1 && <details className="mt-1">
@@ -345,29 +345,6 @@ export function ScheduleView({ calendar = false, focusDate, focusSlot, initialFi
   const confirmCompatibleSelected = confirmPlan?.assignable.filter((release) => confirmSelected.has(release.id)) ?? [];
   const confirmSelectedPlatforms = new Set(confirmCompatibleSelected.map((release) => release.platform_key));
   const confirmCanSubmit = confirmCompatibleSelected.length > 0 && groupSelectionCanSubmit(confirmCompatibleSelected);
-
-  useEffect(() => {
-    function openSection() {
-      if (location.hash === "#schedule-missed") {
-        const block = document.querySelector<HTMLDetailsElement>("#schedule-missed");
-        if (block) {
-          block.open = true;
-          block.querySelector("summary")?.focus({ preventScroll: true });
-          block.scrollIntoView({ block: "start" });
-        }
-      }
-      if (/^#schedule-day-\d{4}-\d{2}-\d{2}$/.test(location.hash)) {
-        const day = location.hash.slice("#schedule-day-".length);
-        setRequestedDay(day);
-        setWeekly(false);
-        requestAnimationFrame(() => document.getElementById("schedule-day-" + day)?.focus({ preventScroll: true }));
-      }
-      if (location.hash === "#schedule-reserve" && reserveTrigger.current?.getClientRects().length) setReserveOpen(true);
-    }
-    openSection();
-    window.addEventListener("hashchange", openSection);
-    return () => window.removeEventListener("hashchange", openSection);
-  }, []);
 
   useEffect(() => {
     if (!jumpTarget) return;
@@ -581,6 +558,40 @@ export function ScheduleView({ calendar = false, focusDate, focusSlot, initialFi
     setAssignmentSelected(new Set());
     setMessage(undefined);
   }
+
+  // A link from Today opens the same slot picker as the missed group, without saving anything.
+  const openMissedPicker = useEffectEvent((id: string) => {
+    const group = agendaGroups(missed).find((rows) => rows.some((entry) => entry.id === id));
+    const trigger = document.getElementById("move-missed-" + id);
+    if (group && trigger instanceof HTMLButtonElement && !trigger.disabled) {
+      openPicker(group[0].item_id, group.map((entry) => entry.id), trigger);
+    }
+  });
+
+  useEffect(() => {
+    function openSection() {
+      const move = location.hash.match(/^#move-missed-([a-f0-9-]+)$/i);
+      if (location.hash === "#schedule-missed" || move) {
+        const block = document.querySelector<HTMLDetailsElement>("#schedule-missed");
+        if (block) {
+          block.open = true;
+          block.querySelector("summary")?.focus({ preventScroll: true });
+          block.scrollIntoView({ block: "start" });
+          if (move) openMissedPicker(move[1]);
+        }
+      }
+      if (/^#schedule-day-\d{4}-\d{2}-\d{2}$/.test(location.hash)) {
+        const day = location.hash.slice("#schedule-day-".length);
+        setRequestedDay(day);
+        setWeekly(false);
+        requestAnimationFrame(() => document.getElementById("schedule-day-" + day)?.focus({ preventScroll: true }));
+      }
+      if (location.hash === "#schedule-reserve" && reserveTrigger.current?.getClientRects().length) setReserveOpen(true);
+    }
+    openSection();
+    window.addEventListener("hashchange", openSection);
+    return () => window.removeEventListener("hashchange", openSection);
+  }, []);
 
   function choosePickerTarget(value: string) {
     setMessage(undefined);
